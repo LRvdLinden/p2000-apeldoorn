@@ -5,8 +5,11 @@ link preview (WhatsApp, iMessage, Facebook …) and in search engines, plus site
 Plain HTML (no PHP): each page is website/nieuws/index.html with its own meta tags; the JavaScript then shows the article.
 Run by .github/workflows/nieuws-deel.yml every 15 minutes. Usage: nieuws_deel.py <website-dir> <out-dir>
 """
+import hashlib
+import hmac
 import html
 import json
+import time
 import os
 import re
 import sys
@@ -19,8 +22,17 @@ IMG = SITE + "/assets/img/nieuws/"
 ID = re.compile(r"^[pwlr]-[0-9a-f]{12}$")
 
 
+def token():
+    """X-AAlerts-Token for api.a-alerts.nl (soort a, signed with AALERTS_KEY); empty without a key."""
+    key = os.environ.get("AALERTS_KEY", "")
+    if not key:
+        return {}
+    p = f"a.{int(time.time())}"
+    return {"x-aalerts-token": p + "." + hmac.new(key.encode(), p.encode(), hashlib.sha256).hexdigest()}
+
+
 def get(path):
-    req = urllib.request.Request(API + path, headers={"accept": "application/json", "user-agent": "A-Alerts-site/1.0 (+https://a-alerts.nl)"})
+    req = urllib.request.Request(API + path, headers={"accept": "application/json", "user-agent": "A-Alerts-site/1.0 (+https://a-alerts.nl)", **token()})
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.load(r)
 

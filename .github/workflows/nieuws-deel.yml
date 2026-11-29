@@ -27,6 +27,7 @@ jobs:
       FTP_PASSWORD: ${{ secrets.AALERTS_FTP_PASSWORD || secrets.FTP_PASSWORD }}
       FTP_DIR: ${{ secrets.AALERTS_FTP_DIR || secrets.FTP_DIR }}
       FTP_PORT: ${{ secrets.AALERTS_FTP_PORT || secrets.FTP_PORT }}
+      AALERTS_KEY: ${{ secrets.AALERTS_KEY }}
     steps:
       - uses: actions/checkout@v4
       - name: Pagina's maken
