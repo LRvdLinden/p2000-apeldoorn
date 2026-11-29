@@ -33,7 +33,7 @@ struct NieuwsView: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    Text(L("Politieberichten: bron politie.nl. Afbeeldingen bij politieberichten zijn stockfoto's."))
+                    Text(L("Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws en Omroep Gelderland, met hun eigen foto's."))
                         .font(AppFont.body(11)).foregroundStyle(.secondary).frame(maxWidth: .infinity).multilineTextAlignment(.center).padding(.top, 6)
                 }
                 .padding()
@@ -42,7 +42,14 @@ struct NieuwsView: View {
             }
             .background(Color.groupedBackground)
             .navigationTitle(L("Nieuws"))
-            .navigationDestination(for: String.self) { id in NieuwsDetailView(id: id) }
+            .navigationDestination(for: String.self) { id in
+                // Regional news: the source's own article, in the app.
+                if let item = store.items.first(where: { $0.id == id }), let url = item.externeUrl {
+                    NieuwsWebScherm(url: url, bron: item.bronNaam)
+                } else {
+                    NieuwsDetailView(id: id)
+                }
+            }
             .refreshable { await store.load(force: true) }
             .task {
                 await store.load()
@@ -69,7 +76,7 @@ struct NieuwsView: View {
                 chip(L("Alles"), nil)
                 chip(L("Liveblogs"), .liveblog)
                 chip(L("Politie"), .politie)
-                chip("112 Nieuws", .regionaal)
+                chip(L("Regio"), .regionaal)
                 chip(L("Weer"), .weer)
             }
         }
@@ -152,6 +159,9 @@ struct NieuwsRij: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.label).font(AppFont.body(11, .bold)).foregroundStyle(item.kleur).lineLimit(1)
                 Text(item.titel).font(AppFont.body(15, .semibold)).lineLimit(3).multilineTextAlignment(.leading).foregroundStyle(.primary)
+                if item.soort == .regionaal || item.soort == .politie, let intro = item.intro, !intro.isEmpty {
+                    Text(intro).font(AppFont.body(13)).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
+                }
                 Text(NieuwsMeta.tekst(item)).font(AppFont.body(12)).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
@@ -172,7 +182,7 @@ enum NieuwsMeta {
         case .weer:
             return [NieuwsItem.wanneer(item.at), item.isAfgerond ? L("opgeheven") : nil].compactMap { $0 }.joined(separator: " · ")
         case .politie, .regionaal:
-            return NieuwsItem.wanneer(item.at)
+            return [item.plaats, NieuwsItem.wanneer(item.at)].compactMap { $0 }.joined(separator: " · ")
         }
     }
 }
@@ -184,6 +194,14 @@ struct NieuwsDetailView: View {
     @State private var fout: String?
 
     var body: some View {
+        if let d = detail, let url = d.item.externeUrl {
+            NieuwsWebScherm(url: url, bron: d.item.bronNaam)
+        } else {
+            artikel
+        }
+    }
+
+    private var artikel: some View {
         ScrollView {
             if let d = detail {
                 VStack(alignment: .leading, spacing: 18) {
@@ -209,7 +227,7 @@ struct NieuwsDetailView: View {
                         }
                         if d.item.soort == .regionaal, let url = d.item.bronUrl {
                             Link(destination: url) {
-                                Label(L("Lees verder op 112nieuws.net"), systemImage: "arrow.up.right.square.fill")
+                                Label(Lf("Lees verder op %@", url.host()?.replacingOccurrences(of: "www.", with: "") ?? d.item.bronNaam), systemImage: "arrow.up.right.square.fill")
                                     .font(AppFont.body(16, .bold)).frame(maxWidth: .infinity)
                                     .padding(.vertical, 13).foregroundStyle(.white).background(Theme.red, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                             }

@@ -86,7 +86,7 @@ fun nieuwsMeta(x: NieuwsItem): String = when (x.soort) {
     "liveblog" -> listOfNotNull(tr("${x.aantal ?: 0} berichten", "${x.aantal ?: 0} messages"), tr("laatste ", "latest ") + nieuwsWanneer(x.laatste),
         if (x.isAfgerond) tr("afgerond", "ended") else null).joinToString(" · ")
     "weer" -> listOfNotNull(nieuwsWanneer(x.atInstant), if (x.isAfgerond) tr("opgeheven", "lifted") else null).joinToString(" · ")
-    else -> nieuwsWanneer(x.atInstant)
+    else -> listOfNotNull(x.plaats, nieuwsWanneer(x.atInstant)).joinToString(" · ")
 }
 
 @Composable
@@ -115,7 +115,7 @@ fun NieuwsScreen(nav: Nav) {
             item { Text(tr("Nieuws", "News"), fontSize = 30.sp, fontWeight = FontWeight.Bold) }
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(listOf(null to tr("Alles", "All"), "liveblog" to tr("Liveblogs", "Live blogs"), "politie" to tr("Politie", "Police"), "regionaal" to "112 Nieuws", "weer" to tr("Weer", "Weather"))) { (k, t) ->
+                    items(listOf(null to tr("Alles", "All"), "liveblog" to tr("Liveblogs", "Live blogs"), "politie" to tr("Politie", "Police"), "regionaal" to tr("Regio", "Region"), "weer" to tr("Weer", "Weather"))) { (k, t) ->
                         FilterChip(selected = filter == k, onClick = { filter = k }, label = { Text(t) },
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = RED, selectedLabelColor = Color.White))
                     }
@@ -126,11 +126,12 @@ fun NieuwsScreen(nav: Nav) {
                 NieuwsStore.fout != null && NieuwsStore.items.isEmpty() -> item { EmptyState(tr("Nieuws laden mislukt", "Could not load the news"), NieuwsStore.fout ?: "") }
                 lijst.isEmpty() -> item { EmptyState(tr("Geen nieuws", "No news"), tr("Er is nu geen nieuws in deze categorie.", "There is no news in this category right now.")) }
                 else -> itemsIndexed(lijst, key = { _, x -> x.id }) { i, x ->
-                    if (i == 0) NieuwsHero(x) { nav.open("nieuws/${x.id}") } else NieuwsRij(x) { nav.open("nieuws/${x.id}") }
+                    val open = { nav.openNieuws(x) }
+                    if (i == 0) NieuwsHero(x, open) else NieuwsRij(x, open)
                 }
             }
             item {
-                Text(tr("Politieberichten: bron politie.nl. Afbeeldingen bij politieberichten zijn stockfoto's.", "Police news: source politie.nl. Images with police news are stock photos."),
+                Text(tr("Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws en Omroep Gelderland, met hun eigen foto's.", "Police news: source politie.nl, images are stock photos. Regional news: 112 Nieuws and Omroep Gelderland, with their own photos."),
                     color = Muted, fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
             }
         }
@@ -159,6 +160,8 @@ fun NieuwsRij(x: NieuwsItem, onClick: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(x.label, color = if (x.bron == "vermistkind") MaterialTheme.colorScheme.primary else x.kleur, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(x.titel, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 19.sp)
+                if ((x.soort == "regionaal" || x.soort == "politie") && !x.intro.isNullOrBlank())
+                    Text(x.intro, color = Muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 17.sp)
                 Text(nieuwsMeta(x), color = Muted, fontSize = 12.sp)
             }
         }
@@ -177,6 +180,7 @@ fun NieuwsDetail(id: String, nav: Nav) {
         // A running liveblog refreshes by itself.
         while (x?.isLive == true) { delay(45_000); Api.nieuwsItem(id)?.let { x = it } }
     }
+    x?.externeUrl?.let { NieuwsWebScreen(it, x?.bronNaam ?: "", nav); return }
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
         BackBar(if (x?.soort == "liveblog") tr("Liveblog", "Live blog") else tr("Nieuws", "News"), nav) {
             x?.link?.let { link ->
@@ -222,7 +226,7 @@ fun NieuwsDetail(id: String, nav: Nav) {
             if (d.soort == "regionaal" && d.bronUrl != null) item {
                 Button(onClick = { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(d.bronUrl))) } }, colors = ButtonDefaults.buttonColors(containerColor = RED), modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.AutoMirrored.Filled.OpenInNew, null); Spacer(Modifier.width(8.dp))
-                    Text(tr("Lees verder op 112nieuws.net", "Read more on 112nieuws.net"), color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(tr("Lees verder op ", "Read more on ") + (Uri.parse(d.bronUrl).host?.removePrefix("www.") ?: d.bronNaam), color = Color.White, fontWeight = FontWeight.Bold)
                 }
             }
             if (d.waarschuwing != null && d.soort != "politie" && d.soort != "regionaal") item {
@@ -270,7 +274,7 @@ fun NieuwsDetail(id: String, nav: Nav) {
                     Text(when (d.soort) {
                         "politie" -> d.fotoBron?.let { tr("Bron: politie.nl. Foto: $it.", "Source: politie.nl. Photo: $it.") } ?: tr("Bron: politie.nl. De afbeelding is een stockfoto.", "Source: politie.nl. The image is a stock photo.")
                         "weer" -> tr("Bron: KNMI.", "Source: KNMI.")
-                        "regionaal" -> d.fotoBron?.let { tr("Bron: 112 Nieuws Nederland (112nieuws.net), met toestemming. Foto: $it.", "Source: 112 Nieuws Nederland (112nieuws.net), with permission. Photo: $it.") } ?: tr("Bron: 112 Nieuws Nederland (112nieuws.net), met toestemming. De foto is een stockfoto.", "Source: 112 Nieuws Nederland (112nieuws.net), with permission. The photo is a stock photo.")
+                        "regionaal" -> if (d.bron == "gld") tr("Bron: Omroep Gelderland (gld.nl). Foto: Omroep Gelderland.", "Source: Omroep Gelderland (gld.nl). Photo: Omroep Gelderland.") else d.fotoBron?.let { tr("Bron: 112 Nieuws Nederland (112nieuws.net), met toestemming. Foto: $it.", "Source: 112 Nieuws Nederland (112nieuws.net), with permission. Photo: $it.") } ?: tr("Bron: 112 Nieuws Nederland (112nieuws.net), met toestemming. De foto is een stockfoto.", "Source: 112 Nieuws Nederland (112nieuws.net), with permission. The photo is a stock photo.")
                         else -> if (d.bron == "vnog") tr("Bron: Veiligheidsregio Noord- en Oost-Gelderland (vnog.nl). Berichten met het label A-Alerts zijn aangevuld door A-Alerts.", "Source: Veiligheidsregio Noord- en Oost-Gelderland (vnog.nl). Messages labelled A-Alerts were added by A-Alerts.")
                             else if (d.bron == "nlalert") tr("Bron: NL-Alert (Rijksoverheid). Berichten met het label A-Alerts zijn aangevuld door A-Alerts.", "Source: NL-Alert (Dutch government). Messages labelled A-Alerts were added by A-Alerts.")
                             else if (d.bron == "burgernet") tr("Bron: Burgernet. Berichten met het label A-Alerts zijn aangevuld door A-Alerts.", "Source: Burgernet. Messages labelled A-Alerts were added by A-Alerts.")

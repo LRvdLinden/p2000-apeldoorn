@@ -43,7 +43,11 @@ data class NieuwsItem(
     val liveblog: Boolean? = null,
     /** Photographer of the stock photo when it needs a credit ("JS Fotografie"). */
     @SerialName("foto_bron") val fotoBron: String? = null,
+    /** Regional news (112 Nieuws, Omroep Gelderland): tapping opens the source's own article in the app. */
+    val extern: Boolean? = null,
 ) {
+    /** The source article to open in the app's web view, for regional news. */
+    val externeUrl: String? get() = bronUrl.takeIf { extern == true }
     val isLiveblog: Boolean get() = liveblog ?: (soort == "liveblog")
     /** Filter chips: "Liveblogs" follows the beheer switch, the others the kind of item. */
     fun hoortBij(filter: String?): Boolean = filter == null || (if (filter == "liveblog") isLiveblog else soort == filter)
@@ -59,13 +63,14 @@ data class NieuwsItem(
         "nlalert" -> "NL-Alert"
         "knmi" -> "KNMI"
         "112nieuws" -> "112 Nieuws"
+        "gld" -> "Omroep Gelderland"
         else -> tr("Politie", "Police")
     }
     val label: String get() = if (isLiveblog) tr("Liveblog", "Live blog") + " · " + basisLabel else basisLabel
     private val basisLabel: String get() = when (soort) {
         "liveblog" -> bronNaam
         "weer" -> tr("Weer", "Weather") + " · " + Waarschuwing.codeLabel(niveau)
-        "regionaal" -> "112 Nieuws" + (plaats?.let { " · $it" } ?: "")
+        "regionaal" -> bronNaam + (plaats?.let { " · $it" } ?: "")
         else -> tr("Politie", "Police") + (plaats?.let { " · $it" } ?: "")
     }
     val kleur: Color get() = when (bron) {
@@ -76,6 +81,7 @@ data class NieuwsItem(
         "nlalert" -> Color(0xFF1D1D1F)
         "knmi" -> Waarschuwing.codeColor(niveau)
         "112nieuws" -> Color(0xFFDC2626)
+        "gld" -> Color(0xFF0A5BA5)
         else -> Color(0xFF1E3A8C)
     }
     val icon: Int get() = when (bron) {
@@ -85,7 +91,7 @@ data class NieuwsItem(
         "vnog" -> R.drawable.icon_vnog
         "nlalert" -> R.drawable.icon_nlalert
         "knmi" -> R.drawable.icon_knmi
-        "112nieuws" -> when (categorie) { "brand" -> R.drawable.icon_brandweer; "traumaheli" -> R.drawable.icon_traumaheli; "politie" -> R.drawable.icon_politie; else -> R.drawable.icon_ambulance }
+        "112nieuws", "gld" -> when (categorie) { "brand" -> R.drawable.icon_brandweer; "traumaheli" -> R.drawable.icon_traumaheli; "politie" -> R.drawable.icon_politie; else -> R.drawable.icon_ambulance }
         else -> R.drawable.icon_politie
     }
 }

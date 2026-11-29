@@ -4,7 +4,7 @@
     "title": "Beveiligde verbinding",
     "version": "2.0.4",
     "release_date": "2026-11-27T00:00:00Z",
-    "content": "<ul><li>De verbinding met de A-Alerts-server is beveiligd met een eigen toegangssleutel, zodat alleen de app en de website de meldingen kunnen ophalen</li></ul>"
+    "content": "<ul><li>De verbinding met de A-Alerts-server is beveiligd met een eigen toegangssleutel, zodat alleen de app en de website de meldingen kunnen ophalen</li><li><b>Regionaal nieuws</b> van 112 Nieuws en nu ook Omroep Gelderland, met hun eigen foto's. Tik op een bericht en het artikel van de bron opent direct in de app</li></ul>"
   },
   {
     "id": "2.0.3",

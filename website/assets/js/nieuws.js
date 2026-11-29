@@ -5,16 +5,16 @@ import { weerKaartHTML, weerTekstHTML, tekenWeerKaart } from "./weerkaart.js?v=2
 
 const TZ = "Europe/Amsterdam";
 const $ = (s) => document.querySelector(s);
-const KLEUR = { burgernet: "#0067B1", amber: "#EC6E24", vermistkind: "#1B265E", vnog: "#48277F", nlalert: "#1D1D1F", politie: "#1E3A8C", "112nieuws": "#DC2626" };
+const KLEUR = { burgernet: "#0067B1", amber: "#EC6E24", vermistkind: "#1B265E", vnog: "#48277F", nlalert: "#1D1D1F", politie: "#1E3A8C", "112nieuws": "#DC2626", gld: "#0A5BA5" };
 const CODE = { yellow: ["Code geel", "#F7C600"], orange: ["Code oranje", "#F28C28"], red: ["Code rood", "#E3001B"], green: ["Code groen", "#2E9E44"] };
-const BRON = { burgernet: "Burgernet", amber: "AMBER Alert", vermistkind: "Vermist Kind", vnog: "VNOG", nlalert: "NL-Alert", knmi: "KNMI", politie: "Politie", "112nieuws": "112 Nieuws" };
-const ICOON = (b, cat) => b === "112nieuws" ? `/assets/img/icon_${{ brand: "brandweer", traumaheli: "traumaheli", politie: "politie" }[cat] || "ambulance"}.png`
+const BRON = { burgernet: "Burgernet", amber: "AMBER Alert", vermistkind: "Vermist Kind", vnog: "VNOG", nlalert: "NL-Alert", knmi: "KNMI", politie: "Politie", "112nieuws": "112 Nieuws", gld: "Omroep Gelderland" };
+const ICOON = (b, cat) => b === "112nieuws" || b === "gld" ? `/assets/img/icon_${{ brand: "brandweer", traumaheli: "traumaheli", politie: "politie" }[cat] || "ambulance"}.png`
   : `/assets/img/icon_${["burgernet", "amber", "vermistkind", "knmi", "nlalert", "vnog"].includes(b) ? b : "politie"}.png`;
 const kleur = (x) => (x.bron === "knmi" ? (CODE[x.niveau] || CODE.yellow)[1] : KLEUR[x.bron] || KLEUR.politie);
 /** Liveblog (set in the beheer; older servers: every Burgernet/AMBER/Vermist Kind item). */
 const isLiveblog = (x) => (typeof x.liveblog === "boolean" ? x.liveblog : x.soort === "liveblog");
 const label = (x) => (isLiveblog(x) ? "Liveblog · " : "") + basisLabel(x);
-const basisLabel = (x) => x.soort === "regionaal" ? `112 Nieuws${x.plaats ? ` · ${x.plaats}` : ""}` : x.soort === "liveblog" ? BRON[x.bron] || "Melding" : x.soort === "weer" ? `Weer · ${(CODE[x.niveau] || CODE.yellow)[0]}` : `Politie${x.plaats ? ` · ${x.plaats}` : ""}`;
+const basisLabel = (x) => x.soort === "regionaal" ? `${BRON[x.bron] || "112 Nieuws"}${x.plaats ? ` · ${x.plaats}` : ""}` : x.soort === "liveblog" ? BRON[x.bron] || "Melding" : x.soort === "weer" ? `Weer · ${(CODE[x.niveau] || CODE.yellow)[0]}` : `Politie${x.plaats ? ` · ${x.plaats}` : ""}`;
 const isLive = (x) => x.soort === "liveblog" && x.status !== "afgerond";
 
 function wanneer(iso) {
@@ -33,7 +33,7 @@ const lang = (iso) => new Date(iso).toLocaleString("nl-NL", { weekday: "long", d
 function meta(x) {
   if (x.soort === "liveblog") return [`${x.aantal ?? 0} berichten`, `laatste ${wanneer(x.bijgewerkt || x.at)}`, x.status === "afgerond" ? "afgerond" : null].filter(Boolean).join(" · ");
   if (x.soort === "weer") return [wanneer(x.at), x.status === "afgerond" ? "opgeheven" : null].filter(Boolean).join(" · ");
-  return wanneer(x.at);
+  return [x.plaats, wanneer(x.at)].filter(Boolean).join(" · ");
 }
 const labelHTML = (x) => `<span class="nw-label"><img src="${ICOON(x.bron, x.categorie)}" alt="">${esc(label(x))}${isLive(x) ? '<span class="live" aria-label="loopt nog"></span>' : ""}</span>`;
 const veiligUrl = (u) => (/^https:\/\//i.test(u || "") ? u : null);
@@ -55,12 +55,14 @@ function toonLijst() {
   const lijst = items.filter((x) => !filter || (filter === "liveblog" ? isLiveblog(x) : x.soort === filter));
   if (!lijst.length) { $("#items").innerHTML = `<p class="nw-leeg">Er is nu geen nieuws in deze categorie.</p>`; return; }
   // Like a regional news site: one big story, two below it, then a list with a 16:9 image left of the title.
-  const href = (x) => `href="/nieuws/${esc(x.id)}" data-id="${esc(x.id)}"`;
+  // Regional news (112 Nieuws, Omroep Gelderland) opens the source's own article directly.
+  const href = (x) => x.extern && veiligUrl(x.bron_url) ? `href="${esc(x.bron_url)}" target="_blank" rel="noopener"` : `href="/nieuws/${esc(x.id)}" data-id="${esc(x.id)}"`;
+  const intro = (x) => (x.soort === "regionaal" || x.soort === "politie") && x.intro ? `<span class="nw-rij-intro">${esc(x.intro)}</span>` : "";
   const beeld = (x) => `<span class="nw-beeld" style="background-image:url('${esc(x.afbeelding || "")}')"></span>`;
   const [eerste, ...rest] = lijst;
   const groot = `<a class="nw-groot" ${href(eerste)}>${beeld(eerste)}<span class="t">${labelHTML(eerste)}<h2>${esc(eerste.titel)}</h2><small>${esc(meta(eerste))}</small></span></a>`;
   const twee = rest.slice(0, 2).map((x) => `<a class="nw-blok" ${href(x)}>${beeld(x)}<span class="t">${labelHTML(x)}<h2>${esc(x.titel)}</h2><small>${esc(meta(x))}</small></span></a>`).join("");
-  const rij = rest.slice(2).map((x) => `<a class="nw-rij" ${href(x)}>${beeld(x)}<span class="t">${labelHTML(x)}<h2>${esc(x.titel)}</h2><small>${esc(meta(x))}</small></span></a>`).join("");
+  const rij = rest.slice(2).map((x) => `<a class="nw-rij" ${href(x)}>${beeld(x)}<span class="t">${labelHTML(x)}<h2>${esc(x.titel)}</h2>${intro(x)}<small>${esc(meta(x))}</small></span></a>`).join("");
   $("#items").innerHTML = groot + (twee ? `<div class="nw-twee">${twee}</div>` : "") + (rij ? `<div class="nw-rijen">${rij}</div>` : "");
 }
 document.querySelectorAll(".nw-chips button").forEach((b) => b.addEventListener("click", () => {
@@ -111,7 +113,7 @@ async function toonArtikel(id) {
     </div></li>`;
   }).join("");
   const fotoRegel = x.foto_bron ? `Foto: ${x.foto_bron}.` : null;
-  const bron = x.soort === "regionaal" ? `Bron: 112 Nieuws Nederland (112nieuws.net), met toestemming. ${fotoRegel || "De foto is een stockfoto."}` : x.soort === "politie" ? `Bron: politie.nl. ${fotoRegel || "De afbeelding is een stockfoto."}` : x.soort === "weer" ? "Bron: KNMI."
+  const bron = x.soort === "regionaal" && x.bron === "gld" ? "Bron: Omroep Gelderland (gld.nl). Foto: Omroep Gelderland." : x.soort === "regionaal" ? `Bron: 112 Nieuws Nederland (112nieuws.net), met toestemming. ${fotoRegel || "De foto is een stockfoto."}` : x.soort === "politie" ? `Bron: politie.nl. ${fotoRegel || "De afbeelding is een stockfoto."}` : x.soort === "weer" ? "Bron: KNMI."
     : x.bron === "vnog" ? "Bron: Veiligheidsregio Noord- en Oost-Gelderland (vnog.nl). Berichten met het label A-Alerts zijn aangevuld door A-Alerts." : x.bron === "nlalert" ? "Bron: NL-Alert (Rijksoverheid). Berichten met het label A-Alerts zijn aangevuld door A-Alerts."
     : x.bron === "burgernet" ? "Bron: Burgernet. Berichten met het label A-Alerts zijn aangevuld door A-Alerts." : "Bron: Politie, via Burgernet. Berichten met het label A-Alerts zijn aangevuld door A-Alerts.";
   const bronUrl = veiligUrl(x.bron_url);
@@ -122,7 +124,7 @@ async function toonArtikel(id) {
     <div class="nw-tekst">
       ${w ? weerTekstHTML(w, kopMeta) : `${x.intro && x.soort !== "liveblog" ? `<p class="intro">${esc(x.intro)}</p>` : ""}
       ${alineas}`}
-      ${x.soort === "regionaal" && bronUrl ? `<a class="nw-knop" style="background:#DC2626" href="${esc(bronUrl)}" rel="noopener" target="_blank">Lees verder op 112nieuws.net ›</a>` : ""}
+      ${x.soort === "regionaal" && bronUrl ? `<a class="nw-knop" style="background:#DC2626" href="${esc(bronUrl)}" rel="noopener" target="_blank">Lees verder op ${esc(new URL(bronUrl).host.replace(/^www\./, ""))} ›</a>` : ""}
       ${x.waarschuwing && x.soort !== "politie" && x.soort !== "regionaal" ? `<a class="nw-knop" style="background:${k};${x.bron === "vermistkind" ? "color:#F4E005" : ""}" href="/pager/?waarschuwing=${encodeURIComponent(x.waarschuwing)}">${x.soort === "weer" ? "Bekijk de weerwaarschuwing" : "Bekijk de melding"} ›</a>` : ""}
       ${tl ? `<h2>Tijdlijn <small style="font-weight:400;color:var(--muted);font-size:.8rem">nieuwste boven</small></h2><ol class="nw-tl">${tl}</ol>` : ""}
       <p class="nw-voet">${esc(bron)}${bronUrl && x.soort !== "regionaal" ? ` <a href="${esc(bronUrl)}" rel="noopener" target="_blank">${x.soort === "politie" ? "Lees op politie.nl" : "Bekijk de bron"} ›</a>` : ""}</p>

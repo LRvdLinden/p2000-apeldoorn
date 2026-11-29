@@ -26,11 +26,13 @@ struct NieuwsItem: Decodable, Identifiable, Hashable, Sendable {
     let aantal: Int?
     /// Set in the beheer: shown as a liveblog (label and banner). Older servers: every Burgernet/AMBER/Vermist Kind item.
     let isLiveblog: Bool
-    /// Photographer of the stock photo when it needs a credit ("JS Fotografie").
+    /// Photographer of the stock photo when it needs a credit ("JS Fotografie"), or the source of the photo (112 Nieuws, Omroep Gelderland).
     let fotoBron: String?
+    /// Regional news: tapping opens the source's own article in the app (web view) instead of a detail page.
+    let extern: Bool
 
     enum CodingKeys: String, CodingKey {
-        case id, soort, bron, titel, intro, plaats, at, bijgewerkt, start, status, niveau, categorie, afbeelding, link, waarschuwing, aantal, liveblog
+        case id, soort, bron, titel, intro, plaats, at, bijgewerkt, start, status, niveau, categorie, afbeelding, link, waarschuwing, aantal, liveblog, extern
         case fotoBron = "foto_bron"
         case bronUrl = "bron_url"
     }
@@ -56,7 +58,11 @@ struct NieuwsItem: Decodable, Identifiable, Hashable, Sendable {
         aantal = try c.decodeIfPresent(Int.self, forKey: .aantal)
         isLiveblog = (try? c.decodeIfPresent(Bool.self, forKey: .liveblog)) ?? (soort == .liveblog)
         fotoBron = (try? c.decodeIfPresent(String.self, forKey: .fotoBron)) ?? nil
+        extern = ((try? c.decodeIfPresent(Bool.self, forKey: .extern)) ?? nil) ?? false
     }
+
+    /// The source article to open in the app, for regional news.
+    var externeUrl: URL? { extern ? bronUrl : nil }
 
     /// Filter chips: "Liveblogs" follows the beheer switch, the others the kind of item.
     func hoortBij(_ filter: Soort?) -> Bool {
@@ -84,14 +90,16 @@ struct NieuwsItem: Decodable, Identifiable, Hashable, Sendable {
         case .liveblog: return bronNaam
         case .politie: return "\(L("Politie"))\(plaats.map { " · \($0)" } ?? "")"
         case .weer: return "\(L("Weer")) · \(Waarschuwing.codeLabel(niveau))"
-        case .regionaal: return "112 Nieuws\(plaats.map { " · \($0)" } ?? "")"
+        case .regionaal: return "\(bronNaam)\(plaats.map { " · \($0)" } ?? "")"
         }
     }
 
     /// Source line under police and 112 Nieuws articles, with the photo credit when there is one.
     var bronRegel: String? {
         switch soort {
-        case .regionaal: return fotoBron.map { Lf("Bron: 112 Nieuws Nederland (112nieuws.net), met toestemming. Foto: %@.", $0) } ?? L("Bron: 112 Nieuws Nederland (112nieuws.net), met toestemming. De foto is een stockfoto.")
+        case .regionaal:
+            if bron == "gld" { return L("Bron: Omroep Gelderland (gld.nl). Foto: Omroep Gelderland.") }
+            return fotoBron.map { Lf("Bron: 112 Nieuws Nederland (112nieuws.net), met toestemming. Foto: %@.", $0) } ?? L("Bron: 112 Nieuws Nederland (112nieuws.net), met toestemming. De foto is een stockfoto.")
         case .politie: return fotoBron.map { Lf("Bron: politie.nl. Foto: %@.", $0) } ?? L("Bron: politie.nl. De afbeelding is een stockfoto.")
         default: return nil
         }
@@ -106,6 +114,7 @@ struct NieuwsItem: Decodable, Identifiable, Hashable, Sendable {
         case "nlalert": return "NL-Alert"
         case "knmi": return "KNMI"
         case "112nieuws": return "112 Nieuws"
+        case "gld": return "Omroep Gelderland"
         default: return L("Politie")
         }
     }
@@ -114,7 +123,7 @@ struct NieuwsItem: Decodable, Identifiable, Hashable, Sendable {
     var icoon: String? {
         switch bron {
         case "burgernet", "amber", "vermistkind", "knmi", "nlalert", "vnog": return "icon_\(bron)"
-        case "112nieuws":
+        case "112nieuws", "gld":
             switch categorie {
             case "brand": return "icon_brandweer"
             case "traumaheli": return "icon_traumaheli"
@@ -134,6 +143,7 @@ struct NieuwsItem: Decodable, Identifiable, Hashable, Sendable {
         case "nlalert": return Color(hex: 0x1D1D1F)
         case "knmi": return Waarschuwing.codeColor(niveau ?? "yellow")
         case "112nieuws": return Color(hex: 0xDC2626)
+        case "gld": return Color(hex: 0x0A5BA5)
         default: return Color(hex: 0x1E3A8C)
         }
     }

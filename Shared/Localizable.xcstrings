@@ -16677,6 +16677,57 @@
           }
         }
       }
+    },
+    "Lees verder op %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read more on %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lees verder op %@"
+          }
+        }
+      }
+    },
+    "Bron: Omroep Gelderland (gld.nl). Foto: Omroep Gelderland.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source: Omroep Gelderland (gld.nl). Photo: Omroep Gelderland."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bron: Omroep Gelderland (gld.nl). Foto: Omroep Gelderland."
+          }
+        }
+      }
+    },
+    "Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws en Omroep Gelderland, met hun eigen foto's.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Police news: source politie.nl, images are stock photos. Regional news: 112 Nieuws and Omroep Gelderland, with their own photos."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws en Omroep Gelderland, met hun eigen foto's."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
