@@ -17,7 +17,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,13 +56,17 @@ private val RED = Color(0xFFDC2626)
 @SuppressLint("SetJavaScriptEnabled")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NieuwsWebScreen(url: String, bron: String, nav: Nav) {
+fun NieuwsWebScreen(bronnen: List<Pair<String, String>>, nav: Nav) {
     val ctx = LocalContext.current
+    var keuze by remember { mutableIntStateOf(0) }
+    var menu by remember { mutableStateOf(false) }
+    val (bron, url) = bronnen[keuze.coerceIn(0, bronnen.lastIndex)]
     var voortgang by remember { mutableIntStateOf(0) }
     var kanTerug by remember { mutableStateOf(false) }
     var web by remember { mutableStateOf<WebView?>(null) }
     val basis = { h: String? -> h.orEmpty().split('.').takeLast(2).joinToString(".") }
     val eigenHost = Uri.parse(url).host
+    val hostNu by rememberUpdatedState(eigenHost)
 
     // Back first goes back inside the source's site, then out of the web view.
     BackHandler(enabled = kanTerug) { web?.goBack() }
@@ -74,6 +82,16 @@ fun NieuwsWebScreen(url: String, bron: String, nav: Nav) {
                 },
                 navigationIcon = { IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Terug", "Back")) } },
                 actions = {
+                    // The same incident at other sources: switch between their articles.
+                    if (bronnen.size > 1) Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.Layers, tr("Andere bron", "Other source")) }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            bronnen.forEachIndexed { i, (naam, _) ->
+                                DropdownMenuItem(text = { Text(naam, fontWeight = if (i == keuze) FontWeight.Bold else FontWeight.Normal) },
+                                    onClick = { keuze = i; menu = false; voortgang = 0; web?.loadUrl(bronnen[i].second) })
+                            }
+                        }
+                    }
                     IconButton(onClick = {
                         val link = web?.url ?: url
                         ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link), tr("Delen", "Share")))
@@ -101,7 +119,7 @@ fun NieuwsWebScreen(url: String, bron: String, nav: Nav) {
                         // Links to other sites (ads, social) open in the browser; the source's own pages stay here.
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                             val doel = request.url
-                            if (!request.hasGesture() || basis(doel.host) == basis(eigenHost)) return false
+                            if (!request.hasGesture() || basis(doel.host) == basis(hostNu)) return false
                             runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, doel)) }
                             return true
                         }

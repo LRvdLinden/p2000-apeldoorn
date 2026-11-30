@@ -86,7 +86,7 @@ fun nieuwsMeta(x: NieuwsItem): String = when (x.soort) {
     "liveblog" -> listOfNotNull(tr("${x.aantal ?: 0} berichten", "${x.aantal ?: 0} messages"), tr("laatste ", "latest ") + nieuwsWanneer(x.laatste),
         if (x.isAfgerond) tr("afgerond", "ended") else null).joinToString(" · ")
     "weer" -> listOfNotNull(nieuwsWanneer(x.atInstant), if (x.isAfgerond) tr("opgeheven", "lifted") else null).joinToString(" · ")
-    else -> listOfNotNull(x.plaats, nieuwsWanneer(x.atInstant)).joinToString(" · ")
+    else -> listOfNotNull(x.plaats, nieuwsWanneer(x.atInstant), x.ookBij).joinToString(" · ")
 }
 
 @Composable
@@ -131,7 +131,7 @@ fun NieuwsScreen(nav: Nav) {
                 }
             }
             item {
-                Text(tr("Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws en Omroep Gelderland, met hun eigen foto's.", "Police news: source politie.nl, images are stock photos. Regional news: 112 Nieuws and Omroep Gelderland, with their own photos."),
+                Text(tr("Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws, Omroep Gelderland en De Stentor, met hun eigen foto's.", "Police news: source politie.nl, images are stock photos. Regional news: 112 Nieuws, Omroep Gelderland and De Stentor, with their own photos."),
                     color = Muted, fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
             }
         }
@@ -180,7 +180,7 @@ fun NieuwsDetail(id: String, nav: Nav) {
         // A running liveblog refreshes by itself.
         while (x?.isLive == true) { delay(45_000); Api.nieuwsItem(id)?.let { x = it } }
     }
-    x?.externeUrl?.let { NieuwsWebScreen(it, x?.bronNaam ?: "", nav); return }
+    x?.bronnen?.takeIf { it.isNotEmpty() }?.let { NieuwsWebScreen(it, nav); return }
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
         BackBar(if (x?.soort == "liveblog") tr("Liveblog", "Live blog") else tr("Nieuws", "News"), nav) {
             x?.link?.let { link ->
@@ -274,7 +274,7 @@ fun NieuwsDetail(id: String, nav: Nav) {
                     Text(when (d.soort) {
                         "politie" -> d.fotoBron?.let { tr("Bron: politie.nl. Foto: $it.", "Source: politie.nl. Photo: $it.") } ?: tr("Bron: politie.nl. De afbeelding is een stockfoto.", "Source: politie.nl. The image is a stock photo.")
                         "weer" -> tr("Bron: KNMI.", "Source: KNMI.")
-                        "regionaal" -> if (d.bron == "gld") tr("Bron: Omroep Gelderland (gld.nl). Foto: Omroep Gelderland.", "Source: Omroep Gelderland (gld.nl). Photo: Omroep Gelderland.") else d.fotoBron?.let { tr("Bron: 112 Nieuws Nederland (112nieuws.net), met toestemming. Foto: $it.", "Source: 112 Nieuws Nederland (112nieuws.net), with permission. Photo: $it.") } ?: tr("Bron: 112 Nieuws Nederland (112nieuws.net), met toestemming. De foto is een stockfoto.", "Source: 112 Nieuws Nederland (112nieuws.net), with permission. The photo is a stock photo.")
+                        "regionaal" -> if (d.bron == "gld") tr("Bron: Omroep Gelderland (gld.nl). Foto: Omroep Gelderland.", "Source: Omroep Gelderland (gld.nl). Photo: Omroep Gelderland.") else if (d.bron == "stentor") tr("Bron: De Stentor (destentor.nl). Foto: De Stentor.", "Source: De Stentor (destentor.nl). Photo: De Stentor.") else d.fotoBron?.let { tr("Bron: 112 Nieuws Nederland (112nieuws.net), met toestemming. Foto: $it.", "Source: 112 Nieuws Nederland (112nieuws.net), with permission. Photo: $it.") } ?: tr("Bron: 112 Nieuws Nederland (112nieuws.net), met toestemming. De foto is een stockfoto.", "Source: 112 Nieuws Nederland (112nieuws.net), with permission. The photo is a stock photo.")
                         else -> if (d.bron == "vnog") tr("Bron: Veiligheidsregio Noord- en Oost-Gelderland (vnog.nl). Berichten met het label A-Alerts zijn aangevuld door A-Alerts.", "Source: Veiligheidsregio Noord- en Oost-Gelderland (vnog.nl). Messages labelled A-Alerts were added by A-Alerts.")
                             else if (d.bron == "nlalert") tr("Bron: NL-Alert (Rijksoverheid). Berichten met het label A-Alerts zijn aangevuld door A-Alerts.", "Source: NL-Alert (Dutch government). Messages labelled A-Alerts were added by A-Alerts.")
                             else if (d.bron == "burgernet") tr("Bron: Burgernet. Berichten met het label A-Alerts zijn aangevuld door A-Alerts.", "Source: Burgernet. Messages labelled A-Alerts were added by A-Alerts.")

@@ -16712,19 +16712,87 @@
         }
       }
     },
-    "Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws en Omroep Gelderland, met hun eigen foto's.": {
+    "Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws, Omroep Gelderland en De Stentor, met hun eigen foto's.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Police news: source politie.nl, images are stock photos. Regional news: 112 Nieuws and Omroep Gelderland, with their own photos."
+            "value": "Police news: source politie.nl, images are stock photos. Regional news: 112 Nieuws, Omroep Gelderland and De Stentor, with their own photos."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws en Omroep Gelderland, met hun eigen foto's."
+            "value": "Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws, Omroep Gelderland en De Stentor, met hun eigen foto's."
+          }
+        }
+      }
+    },
+    "Bron: De Stentor (destentor.nl). Foto: De Stentor.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source: De Stentor (destentor.nl). Photo: De Stentor."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bron: De Stentor (destentor.nl). Foto: De Stentor."
+          }
+        }
+      }
+    },
+    "Ook bij %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also at %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ook bij %@"
+          }
+        }
+      }
+    },
+    "en": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "and"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "en"
+          }
+        }
+      }
+    },
+    "Andere bron": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other source"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Andere bron"
           }
         }
       }

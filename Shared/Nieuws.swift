@@ -30,9 +30,11 @@ struct NieuwsItem: Decodable, Identifiable, Hashable, Sendable {
     let fotoBron: String?
     /// Regional news: tapping opens the source's own article in the app (web view) instead of a detail page.
     let extern: Bool
+    /// The same incident at other regional sources (De Stentor, Omroep Gelderland …): one item with "Ook bij …".
+    let ook: [NieuwsOok]
 
     enum CodingKeys: String, CodingKey {
-        case id, soort, bron, titel, intro, plaats, at, bijgewerkt, start, status, niveau, categorie, afbeelding, link, waarschuwing, aantal, liveblog, extern
+        case id, soort, bron, titel, intro, plaats, at, bijgewerkt, start, status, niveau, categorie, afbeelding, link, waarschuwing, aantal, liveblog, extern, ook
         case fotoBron = "foto_bron"
         case bronUrl = "bron_url"
     }
@@ -59,6 +61,20 @@ struct NieuwsItem: Decodable, Identifiable, Hashable, Sendable {
         isLiveblog = (try? c.decodeIfPresent(Bool.self, forKey: .liveblog)) ?? (soort == .liveblog)
         fotoBron = (try? c.decodeIfPresent(String.self, forKey: .fotoBron)) ?? nil
         extern = ((try? c.decodeIfPresent(Bool.self, forKey: .extern)) ?? nil) ?? false
+        ook = ((try? c.decodeIfPresent([NieuwsOok].self, forKey: .ook)) ?? nil) ?? []
+    }
+
+    /// All sources of this article, the leading one first (for the source switch in the web view).
+    var bronnen: [(naam: String, url: URL)] {
+        guard let eigen = externeUrl else { return [] }
+        return [(bronNaam, eigen)] + ook.compactMap { o in o.bronUrl.map { (o.bronNaam ?? o.bron, $0) } }
+    }
+    /// "Ook bij De Stentor en Omroep Gelderland".
+    var ookBij: String? {
+        let namen = ook.map { $0.bronNaam ?? $0.bron }
+        guard !namen.isEmpty else { return nil }
+        let lijst = namen.count == 1 ? namen[0] : namen.dropLast().joined(separator: ", ") + " " + L("en") + " " + namen.last!
+        return Lf("Ook bij %@", lijst)
     }
 
     /// The source article to open in the app, for regional news.
@@ -99,6 +115,7 @@ struct NieuwsItem: Decodable, Identifiable, Hashable, Sendable {
         switch soort {
         case .regionaal:
             if bron == "gld" { return L("Bron: Omroep Gelderland (gld.nl). Foto: Omroep Gelderland.") }
+            if bron == "stentor" { return L("Bron: De Stentor (destentor.nl). Foto: De Stentor.") }
             return fotoBron.map { Lf("Bron: 112 Nieuws Nederland (112nieuws.net), met toestemming. Foto: %@.", $0) } ?? L("Bron: 112 Nieuws Nederland (112nieuws.net), met toestemming. De foto is een stockfoto.")
         case .politie: return fotoBron.map { Lf("Bron: politie.nl. Foto: %@.", $0) } ?? L("Bron: politie.nl. De afbeelding is een stockfoto.")
         default: return nil
@@ -115,6 +132,7 @@ struct NieuwsItem: Decodable, Identifiable, Hashable, Sendable {
         case "knmi": return "KNMI"
         case "112nieuws": return "112 Nieuws"
         case "gld": return "Omroep Gelderland"
+        case "stentor": return "De Stentor"
         default: return L("Politie")
         }
     }
@@ -123,7 +141,7 @@ struct NieuwsItem: Decodable, Identifiable, Hashable, Sendable {
     var icoon: String? {
         switch bron {
         case "burgernet", "amber", "vermistkind", "knmi", "nlalert", "vnog": return "icon_\(bron)"
-        case "112nieuws", "gld":
+        case "112nieuws", "gld", "stentor":
             switch categorie {
             case "brand": return "icon_brandweer"
             case "traumaheli": return "icon_traumaheli"
@@ -144,6 +162,7 @@ struct NieuwsItem: Decodable, Identifiable, Hashable, Sendable {
         case "knmi": return Waarschuwing.codeColor(niveau ?? "yellow")
         case "112nieuws": return Color(hex: 0xDC2626)
         case "gld": return Color(hex: 0x0A5BA5)
+        case "stentor": return Color(hex: 0x1F3E7A)
         default: return Color(hex: 0x1E3A8C)
         }
     }
@@ -251,5 +270,23 @@ extension NieuwsItem {
         if cal.isDateInToday(d) { return "\(L("vandaag")) \(tijd)" }
         if cal.isDateInYesterday(d) { return "\(L("gisteren")) \(tijd)" }
         return "\(d.formatted(.dateTime.day().month(.abbreviated))) \(tijd)"
+    }
+}
+
+/// The same incident at another regional source.
+struct NieuwsOok: Decodable, Hashable, Sendable {
+    let id: String
+    let bron: String
+    let bronNaam: String?
+    let titel: String
+    let bronUrl: URL?
+    enum CodingKeys: String, CodingKey { case id, bron, titel, bronNaam = "bron_naam", bronUrl = "bron_url" }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        bron = (try? c.decode(String.self, forKey: .bron)) ?? ""
+        bronNaam = try? c.decodeIfPresent(String.self, forKey: .bronNaam)
+        titel = (try? c.decode(String.self, forKey: .titel)) ?? ""
+        bronUrl = ((try? c.decodeIfPresent(String.self, forKey: .bronUrl)) ?? nil).flatMap(URL.init(string:))
     }
 }

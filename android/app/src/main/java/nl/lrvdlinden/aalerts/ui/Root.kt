@@ -53,10 +53,10 @@ class Nav(val nav: NavHostController) {
     /** Regional news opens the source's own article in the app (web view), everything else the A-Alerts article. */
     fun openNieuws(x: NieuwsItem) {
         val url = x.externeUrl
-        if (url != null) { web = url to x.bronNaam; nav.navigate("web") } else nav.navigate("nieuws/${enc(x.id)}")
+        if (url != null) { web = x.bronnen; nav.navigate("web") } else nav.navigate("nieuws/${enc(x.id)}")
     }
     /** The article the web view shows (url, source name). */
-    var web by mutableStateOf<Pair<String, String>?>(null)
+    var web by mutableStateOf<List<Pair<String, String>>>(emptyList())
     fun back() { nav.popBackStack() }
     fun toonOpKaart(guid: String) { kaartFocus = guid; tab = Tab.KAART; nav.popBackStack("main", false) }
     /** Map tab, following a helicopter ("h:<id>"). */
@@ -132,7 +132,7 @@ fun AAlertsRoot(activity: MainActivity) {
                     composable("waarschuwing/{id}") { WaarschuwingDetail(dec(it.arguments?.getString("id") ?: ""), nav) }
                     composable("waarschuwingen") { WaarschuwingenScreen(nav) }
                     composable("nieuws/{id}") { NieuwsDetail(dec(it.arguments?.getString("id") ?: ""), nav) }
-                    composable("web") { nav.web?.let { (u, t) -> NieuwsWebScreen(u, t, nav) } }
+                    composable("web") { if (nav.web.isNotEmpty()) NieuwsWebScreen(nav.web, nav) }
                     composable("bewaard") { BewaardScreen(nav) }
                     composable("capcodes") { VolgCapcodesScreen(nav) }
                     composable("helizones") { HeliZonesScreen(nav) }

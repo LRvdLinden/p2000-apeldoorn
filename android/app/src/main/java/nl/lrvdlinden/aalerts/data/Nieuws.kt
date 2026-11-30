@@ -45,7 +45,20 @@ data class NieuwsItem(
     @SerialName("foto_bron") val fotoBron: String? = null,
     /** Regional news (112 Nieuws, Omroep Gelderland): tapping opens the source's own article in the app. */
     val extern: Boolean? = null,
+    /** The same incident at other regional sources: one item with "Ook bij …". */
+    val ook: List<NieuwsOok> = emptyList(),
 ) {
+    /** All sources of this article (name, url), the leading one first: the source switch in the web view. */
+    val bronnen: List<Pair<String, String>> get() = externeUrl?.let { eigen ->
+        listOf(bronNaam to eigen) + ook.mapNotNull { o -> o.bronUrl?.let { (o.bronNaam ?: o.bron) to it } }
+    } ?: emptyList()
+    /** "Ook bij De Stentor en Omroep Gelderland". */
+    val ookBij: String? get() {
+        val namen = ook.map { it.bronNaam ?: it.bron }
+        if (namen.isEmpty()) return null
+        val lijst = if (namen.size == 1) namen[0] else namen.dropLast(1).joinToString(", ") + tr(" en ", " and ") + namen.last()
+        return tr("Ook bij ", "Also at ") + lijst
+    }
     /** The source article to open in the app's web view, for regional news. */
     val externeUrl: String? get() = bronUrl.takeIf { extern == true }
     val isLiveblog: Boolean get() = liveblog ?: (soort == "liveblog")
@@ -64,6 +77,7 @@ data class NieuwsItem(
         "knmi" -> "KNMI"
         "112nieuws" -> "112 Nieuws"
         "gld" -> "Omroep Gelderland"
+        "stentor" -> "De Stentor"
         else -> tr("Politie", "Police")
     }
     val label: String get() = if (isLiveblog) tr("Liveblog", "Live blog") + " · " + basisLabel else basisLabel
@@ -82,6 +96,7 @@ data class NieuwsItem(
         "knmi" -> Waarschuwing.codeColor(niveau)
         "112nieuws" -> Color(0xFFDC2626)
         "gld" -> Color(0xFF0A5BA5)
+        "stentor" -> Color(0xFF1F3E7A)
         else -> Color(0xFF1E3A8C)
     }
     val icon: Int get() = when (bron) {
@@ -91,7 +106,7 @@ data class NieuwsItem(
         "vnog" -> R.drawable.icon_vnog
         "nlalert" -> R.drawable.icon_nlalert
         "knmi" -> R.drawable.icon_knmi
-        "112nieuws", "gld" -> when (categorie) { "brand" -> R.drawable.icon_brandweer; "traumaheli" -> R.drawable.icon_traumaheli; "politie" -> R.drawable.icon_politie; else -> R.drawable.icon_ambulance }
+        "112nieuws", "gld", "stentor" -> when (categorie) { "brand" -> R.drawable.icon_brandweer; "traumaheli" -> R.drawable.icon_traumaheli; "politie" -> R.drawable.icon_politie; else -> R.drawable.icon_ambulance }
         else -> R.drawable.icon_politie
     }
 }
@@ -168,3 +183,13 @@ data class WeerVak(val niveau: String? = null, val code: String = "", val tekst:
 
 @Serializable
 data class WeerGebied(val niveau: String? = null, val gebied: List<List<List<Double>>>? = null)
+
+/** The same incident at another regional source. */
+@Serializable
+data class NieuwsOok(
+    val id: String,
+    val bron: String = "",
+    @SerialName("bron_naam") val bronNaam: String? = null,
+    val titel: String = "",
+    @SerialName("bron_url") val bronUrl: String? = null,
+)

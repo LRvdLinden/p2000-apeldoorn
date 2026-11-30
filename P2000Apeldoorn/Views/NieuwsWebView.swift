@@ -4,13 +4,21 @@ import WebKit
 /// Regional news (112 Nieuws, Omroep Gelderland) opens the source's own article inside the app:
 /// pushed in the navigation stack with the source name and domain as title, a loading bar and a share button.
 struct NieuwsWebScherm: View {
-    let url: URL
-    let bron: String
+    /// The article at each source; the first leads. More than one = a source switch in the toolbar.
+    let bronnen: [(naam: String, url: URL)]
+    @State private var keuze = 0
     @State private var voortgang: Double = 0
     @State private var bezig = true
 
+    init(bronnen: [(naam: String, url: URL)]) { self.bronnen = bronnen }
+    init(url: URL, bron: String) { self.bronnen = [(bron, url)] }
+
+    private var url: URL { bronnen[min(keuze, bronnen.count - 1)].url }
+    private var bron: String { bronnen[min(keuze, bronnen.count - 1)].naam }
+
     var body: some View {
         NieuwsWebView(url: url, voortgang: $voortgang, bezig: $bezig)
+            .id(url)
             .ignoresSafeArea(edges: .bottom)
             .overlay(alignment: .top) {
                 if bezig {
@@ -34,6 +42,15 @@ struct NieuwsWebScherm: View {
                         Text(url.host()?.replacingOccurrences(of: "www.", with: "") ?? "").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                     }
                     .accessibilityElement(children: .combine)
+                }
+                if bronnen.count > 1 {
+                    ToolbarItem(placement: .primaryAction) {
+                        Menu {
+                            Picker(L("Bron"), selection: $keuze) {
+                                ForEach(bronnen.indices, id: \.self) { i in Text(bronnen[i].naam).tag(i) }
+                            }
+                        } label: { Label(L("Andere bron"), systemImage: "square.stack") }
+                    }
                 }
                 ToolbarItem(placement: .primaryAction) { ShareLink(item: url) }
             }

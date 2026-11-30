@@ -33,7 +33,7 @@ struct NieuwsView: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    Text(L("Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws en Omroep Gelderland, met hun eigen foto's."))
+                    Text(L("Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws, Omroep Gelderland en De Stentor, met hun eigen foto's."))
                         .font(AppFont.body(11)).foregroundStyle(.secondary).frame(maxWidth: .infinity).multilineTextAlignment(.center).padding(.top, 6)
                 }
                 .padding()
@@ -44,8 +44,8 @@ struct NieuwsView: View {
             .navigationTitle(L("Nieuws"))
             .navigationDestination(for: String.self) { id in
                 // Regional news: the source's own article, in the app.
-                if let item = store.items.first(where: { $0.id == id }), let url = item.externeUrl {
-                    NieuwsWebScherm(url: url, bron: item.bronNaam)
+                if let item = store.items.first(where: { $0.id == id }), !item.bronnen.isEmpty {
+                    NieuwsWebScherm(bronnen: item.bronnen)
                 } else {
                     NieuwsDetailView(id: id)
                 }
@@ -182,7 +182,7 @@ enum NieuwsMeta {
         case .weer:
             return [NieuwsItem.wanneer(item.at), item.isAfgerond ? L("opgeheven") : nil].compactMap { $0 }.joined(separator: " · ")
         case .politie, .regionaal:
-            return [item.plaats, NieuwsItem.wanneer(item.at)].compactMap { $0 }.joined(separator: " · ")
+            return [item.plaats, NieuwsItem.wanneer(item.at), item.ookBij].compactMap { $0 }.joined(separator: " · ")
         }
     }
 }
@@ -194,8 +194,8 @@ struct NieuwsDetailView: View {
     @State private var fout: String?
 
     var body: some View {
-        if let d = detail, let url = d.item.externeUrl {
-            NieuwsWebScherm(url: url, bron: d.item.bronNaam)
+        if let d = detail, !d.item.bronnen.isEmpty {
+            NieuwsWebScherm(bronnen: d.item.bronnen)
         } else {
             artikel
         }

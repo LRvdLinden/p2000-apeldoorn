@@ -1,10 +1,17 @@
 [
   {
+    "id": "2.0.5",
+    "title": "Regionaal nieuws",
+    "version": "2.0.5",
+    "release_date": "2026-11-30T00:00:00Z",
+    "content": "<ul><li><b>Regionaal nieuws</b> bij Nieuws: 112 Nieuws, Omroep Gelderland en De Stentor, met hun eigen foto's</li><li>Tik op een regionaal bericht en het artikel van de bron opent direct in de app, met een deelknop. Links naar andere sites openen in je browser</li><li>In de lijst zie je bij elk bericht een korte intro en de plaats</li><li>Het filter heet nu Regio</li></ul>"
+  },
+  {
     "id": "2.0.4",
     "title": "Beveiligde verbinding",
     "version": "2.0.4",
     "release_date": "2026-11-27T00:00:00Z",
-    "content": "<ul><li>De verbinding met de A-Alerts-server is beveiligd met een eigen toegangssleutel, zodat alleen de app en de website de meldingen kunnen ophalen</li><li><b>Regionaal nieuws</b> van 112 Nieuws en nu ook Omroep Gelderland, met hun eigen foto's. Tik op een bericht en het artikel van de bron opent direct in de app</li></ul>"
+    "content": "<ul><li>De verbinding met de A-Alerts-server is beveiligd met een eigen toegangssleutel, zodat alleen de app en de website de meldingen kunnen ophalen</li></ul>"
   },
   {
     "id": "2.0.3",

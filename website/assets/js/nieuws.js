@@ -5,10 +5,10 @@ import { weerKaartHTML, weerTekstHTML, tekenWeerKaart } from "./weerkaart.js?v=2
 
 const TZ = "Europe/Amsterdam";
 const $ = (s) => document.querySelector(s);
-const KLEUR = { burgernet: "#0067B1", amber: "#EC6E24", vermistkind: "#1B265E", vnog: "#48277F", nlalert: "#1D1D1F", politie: "#1E3A8C", "112nieuws": "#DC2626", gld: "#0A5BA5" };
+const KLEUR = { burgernet: "#0067B1", amber: "#EC6E24", vermistkind: "#1B265E", vnog: "#48277F", nlalert: "#1D1D1F", politie: "#1E3A8C", "112nieuws": "#DC2626", gld: "#0A5BA5", stentor: "#1F3E7A" };
 const CODE = { yellow: ["Code geel", "#F7C600"], orange: ["Code oranje", "#F28C28"], red: ["Code rood", "#E3001B"], green: ["Code groen", "#2E9E44"] };
-const BRON = { burgernet: "Burgernet", amber: "AMBER Alert", vermistkind: "Vermist Kind", vnog: "VNOG", nlalert: "NL-Alert", knmi: "KNMI", politie: "Politie", "112nieuws": "112 Nieuws", gld: "Omroep Gelderland" };
-const ICOON = (b, cat) => b === "112nieuws" || b === "gld" ? `/assets/img/icon_${{ brand: "brandweer", traumaheli: "traumaheli", politie: "politie" }[cat] || "ambulance"}.png`
+const BRON = { burgernet: "Burgernet", amber: "AMBER Alert", vermistkind: "Vermist Kind", vnog: "VNOG", nlalert: "NL-Alert", knmi: "KNMI", politie: "Politie", "112nieuws": "112 Nieuws", gld: "Omroep Gelderland", stentor: "De Stentor" };
+const ICOON = (b, cat) => ["112nieuws", "gld", "stentor"].includes(b) ? `/assets/img/icon_${{ brand: "brandweer", traumaheli: "traumaheli", politie: "politie" }[cat] || "ambulance"}.png`
   : `/assets/img/icon_${["burgernet", "amber", "vermistkind", "knmi", "nlalert", "vnog"].includes(b) ? b : "politie"}.png`;
 const kleur = (x) => (x.bron === "knmi" ? (CODE[x.niveau] || CODE.yellow)[1] : KLEUR[x.bron] || KLEUR.politie);
 /** Liveblog (set in the beheer; older servers: every Burgernet/AMBER/Vermist Kind item). */
@@ -33,7 +33,12 @@ const lang = (iso) => new Date(iso).toLocaleString("nl-NL", { weekday: "long", d
 function meta(x) {
   if (x.soort === "liveblog") return [`${x.aantal ?? 0} berichten`, `laatste ${wanneer(x.bijgewerkt || x.at)}`, x.status === "afgerond" ? "afgerond" : null].filter(Boolean).join(" · ");
   if (x.soort === "weer") return [wanneer(x.at), x.status === "afgerond" ? "opgeheven" : null].filter(Boolean).join(" · ");
-  return [x.plaats, wanneer(x.at)].filter(Boolean).join(" · ");
+  return [x.plaats, wanneer(x.at), ookBij(x)].filter(Boolean).join(" · ");
+}
+/** The same incident at other regional sources: "Ook bij De Stentor en Omroep Gelderland". */
+function ookBij(x) {
+  const n = (x.ook || []).map((o) => o.bron_naam || BRON[o.bron] || o.bron);
+  return n.length ? `Ook bij ${n.length === 1 ? n[0] : `${n.slice(0, -1).join(", ")} en ${n.at(-1)}`}` : null;
 }
 const labelHTML = (x) => `<span class="nw-label"><img src="${ICOON(x.bron, x.categorie)}" alt="">${esc(label(x))}${isLive(x) ? '<span class="live" aria-label="loopt nog"></span>' : ""}</span>`;
 const veiligUrl = (u) => (/^https:\/\//i.test(u || "") ? u : null);
@@ -113,7 +118,7 @@ async function toonArtikel(id) {
     </div></li>`;
   }).join("");
   const fotoRegel = x.foto_bron ? `Foto: ${x.foto_bron}.` : null;
-  const bron = x.soort === "regionaal" && x.bron === "gld" ? "Bron: Omroep Gelderland (gld.nl). Foto: Omroep Gelderland." : x.soort === "regionaal" ? `Bron: 112 Nieuws Nederland (112nieuws.net), met toestemming. ${fotoRegel || "De foto is een stockfoto."}` : x.soort === "politie" ? `Bron: politie.nl. ${fotoRegel || "De afbeelding is een stockfoto."}` : x.soort === "weer" ? "Bron: KNMI."
+  const bron = x.soort === "regionaal" && x.bron === "gld" ? "Bron: Omroep Gelderland (gld.nl). Foto: Omroep Gelderland." : x.soort === "regionaal" && x.bron === "stentor" ? "Bron: De Stentor (destentor.nl). Foto: De Stentor." : x.soort === "regionaal" ? `Bron: 112 Nieuws Nederland (112nieuws.net), met toestemming. ${fotoRegel || "De foto is een stockfoto."}` : x.soort === "politie" ? `Bron: politie.nl. ${fotoRegel || "De afbeelding is een stockfoto."}` : x.soort === "weer" ? "Bron: KNMI."
     : x.bron === "vnog" ? "Bron: Veiligheidsregio Noord- en Oost-Gelderland (vnog.nl). Berichten met het label A-Alerts zijn aangevuld door A-Alerts." : x.bron === "nlalert" ? "Bron: NL-Alert (Rijksoverheid). Berichten met het label A-Alerts zijn aangevuld door A-Alerts."
     : x.bron === "burgernet" ? "Bron: Burgernet. Berichten met het label A-Alerts zijn aangevuld door A-Alerts." : "Bron: Politie, via Burgernet. Berichten met het label A-Alerts zijn aangevuld door A-Alerts.";
   const bronUrl = veiligUrl(x.bron_url);
