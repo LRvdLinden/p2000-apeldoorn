@@ -61,7 +61,7 @@ export const LUCHT_SOORTEN = [
   ["trauma", "Lifeliner", "heli_lifeliner"], ["politie", "Zulu (politie)", "heli_politie"],
   ["chinook", "Chinook", "lucht_chinook"], ["apache", "Apache", "lucht_apache"], ["cougar", "Cougar", "lucht_cougar"], ["nh90", "NH90", "lucht_nh90"],
   ["heli", "Overige helikopter (Defensie)", "lucht_heli"], ["f35", "Straaljager", "lucht_f35"], ["hercules", "Transportvliegtuig", "lucht_hercules2"],
-  ["les", "Lesvliegtuig", "lucht_les2"], ["awacs", "AWACS (NAVO)", "lucht_awacs"], ["vliegtuig", "Overig vliegtuig (Defensie)", "lucht_vliegtuig"],
+  ["les", "Lesvliegtuig", "lucht_les2"], ["reaper", "Drone (MQ-9 Reaper)", "lucht_reaper"], ["awacs", "AWACS (NAVO)", "lucht_awacs"], ["vliegtuig", "Overig vliegtuig (Defensie)", "lucht_vliegtuig"],
   ["kustwacht_dash8", "Kustwacht vliegtuig", "lucht_kustwacht_dash82"], ["kustwacht_aw189", "Kustwacht helikopter", "lucht_kustwacht_aw189"],
   ["kmar", "Koninklijke Marechaussee", "lucht_kmar"], ["phgov", "Regeringsvliegtuig PH-GOV", "lucht_phgov2"],
 ];

@@ -16830,6 +16830,23 @@
           }
         }
       }
+    },
+    "Drone (MQ-9 Reaper)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drone (MQ-9 Reaper)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drone (MQ-9 Reaper)"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

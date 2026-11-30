@@ -33,6 +33,7 @@ GROEPEN = [("Hulpdiensten", [
  ("hercules", "Transport", "C-130 Hercules", "Het viermotorige transportvliegtuig voor vracht, militairen en hulpgoederen."),
  ("les", "Lesvliegtuig", "Pilatus PC-7", "Het toestel waarin nieuwe vliegers van de luchtmacht leren vliegen. Maakt veel oefenvluchten boven Nederland."),
  ("vliegtuig", "Overig vliegtuig", "Andere types van Defensie", "Andere Nederlandse militaire vliegtuigen zonder eigen tekening, zoals het Gulfstream-transportvliegtuig."),
+ ("reaper", "Drone", "MQ-9 Reaper", "Het onbemande verkenningstoestel van de luchtmacht, bestuurd vanaf de grond. Vliegt vanaf vliegbasis Leeuwarden, urenlang en hoog, met een camera onder de neus."),
  ("awacs", "AWACS", "NAVO E-3A Sentry", "Het radarvliegtuig van de NAVO met de grote draaiende schotel op de romp. Komt van vliegbasis Geilenkirchen, net over de grens bij Limburg, en houdt het luchtruim van ver in de gaten.")]),
 ("Kustwacht, Marechaussee en regering", [
  ("kustwacht_dash8", "Kustwacht vliegtuig", "Dash-8", "Patrouilleert boven de Noordzee: let op scheepvaart, vervuiling en mensen in nood."),

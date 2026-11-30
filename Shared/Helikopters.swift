@@ -283,6 +283,7 @@ struct LuchtSoort: Identifiable, Hashable {
          LuchtSoort(id: "f35", titel: L("Straaljager"), afbeelding: "lucht_f35"),
          LuchtSoort(id: "hercules", titel: L("Transportvliegtuig"), afbeelding: "lucht_hercules"),
          LuchtSoort(id: "les", titel: L("Lesvliegtuig"), afbeelding: "lucht_les"),
+         LuchtSoort(id: "reaper", titel: L("Drone (MQ-9 Reaper)"), afbeelding: "lucht_reaper"),
          LuchtSoort(id: "awacs", titel: L("AWACS (NAVO)"), afbeelding: "lucht_awacs"),
          LuchtSoort(id: "vliegtuig", titel: L("Overig vliegtuig (Defensie)"), afbeelding: "lucht_vliegtuig"),
          LuchtSoort(id: "kustwacht_dash8", titel: L("Kustwacht vliegtuig"), afbeelding: "lucht_kustwacht_dash8"),
