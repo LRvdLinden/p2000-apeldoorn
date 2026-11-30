@@ -16712,23 +16712,6 @@
         }
       }
     },
-    "Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws, Omroep Gelderland en De Stentor, met hun eigen foto's.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Police news: source politie.nl, images are stock photos. Regional news: 112 Nieuws, Omroep Gelderland and De Stentor, with their own photos."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws, Omroep Gelderland en De Stentor, met hun eigen foto's."
-          }
-        }
-      }
-    },
     "Bron: De Stentor (destentor.nl). Foto: De Stentor.": {
       "extractionState": "manual",
       "localizations": {
@@ -16793,6 +16776,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Andere bron"
+          }
+        }
+      }
+    },
+    "Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws, met hun eigen foto's.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Police news: source politie.nl, images are stock photos. Regional news: 112 Nieuws, with their own photos."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws, met hun eigen foto's."
           }
         }
       }

@@ -33,7 +33,7 @@ struct NieuwsView: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    Text(L("Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws, Omroep Gelderland en De Stentor, met hun eigen foto's."))
+                    Text(L("Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws, met hun eigen foto's."))
                         .font(AppFont.body(11)).foregroundStyle(.secondary).frame(maxWidth: .infinity).multilineTextAlignment(.center).padding(.top, 6)
                 }
                 .padding()

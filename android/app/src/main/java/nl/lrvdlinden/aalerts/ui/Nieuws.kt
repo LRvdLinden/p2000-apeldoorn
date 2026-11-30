@@ -131,7 +131,7 @@ fun NieuwsScreen(nav: Nav) {
                 }
             }
             item {
-                Text(tr("Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws, Omroep Gelderland en De Stentor, met hun eigen foto's.", "Police news: source politie.nl, images are stock photos. Regional news: 112 Nieuws, Omroep Gelderland and De Stentor, with their own photos."),
+                Text(tr("Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws, met hun eigen foto's.", "Police news: source politie.nl, images are stock photos. Regional news: 112 Nieuws, with their own photos."),
                     color = Muted, fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
             }
         }
