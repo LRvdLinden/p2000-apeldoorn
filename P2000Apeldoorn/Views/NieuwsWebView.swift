@@ -57,6 +57,7 @@ struct NieuwsWebScherm: View {
     }
 }
 
+@MainActor
 struct NieuwsWebView {
     let url: URL
     @Binding var voortgang: Double
@@ -89,7 +90,7 @@ struct NieuwsWebView {
             #if os(macOS)
             NSWorkspace.shared.open(doel)
             #else
-            UIApplication.shared.open(doel)
+            _ = await UIApplication.shared.open(doel)
             #endif
             return .cancel
         }
