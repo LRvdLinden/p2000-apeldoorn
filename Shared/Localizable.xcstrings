@@ -16847,6 +16847,108 @@
           }
         }
       }
+    },
+    "Caracal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caracal"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caracal"
+          }
+        }
+      }
+    },
+    "Transportvliegtuig C-390": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transport aircraft C-390"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transportvliegtuig C-390"
+          }
+        }
+      }
+    },
+    "Gulfstream (Defensie)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gulfstream (defence)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gulfstream (Defensie)"
+          }
+        }
+      }
+    },
+    "Tanker A330 MRTT (NAVO)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tanker A330 MRTT (NATO)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tanker A330 MRTT (NAVO)"
+          }
+        }
+      }
+    },
+    "C-17 Globemaster (NAVO)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "C-17 Globemaster (NATO)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "C-17 Globemaster (NAVO)"
+          }
+        }
+      }
+    },
+    "RQ-4D Phoenix (NAVO)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RQ-4D Phoenix (NATO)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RQ-4D Phoenix (NAVO)"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -352,7 +352,7 @@ data class Helikopter(
             "nh90" -> R.drawable.lucht_nh90; "f35" -> R.drawable.lucht_f35; "hercules" -> R.drawable.lucht_hercules
             "les" -> R.drawable.lucht_les; "vliegtuig" -> R.drawable.lucht_vliegtuig; "kustwacht_dash8" -> R.drawable.lucht_kustwacht_dash8
             "kustwacht_aw189" -> R.drawable.lucht_kustwacht_aw189; "kustwacht_heli" -> R.drawable.lucht_kustwacht_heli
-            "kmar" -> R.drawable.lucht_kmar; "phgov" -> R.drawable.lucht_phgov; "awacs" -> R.drawable.lucht_awacs; "reaper" -> R.drawable.lucht_reaper
+            "kmar" -> R.drawable.lucht_kmar; "phgov" -> R.drawable.lucht_phgov; "awacs" -> R.drawable.lucht_awacs; "reaper" -> R.drawable.lucht_reaper; "caracal" -> R.drawable.lucht_caracal; "c390" -> R.drawable.lucht_c390; "gulfstream" -> R.drawable.lucht_gulfstream; "tanker" -> R.drawable.lucht_tanker; "c17" -> R.drawable.lucht_c17; "rq4" -> R.drawable.lucht_rq4
             else -> R.drawable.lucht_heli
         }
         isTrauma -> R.drawable.heli_lifeliner
@@ -416,7 +416,8 @@ val LUCHT_SOORTEN: List<Triple<String, String, Int>> get() = listOf(
     Triple("chinook", "Chinook", R.drawable.lucht_chinook), Triple("apache", "Apache", R.drawable.lucht_apache), Triple("cougar", "Cougar", R.drawable.lucht_cougar),
     Triple("nh90", "NH90", R.drawable.lucht_nh90), Triple("heli", tr("Overige helikopter (Defensie)", "Other helicopter (defence)"), R.drawable.lucht_heli),
     Triple("f35", tr("Straaljager", "Fighter jet"), R.drawable.lucht_f35), Triple("hercules", tr("Transportvliegtuig", "Transport aircraft"), R.drawable.lucht_hercules),
-    Triple("les", tr("Lesvliegtuig", "Trainer aircraft"), R.drawable.lucht_les), Triple("reaper", tr("Drone (MQ-9 Reaper)", "Drone (MQ-9 Reaper)"), R.drawable.lucht_reaper), Triple("awacs", tr("AWACS (NAVO)", "AWACS (NATO)"), R.drawable.lucht_awacs), Triple("vliegtuig", tr("Overig vliegtuig (Defensie)", "Other aircraft (defence)"), R.drawable.lucht_vliegtuig),
+    Triple("les", tr("Lesvliegtuig", "Trainer aircraft"), R.drawable.lucht_les), Triple("caracal", tr("Caracal", "Caracal"), R.drawable.lucht_caracal), Triple("c390", tr("Transportvliegtuig C-390", "Transport aircraft C-390"), R.drawable.lucht_c390), Triple("gulfstream", tr("Gulfstream (Defensie)", "Gulfstream (defence)"), R.drawable.lucht_gulfstream), Triple("tanker", tr("Tanker A330 MRTT (NAVO)", "Tanker A330 MRTT (NATO)"), R.drawable.lucht_tanker), Triple("c17", tr("C-17 Globemaster (NAVO)", "C-17 Globemaster (NATO)"), R.drawable.lucht_c17), Triple("rq4", tr("RQ-4D Phoenix (NAVO)", "RQ-4D Phoenix (NATO)"), R.drawable.lucht_rq4),
+    Triple("reaper", tr("Drone (MQ-9 Reaper)", "Drone (MQ-9 Reaper)"), R.drawable.lucht_reaper), Triple("awacs", tr("AWACS (NAVO)", "AWACS (NATO)"), R.drawable.lucht_awacs), Triple("vliegtuig", tr("Overig vliegtuig (Defensie)", "Other aircraft (defence)"), R.drawable.lucht_vliegtuig),
     Triple("kustwacht_dash8", tr("Kustwacht vliegtuig", "Coastguard aircraft"), R.drawable.lucht_kustwacht_dash8),
     Triple("kustwacht_aw189", tr("Kustwacht helikopter", "Coastguard helicopter"), R.drawable.lucht_kustwacht_aw189),
     Triple("kmar", "Koninklijke Marechaussee", R.drawable.lucht_kmar), Triple("phgov", tr("Regeringsvliegtuig PH-GOV", "Government aircraft PH-GOV"), R.drawable.lucht_phgov),
