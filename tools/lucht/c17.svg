@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 320"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9aa1a9"/><stop offset=".55" stop-color="#7a828b"/><stop offset="1" stop-color="#565d65"/></linearGradient><linearGradient id="d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a9199"/><stop offset="1" stop-color="#555c64"/></linearGradient><linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4d6072"/><stop offset=".5" stop-color="#121a22"/><stop offset="1" stop-color="#34475a"/></linearGradient></defs>
+<!-- T-tail -->
+<path fill="url(#g)" stroke="#5a6168" stroke-width="2" d="M240 140 L150 32 L104 32 L118 146Z"/>
+<path fill="url(#d)" stroke="#5a6168" stroke-width="2" d="M78 30 L206 26 L226 36 L88 40Z"/>
+<!-- fat fuselage with the upswept rear -->
+<path fill="url(#g)" stroke="#5a6168" stroke-width="2" d="M50 152 C120 144 200 136 300 132 L770 132 C812 134 846 156 864 186 C872 204 862 218 842 224 C812 234 780 238 750 238 L340 240 C250 236 130 190 54 160 C48 158 48 154 50 152Z"/>
+<!-- high wing -->
+<path fill="url(#d)" stroke="#5a6168" stroke-width="2" d="M400 114 L650 118 L664 132 L390 132Z"/>
+<!-- two near engines on pylons -->
+<path fill="#6a7179" d="M556 132 L590 132 L582 150 L548 150Z"/>
+<path fill="url(#g)" stroke="#5a6168" stroke-width="2" d="M500 150 Q500 142 512 142 L620 142 Q642 144 646 164 Q642 184 620 186 L512 186 Q500 186 500 178Z"/>
+<ellipse cx="643" cy="164" rx="6" ry="19" fill="#1b1f25"/>
+<path fill="#6a7179" d="M444 132 L474 132 L468 148 L438 148Z"/>
+<path fill="url(#g)" stroke="#5a6168" stroke-width="2" d="M392 148 Q392 140 404 140 L504 140 Q524 142 528 162 Q524 180 504 182 L404 182 Q392 182 392 174Z"/>
+<ellipse cx="525" cy="161" rx="6" ry="18" fill="#1b1f25"/>
+<!-- cockpit, door, big wheel fairing -->
+<path fill="url(#gl)" d="M800 146 L840 156 L856 172 L806 168Z"/>
+<rect x="736" y="170" width="22" height="46" rx="5" fill="none" stroke="#4a5158" stroke-width="2"/>
+<path fill="url(#d)" stroke="#4a5158" stroke-width="1.5" d="M380 226 C390 208 620 206 632 226 C636 244 620 252 600 252 L400 254 C380 252 372 242 380 226Z"/>
+<!-- NATO compass star (Strategic Airlift Capability) -->
+<circle cx="164" cy="90" r="16" fill="#1e3a6e"/><path fill="#ffffff" d="M164 76 L168 86 L178 90 L168 94 L164 104 L160 94 L150 90 L160 86Z"/>
+</svg>

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 320"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d6dade"/><stop offset=".55" stop-color="#b6bcc3"/><stop offset="1" stop-color="#868d96"/></linearGradient><linearGradient id="d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c4c9cf"/><stop offset="1" stop-color="#858c95"/></linearGradient><linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4d6072"/><stop offset=".5" stop-color="#121a22"/><stop offset="1" stop-color="#34475a"/></linearGradient><linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#eef1f4"/><stop offset="1" stop-color="#c9d0d8"/></linearGradient></defs>
+<!-- T-tail -->
+<path fill="url(#w)" stroke="#9aa3ac" stroke-width="2" d="M232 160 L150 62 L112 62 L134 166Z"/>
+<path fill="url(#w)" stroke="#9aa3ac" stroke-width="2" d="M96 62 L196 58 L214 66 L104 70Z"/>
+<!-- fuselage -->
+<path fill="url(#w)" stroke="#9aa3ac" stroke-width="2" d="M100 176 C150 164 220 158 280 156 L700 156 C760 158 812 174 840 192 C856 202 852 214 834 218 C800 226 750 226 700 226 L330 226 C240 222 150 204 100 182Z"/>
+<!-- dark blue cheatline -->
+<path fill="#1e3a6e" d="M150 196 C220 200 300 204 400 205 L820 205 L832 211 C800 216 750 216 700 216 L330 216 C250 214 190 206 150 200Z"/>
+<!-- big oval windows -->
+<g fill="#39465a"><ellipse cx="420" cy="184" rx="9" ry="11"/><ellipse cx="456" cy="184" rx="9" ry="11"/><ellipse cx="492" cy="184" rx="9" ry="11"/><ellipse cx="528" cy="184" rx="9" ry="11"/><ellipse cx="564" cy="184" rx="9" ry="11"/><ellipse cx="600" cy="184" rx="9" ry="11"/><ellipse cx="636" cy="184" rx="9" ry="11"/></g>
+<path fill="url(#gl)" d="M760 170 L800 178 L818 192 L766 190Z"/>
+<rect x="690" y="170" width="20" height="40" rx="6" fill="none" stroke="#8a929c" stroke-width="1.6"/>
+<!-- engine on the rear fuselage -->
+<path fill="url(#d)" d="M300 170 L330 170 L330 182 L300 182Z"/>
+<path fill="url(#g)" stroke="#9aa3ac" stroke-width="2" d="M220 150 Q220 140 234 140 L340 140 Q360 142 362 160 Q360 178 340 180 L234 180 Q220 180 220 170Z"/>
+<ellipse cx="360" cy="160" rx="5" ry="17" fill="#1b1f25"/>
+
+<!-- swept wing -->
+<path fill="url(#w)" stroke="#9aa3ac" stroke-width="2" d="M620 222 L470 224 L340 264 L366 268 L540 248 Q604 238 620 222Z"/>
+<path fill="#c9d0d8" stroke="#9aa3ac" stroke-width="1.5" d="M340 264 L330 238 L340 236 L366 268Z"/>
+<circle cx="386" cy="186" r="11" fill="#ffffff"/><path d="M386 186 L386 175 A11 11 0 0 1 395.5 191.5Z" fill="#c8102e"/><path d="M386 186 L395.5 191.5 A11 11 0 0 1 376.5 191.5Z" fill="#1e4785"/><circle cx="386" cy="186" r="3.5" fill="#f28c1e"/>
+</svg>

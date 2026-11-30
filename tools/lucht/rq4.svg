@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 320"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d6dade"/><stop offset=".55" stop-color="#b6bcc3"/><stop offset="1" stop-color="#868d96"/></linearGradient><linearGradient id="d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c4c9cf"/><stop offset="1" stop-color="#858c95"/></linearGradient><linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4d6072"/><stop offset=".5" stop-color="#121a22"/><stop offset="1" stop-color="#34475a"/></linearGradient></defs>
+<!-- far V-tail fin -->
+<path fill="url(#d)" stroke="#9aa3ac" stroke-width="1.5" opacity=".8" d="M150 160 L94 98 L74 98 L98 166Z"/>
+<!-- fuselage: long, with the large bulging nose for the satellite antenna -->
+<path fill="url(#g)" stroke="#8a929c" stroke-width="2" d="M70 172 C140 164 260 160 420 158 L600 156 C640 124 714 116 768 124 C816 130 846 152 856 172 C860 186 848 196 828 200 C780 210 700 210 640 208 L420 206 C260 202 140 194 70 186Z"/>
+<!-- engine on top of the rear fuselage -->
+<path fill="url(#g)" stroke="#8a929c" stroke-width="2" d="M170 160 L190 132 Q200 120 222 120 L340 122 Q360 126 366 146 L370 160Z"/>
+<ellipse cx="364" cy="140" rx="5" ry="16" fill="#1b1f25"/>
+<ellipse cx="176" cy="146" rx="4" ry="12" fill="#3a3f47"/>
+<!-- near V-tail fin -->
+<path fill="url(#g)" stroke="#8a929c" stroke-width="2" d="M166 164 L108 88 L84 88 L106 172Z"/>
+<!-- very long wing, side view -->
+<path fill="url(#d)" stroke="#8a929c" stroke-width="2" d="M390 178 L560 174 L564 184 L386 188Z"/>
+<!-- sensor fairing under the fuselage, gear -->
+<path fill="url(#d)" stroke="#8a929c" stroke-width="1.5" d="M470 206 Q520 222 580 206Z"/>
+<path fill="#6f767f" d="M720 208 L734 208 L730 222 L724 222Z"/>
+<!-- NATO compass star (Alliance Ground Surveillance) -->
+<circle cx="300" cy="180" r="12" fill="#1e3a6e"/><path fill="#ffffff" d="M300 170 L303 177 L310 180 L303 183 L300 190 L297 183 L290 180 L297 177Z"/>
+</svg>
