@@ -99,6 +99,7 @@ struct Helikopter: Decodable, Identifiable, Hashable, Sendable {
             case "kustwacht": return L("Kustwacht")
             case "kmar": return L("Koninklijke Marechaussee")
             case "regering": return L("Regering")
+            case "navo": return L("NAVO")
             default: return L("Defensie")
             }
         }
@@ -282,6 +283,7 @@ struct LuchtSoort: Identifiable, Hashable {
          LuchtSoort(id: "f35", titel: L("Straaljager"), afbeelding: "lucht_f35"),
          LuchtSoort(id: "hercules", titel: L("Transportvliegtuig"), afbeelding: "lucht_hercules"),
          LuchtSoort(id: "les", titel: L("Lesvliegtuig"), afbeelding: "lucht_les"),
+         LuchtSoort(id: "awacs", titel: L("AWACS (NAVO)"), afbeelding: "lucht_awacs"),
          LuchtSoort(id: "vliegtuig", titel: L("Overig vliegtuig (Defensie)"), afbeelding: "lucht_vliegtuig"),
          LuchtSoort(id: "kustwacht_dash8", titel: L("Kustwacht vliegtuig"), afbeelding: "lucht_kustwacht_dash8"),
          LuchtSoort(id: "kustwacht_aw189", titel: L("Kustwacht helikopter"), afbeelding: "lucht_kustwacht_aw189"),

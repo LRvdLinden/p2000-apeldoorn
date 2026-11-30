@@ -343,7 +343,7 @@ data class Helikopter(
     val isTrauma get() = soort == "trauma"
     val isLucht get() = icoon != null
     val luchtSoort: String get() = when (soort) {
-        "kustwacht" -> tr("Kustwacht", "Coastguard"); "kmar" -> "Koninklijke Marechaussee"; "regering" -> tr("Regering", "Government")
+        "kustwacht" -> tr("Kustwacht", "Coastguard"); "kmar" -> "Koninklijke Marechaussee"; "regering" -> tr("Regering", "Government"); "navo" -> tr("NAVO", "NATO")
         else -> tr("Defensie", "Defence")
     }
     val afbeelding: Int get() = when {
@@ -352,7 +352,7 @@ data class Helikopter(
             "nh90" -> R.drawable.lucht_nh90; "f35" -> R.drawable.lucht_f35; "hercules" -> R.drawable.lucht_hercules
             "les" -> R.drawable.lucht_les; "vliegtuig" -> R.drawable.lucht_vliegtuig; "kustwacht_dash8" -> R.drawable.lucht_kustwacht_dash8
             "kustwacht_aw189" -> R.drawable.lucht_kustwacht_aw189; "kustwacht_heli" -> R.drawable.lucht_kustwacht_heli
-            "kmar" -> R.drawable.lucht_kmar; "phgov" -> R.drawable.lucht_phgov
+            "kmar" -> R.drawable.lucht_kmar; "phgov" -> R.drawable.lucht_phgov; "awacs" -> R.drawable.lucht_awacs
             else -> R.drawable.lucht_heli
         }
         isTrauma -> R.drawable.heli_lifeliner
@@ -416,7 +416,7 @@ val LUCHT_SOORTEN: List<Triple<String, String, Int>> get() = listOf(
     Triple("chinook", "Chinook", R.drawable.lucht_chinook), Triple("apache", "Apache", R.drawable.lucht_apache), Triple("cougar", "Cougar", R.drawable.lucht_cougar),
     Triple("nh90", "NH90", R.drawable.lucht_nh90), Triple("heli", tr("Overige helikopter (Defensie)", "Other helicopter (defence)"), R.drawable.lucht_heli),
     Triple("f35", tr("Straaljager", "Fighter jet"), R.drawable.lucht_f35), Triple("hercules", tr("Transportvliegtuig", "Transport aircraft"), R.drawable.lucht_hercules),
-    Triple("les", tr("Lesvliegtuig", "Trainer aircraft"), R.drawable.lucht_les), Triple("vliegtuig", tr("Overig vliegtuig (Defensie)", "Other aircraft (defence)"), R.drawable.lucht_vliegtuig),
+    Triple("les", tr("Lesvliegtuig", "Trainer aircraft"), R.drawable.lucht_les), Triple("awacs", tr("AWACS (NAVO)", "AWACS (NATO)"), R.drawable.lucht_awacs), Triple("vliegtuig", tr("Overig vliegtuig (Defensie)", "Other aircraft (defence)"), R.drawable.lucht_vliegtuig),
     Triple("kustwacht_dash8", tr("Kustwacht vliegtuig", "Coastguard aircraft"), R.drawable.lucht_kustwacht_dash8),
     Triple("kustwacht_aw189", tr("Kustwacht helikopter", "Coastguard helicopter"), R.drawable.lucht_kustwacht_aw189),
     Triple("kmar", "Koninklijke Marechaussee", R.drawable.lucht_kmar), Triple("phgov", tr("Regeringsvliegtuig PH-GOV", "Government aircraft PH-GOV"), R.drawable.lucht_phgov),

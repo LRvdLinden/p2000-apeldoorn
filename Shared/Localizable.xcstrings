@@ -16796,6 +16796,40 @@
           }
         }
       }
+    },
+    "AWACS (NAVO)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AWACS (NATO)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AWACS (NAVO)"
+          }
+        }
+      }
+    },
+    "NAVO": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NATO"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NAVO"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

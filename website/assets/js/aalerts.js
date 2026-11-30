@@ -61,7 +61,7 @@ export const LUCHT_SOORTEN = [
   ["trauma", "Lifeliner", "heli_lifeliner"], ["politie", "Zulu (politie)", "heli_politie"],
   ["chinook", "Chinook", "lucht_chinook"], ["apache", "Apache", "lucht_apache"], ["cougar", "Cougar", "lucht_cougar"], ["nh90", "NH90", "lucht_nh90"],
   ["heli", "Overige helikopter (Defensie)", "lucht_heli"], ["f35", "Straaljager", "lucht_f35"], ["hercules", "Transportvliegtuig", "lucht_hercules2"],
-  ["les", "Lesvliegtuig", "lucht_les2"], ["vliegtuig", "Overig vliegtuig (Defensie)", "lucht_vliegtuig"],
+  ["les", "Lesvliegtuig", "lucht_les2"], ["awacs", "AWACS (NAVO)", "lucht_awacs"], ["vliegtuig", "Overig vliegtuig (Defensie)", "lucht_vliegtuig"],
   ["kustwacht_dash8", "Kustwacht vliegtuig", "lucht_kustwacht_dash82"], ["kustwacht_aw189", "Kustwacht helikopter", "lucht_kustwacht_aw189"],
   ["kmar", "Koninklijke Marechaussee", "lucht_kmar"], ["phgov", "Regeringsvliegtuig PH-GOV", "lucht_phgov2"],
 ];
@@ -102,7 +102,7 @@ export async function fetchLuchtvaart({ alles = false } = {}) {
   if (metLucht) luchtLast.lucht = behoudLuchtvaart(l, luchtLast.lucht);
   return { helis: luchtLast.helis.filter((x) => keuze.has(x.soort)), lucht: luchtLast.lucht.filter((x) => keuze.has(x.icoon)), alle: [...luchtLast.helis, ...luchtLast.lucht] };
 }
-export const LUCHT_SOORT = { defensie: "Defensie", kustwacht: "Kustwacht", kmar: "Koninklijke Marechaussee", regering: "Regering" };
+export const LUCHT_SOORT = { defensie: "Defensie", kustwacht: "Kustwacht", kmar: "Koninklijke Marechaussee", regering: "Regering", navo: "NAVO" };
 
 /** Lifeliners that were probably cancelled on their way to an alert, or did not take off (filled by fetchHelikopters). */
 let heliInzet = [];
@@ -373,7 +373,7 @@ export function heliInfo(h) {
   const snelheid = snelheidTekst(h);
   const soort = h.medic ? "Ambulancehelikopter" : h.soort === "trauma" ? "Traumahelikopter"
     : h.soort === "politie" ? "Politiehelikopter" : h.soort === "kustwacht" ? "Kustwacht"
-    : h.soort === "defensie" ? "Defensie" : h.soort === "kmar" ? "Marechaussee" : "Overheidsluchtvaart";
+    : h.soort === "defensie" ? "Defensie" : h.soort === "navo" ? "NAVO" : h.soort === "kmar" ? "Marechaussee" : "Overheidsluchtvaart";
   const stale = h.verouderd || Date.now() - new Date(h.gezien).getTime() > 90_000;
   return stale ? `${soort} · laatst gezien ${fmtTime(new Date(h.gezien))} · geen live positie`
     : `${soort} · ${hoogte} · ${snelheid}`;

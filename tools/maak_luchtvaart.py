@@ -32,7 +32,8 @@ GROEPEN = [("Hulpdiensten", [
  ("f35", "Straaljager", "F-35", "Het jachtvliegtuig van de luchtmacht. Vliegt hoog en snel; je hoort hem meestal eerder dan je hem ziet."),
  ("hercules", "Transport", "C-130 Hercules", "Het viermotorige transportvliegtuig voor vracht, militairen en hulpgoederen."),
  ("les", "Lesvliegtuig", "Pilatus PC-7", "Het toestel waarin nieuwe vliegers van de luchtmacht leren vliegen. Maakt veel oefenvluchten boven Nederland."),
- ("vliegtuig", "Overig vliegtuig", "Andere types van Defensie", "Andere Nederlandse militaire vliegtuigen zonder eigen tekening, zoals het Gulfstream-transportvliegtuig.")]),
+ ("vliegtuig", "Overig vliegtuig", "Andere types van Defensie", "Andere Nederlandse militaire vliegtuigen zonder eigen tekening, zoals het Gulfstream-transportvliegtuig."),
+ ("awacs", "AWACS", "NAVO E-3A Sentry", "Het radarvliegtuig van de NAVO met de grote draaiende schotel op de romp. Komt van vliegbasis Geilenkirchen, net over de grens bij Limburg, en houdt het luchtruim van ver in de gaten.")]),
 ("Kustwacht, Marechaussee en regering", [
  ("kustwacht_dash8", "Kustwacht vliegtuig", "Dash-8", "Patrouilleert boven de Noordzee: let op scheepvaart, vervuiling en mensen in nood."),
  ("kustwacht_aw189", "Kustwacht helikopter", "AW189", "De reddingshelikopter van de Kustwacht, voor opsporing en redding op zee en langs de kust."),
