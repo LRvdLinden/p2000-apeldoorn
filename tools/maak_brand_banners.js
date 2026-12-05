@@ -16,7 +16,7 @@ const BANNERS = [
     tile: `<img src="${IMG}icon_politie.png" style="width:170px">`, tileBg: '#fff', pillIcon: pill('icon_politie.png'), pill: 'P2000-melding',
     big: 'Politie', bigColor: '#fff', sub: ALG, subColor: '#fff', bigTop: 220, subOffset: 120 },
   { name: 'banner-life-apeldoorn', bg: 'linear-gradient(135deg,#5B1A9E,#8B2BE2)', stripes: stripes('#FFD21F', 'transparent', 30), stripeOpacity: .95, ringColor: '#FFD21F',
-    tile: `<img src="${IMG}heli_lifeliner.png" style="width:240px">`, tileBg: '#fff', pillIcon: pill('icon_traumaheli.png'), pill: 'Traumaheli',
+    tile: `<img src="${IMG}heli_lifeliner.png?v=3" style="width:240px">`, tileBg: '#fff', pillIcon: pill('icon_traumaheli.png'), pill: 'Traumaheli',
     big: 'Lifeliner', bigColor: '#fff', sub: ALG, subColor: '#fff', bigTop: 220, subOffset: 120 },
   { name: 'banner-knmi-apeldoorn', bg: 'linear-gradient(135deg,#2F8FD8,#6EC6F5)', stripes: stripes('#fff', 'transparent', 30), stripeOpacity: .8,
     tile: `<img src="${IMG}icon_knmi.png" style="width:280px;border-radius:64px">`, tileBg: '#5AB4EE', pillIcon: pill('icon_knmi.png'), pill: 'KNMI',

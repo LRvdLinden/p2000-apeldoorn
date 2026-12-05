@@ -18,10 +18,10 @@ def teken(f, pref):
     return f'<img src="/assets/img/{f}" alt="" loading="lazy">' if ".png" in f else inline(f, pref)
 
 GROEPEN = [("Hulpdiensten", [
- ("heli_lifeliner.png", "Lifeliner", "Traumahelikopter · EC135", "Brengt een arts en verpleegkundige van het Mobiel Medisch Team snel naar een ernstig ongeval. Er zijn vier Lifeliners, met als bases Amsterdam, Rotterdam, Volkel en Groningen."),
- ("heli_lifeliner.png", "Medic 01", "Ambulancehelikopter · H145", "De ambulancehelikopter voor de Waddeneilanden. Haalt patiënten op van de eilanden en brengt ze naar een ziekenhuis op het vasteland. Het is geen traumahelikopter: er vliegt geen arts van het Mobiel Medisch Team mee."),
- ("heli_politie.png", "Zulu", "Politiehelikopter · EC135", "De helikopter van de Luchtvaartpolitie. Zoekt vermiste personen en verdachten, vaak met een warmtebeeldcamera, en ondersteunt bij achtervolgingen en grote incidenten."),
- ("heli_politie_aw139.png?v=2", "Zulu", "Politiehelikopter · AW139", "De grotere politiehelikopter. Kan meer mensen en materiaal meenemen, bijvoorbeeld een arrestatieteam.")]),
+ ("heli_lifeliner.png?v=3", "Lifeliner", "Traumahelikopter · EC135", "Brengt een arts en verpleegkundige van het Mobiel Medisch Team snel naar een ernstig ongeval. Er zijn vier Lifeliners, met als bases Amsterdam, Rotterdam, Volkel en Groningen."),
+ ("heli_lifeliner.png?v=3", "Medic 01", "Ambulancehelikopter · H145", "De ambulancehelikopter voor de Waddeneilanden. Haalt patiënten op van de eilanden en brengt ze naar een ziekenhuis op het vasteland. Het is geen traumahelikopter: er vliegt geen arts van het Mobiel Medisch Team mee."),
+ ("heli_politie.png?v=3", "Zulu", "Politiehelikopter · EC135", "De helikopter van de Luchtvaartpolitie. Zoekt vermiste personen en verdachten, vaak met een warmtebeeldcamera, en ondersteunt bij achtervolgingen en grote incidenten."),
+ ("heli_politie_aw139.png?v=3", "Zulu", "Politiehelikopter · AW139", "De grotere politiehelikopter. Kan meer mensen en materiaal meenemen, bijvoorbeeld een arrestatieteam.")]),
 ("Defensie: helikopters", [
  ("chinook", "Chinook", "Transporthelikopter · CH-47", "De grote helikopter met twee rotors. Vervoert militairen en zwaar materieel en helpt bij natuurbranden met een blusbak onder de romp."),
  ("apache", "Apache", "Gevechtshelikopter · AH-64", "Smalle gevechtshelikopter met twee bemanningsleden achter elkaar. Je ziet hem vooral bij oefeningen, vaak laag en in tweetallen."),
@@ -76,7 +76,7 @@ def detail():
             k += 1
             uitleg += f'<section class="rij"><span class="tek">{teken(f, f"u{k}")}</span><div><b>{naam}</b><small>{soort}</small><p>{tekst}</p></div></section>'
         uitleg += "</div>"
-    lucht = [("heli_lifeliner.png", 58, 26, 0, 150, 0), ("chinook", 30, 34, -6, 190, 0), ("f35", 8, 11, -3, 170, 0), ("kustwacht_aw189", 70, 30, -14, 170, 1),
+    lucht = [("heli_lifeliner.png?v=3", 58, 26, 0, 150, 0), ("chinook", 30, 34, -6, 190, 0), ("f35", 8, 11, -3, 170, 0), ("kustwacht_aw189", 70, 30, -14, 170, 1),
              ("hercules", 18, 24, -12, 210, 1), ("apache", 46, 28, -20, 170, 0), ("phgov", 4, 19, -9, 230, 1)]
     sky = "".join(f'<div class="vl{" rev" if rev else ""}" style="top:{top}%;width:{w}px;animation-duration:{dur}s;animation-delay:{dl}s"><div class="bob" style="animation-delay:{-i * 0.7}s">{teken(f, f"k{i}")}</div></div>'
                   for i, (f, top, dur, dl, w, rev) in enumerate(lucht))
@@ -191,7 +191,7 @@ def detail():
 """
 
 def home():
-    mk = [("heli_lifeliner.png", "Lifeliner 3", "lv-p1", 22), ("chinook", "Chinook", "lv-p2", 30), ("heli_politie.png", "Zulu 05", "lv-p3", 26), ("f35", "F-35", "lv-p4", 9), ("kustwacht_dash8", "Kustwacht", "lv-p5", 28), ("heli_lifeliner.png", "Medic 01", "lv-p6", 34)]
+    mk = [("heli_lifeliner.png?v=3", "Lifeliner 3", "lv-p1", 22), ("chinook", "Chinook", "lv-p2", 30), ("heli_politie.png?v=3", "Zulu 05", "lv-p3", 26), ("f35", "F-35", "lv-p4", 9), ("kustwacht_dash8", "Kustwacht", "lv-p5", 28), ("heli_lifeliner.png?v=3", "Medic 01", "lv-p6", 34)]
     def t(f, pref): return f'<img src="assets/img/{f}" alt="" loading="lazy">' if ".png" in f else inline(f, pref)
     markers = "".join(f'<div class="lv-mk" style="animation:{p} {d}s linear infinite"><div>{t(f, f"h{i}")}</div><span>{l}</span></div>' for i, (f, l, p, d) in enumerate(mk))
     return f"""<!-- LUCHT:START (made by tools/maak_luchtvaart.py) -->

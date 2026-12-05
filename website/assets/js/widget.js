@@ -8,7 +8,7 @@ import { API, asset, esc, loadMapKit, mapsAllowed, markerAnnotation, fmtTime, pr
 import {
   fetchWaarschuwingen, fetchHelikopters, heliLaag, fetchLocaties, locatieAnnotation, radarLaag, CODES, mShareUrl,
   fetchVerkeer, verkeerOverlay, verkeerAnnotation, flitserAnnotation, verkeerIcon, verkeerFile, VERKEER_SOORT, verkeerRegels, verkeerTijdvak, verkeerKleur,
-} from "./aalerts.js?v=85";
+} from "./aalerts.js?v=86";
 
 // The area: Apeldoorn, the villages and hamlets, Teuge, with the A1 and A50 around it.
 const GEBIED = { noord: 52.36, zuid: 52.03, oost: 6.20, west: 5.70 };
@@ -16,7 +16,7 @@ const inGebied = (lat, lon) => lat >= GEBIED.zuid && lat <= GEBIED.noord && lon 
 const LAGEN = [
   ["p2000", "P2000", () => asset("assets/img/marker_ambulance.png")],
   ["verkeer", "Verkeer", () => verkeerIcon("ongeval")],
-  ["heli", "Heli", () => asset("assets/img/heli_lifeliner.png")],
+  ["heli", "Heli", () => asset("assets/img/heli_lifeliner.png?v=3")],
   ["ziekenhuis", "Ziekenhuis", () => asset("assets/img/locatie_ziekenhuis.png")],
   ["buien", "Buien", null],
   ["flitsers", "Flitsers", () => verkeerIcon("flitser")],

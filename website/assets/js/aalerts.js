@@ -307,8 +307,8 @@ export function inzetEenheden(m, list) {
 export function heliImg(h) {
   // A new drawing gets a new file name ("…2"), because images stay cached for 30 days.
   if (h.icoon) return asset(`assets/img/lucht_${h.icoon}${NIEUWE_TEKENING.has(h.icoon) ? "2" : ""}.png`);
-  if (h.soort === "trauma") return asset("assets/img/heli_lifeliner.png");
-  return h.type === "A139" || ["zulu24", "zulu25", "zulu26"].includes(h.id) ? asset("assets/img/heli_politie_aw139.png") + "?v=2" : asset("assets/img/heli_politie.png");
+  if (h.soort === "trauma") return asset("assets/img/heli_lifeliner.png?v=3");
+  return h.type === "A139" || ["zulu24", "zulu25", "zulu26"].includes(h.id) ? asset("assets/img/heli_politie_aw139.png?v=3") + "?v=2" : asset("assets/img/heli_politie.png?v=3");
 }
 export const vliegtWest = (h) => h.koers != null && !h.op_grond && ((h.koers % 360) + 360) % 360 > 180;
 // "Kaart en helikopters" (same choices as the apps), kept in this browser.
