@@ -1,5 +1,12 @@
 [
   {
+    "id": "2.0.6",
+    "title": "Nieuwe helikopters",
+    "version": "2.0.6",
+    "release_date": "2026-12-05T00:00:00Z",
+    "content": "<ul><li><b>Nieuwe tekeningen</b> van de Lifeliner en de politiehelikopters (Zulu EC135 en AW139), op de kaart, bij meldingen en in Luchtvaart</li><li>Kleine verbeteringen en foutjes opgelost</li></ul>"
+  },
+  {
     "id": "2.0.5",
     "title": "Regionaal nieuws",
     "version": "2.0.5",
