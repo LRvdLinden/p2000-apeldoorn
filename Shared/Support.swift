@@ -32,6 +32,12 @@ enum Config {
         let mac = HMAC<SHA256>.authenticationCode(for: Data(basis.utf8), using: SymmetricKey(data: Data(apiKey.utf8)))
         return basis + "." + mac.map { String(format: "%02x", $0) }.joined()
     }
+    /// The token for a request: signed with the key in the app, or, when the app has no key
+    /// (built without Secrets.xcconfig), the website token from a-alerts.nl/token.php, kept until just before it expires.
+    static func geldigToken() async -> String? {
+        if let t = apiToken() { return t }
+        return await WebToken.shared.token()
+    }
     /// Own backend: api.a-alerts.nl (replaces the Cloudflare Worker of worker/). The app does not use the website.
     static let apiBase: URL = {
         if let raw = Bundle.main.object(forInfoDictionaryKey: "P2000APIURL") as? String,
@@ -166,4 +172,40 @@ enum Theme {
     static let redDeep = Color(hex: 0xB0001A)
     static let iconRed = Color(hex: 0xD0021E)
     static let online = Color(hex: 0x22C55E)
+}
+
+
+/// Fallback token for builds without the app key: the same token the website uses (soort w, about 2 hours).
+actor WebToken {
+    static let shared = WebToken()
+    private var waarde: String?
+    private var tot = Date.distantPast
+    private var bezig: Task<String?, Never>?
+
+    func token() async -> String? {
+        if let waarde, Date.now < tot { return waarde }
+        if let bezig { return await bezig.value }
+        let taak = Task<String?, Never> {
+            guard let url = URL(string: "https://a-alerts.nl/token.php") else { return nil }
+            var req = URLRequest(url: url)
+            req.cachePolicy = .reloadIgnoringLocalCacheData
+            req.timeoutInterval = 15
+            guard let antwoord = try? await URLSession.shared.data(for: req),
+                  (antwoord.1 as? HTTPURLResponse)?.statusCode == 200,
+                  let obj = try? JSONSerialization.jsonObject(with: antwoord.0) as? [String: Any],
+                  let t = obj["t"] as? String, !t.isEmpty else { return nil }
+            let ttl = (obj["ttl"] as? Double) ?? 3600
+            await self.bewaar(t, geldig: max(60, ttl - 300))
+            return t
+        }
+        bezig = taak
+        let t = await taak.value
+        bezig = nil
+        return t
+    }
+
+    private func bewaar(_ t: String, geldig: Double) {
+        waarde = t
+        tot = Date.now.addingTimeInterval(geldig)
+    }
 }
