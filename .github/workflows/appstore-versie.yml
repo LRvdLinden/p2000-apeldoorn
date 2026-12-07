@@ -1,0 +1,43 @@
+name: App Store-versie
+
+# Every 30 minutes: is there a new A-Alerts version on "Ready for Distribution" in App Store Connect, for iOS or for
+# macOS (apart, their timing can differ)? Then website/downloads/apple.json gets version and build and the website
+# goes live; api.a-alerts.nl reads that file and pushes once per platform to the devices on an older build.
+# Lives on main as well (GitHub only runs schedules from the default branch); always works on branch a-alerts.
+# Secrets (set by the workflow "A-Alerts push" in app.lrvdlinden.secrets): ASC_KEY_ID, ASC_ISSUER_ID, ASC_P8.
+on:
+  schedule:
+    - cron: "11,41 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: appstore-versie
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: a-alerts }
+      - name: Live versie in App Store Connect
+        id: asc
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_P8: ${{ secrets.ASC_P8 }}
+        run: node tools/appstore_versie.mjs
+      - name: apple.json vastleggen en website live zetten
+        if: steps.asc.outputs.nieuw == 'true'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git add website/downloads/apple.json
+          git commit -qm "App Store: ${{ steps.asc.outputs.wat }} op Ready for Distribution"
+          git push -q origin HEAD:a-alerts
+          gh workflow run website-deploy.yml --ref a-alerts -R "${{ github.repository }}"
