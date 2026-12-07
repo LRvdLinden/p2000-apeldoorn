@@ -340,6 +340,10 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
         let waarschuwing = PushManager.waarschuwingID(from: info)
         let nieuws = PushManager.nieuwsID(from: info)
         let lat = PushManager.number(info["lat"]), lon = PushManager.number(info["lon"])
+        // New version in the App Store (or another link of A-Alerts): a tap opens that link.
+        let link = (info["url"] as? String).flatMap(URL.init(string:)).flatMap { u in
+            ["apps.apple.com", "a-alerts.nl"].contains(u.host() ?? "") && u.scheme == "https" ? u : nil
+        }
         DispatchQueue.main.async {
             MainActor.assumeIsolated {
                 switch action {
@@ -350,7 +354,13 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
                     else if let waarschuwing { PushManager.route(waarschuwing: waarschuwing) }
                     else if let guid { PushManager.route(melding: guid) }
                 default:
-                    if let nieuws { PushManager.route(nieuws: nieuws) }
+                    if let link {
+                        #if os(macOS)
+                        NSWorkspace.shared.open(link)
+                        #elseif os(iOS)
+                        UIApplication.shared.open(link)
+                        #endif
+                    } else if let nieuws { PushManager.route(nieuws: nieuws) }
                     else if let waarschuwing { PushManager.route(waarschuwing: waarschuwing) }
                     else if let guid { PushManager.route(melding: guid) }
                 }
