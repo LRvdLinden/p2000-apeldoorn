@@ -309,3 +309,101 @@ struct TodayView: View {
     }
     #endif
 }
+
+// MARK: - Travel times
+
+struct ReistijdenView: View {
+    let entry: ReistijdenEntry
+    @Environment(\.widgetFamily) private var family
+
+    private var maxVertraging: Int { entry.reistijden.map(\.vertragingMin).max() ?? 0 }
+    private var ergste: Reistijd? { entry.reistijden.max { $0.vertragingMin < $1.vertragingMin } }
+
+    var body: some View {
+        Group {
+            if entry.reistijden.isEmpty {
+                VStack(spacing: 6) {
+                    Image(systemName: "timer").font(.system(size: 24, weight: .semibold))
+                    Text(L("Geen reistijden")).font(AppFont.body(12, .semibold, relativeTo: .caption))
+                }
+            } else {
+                switch family {
+                #if !os(macOS)
+                case .accessoryInline: inline
+                case .accessoryRectangular: rectangular
+                #endif
+                #if !os(watchOS)
+                case .systemMedium: medium
+                #endif
+                default: small
+                }
+            }
+        }
+        .widgetURL(URL(string: "p2000apeldoorn://kaart?verkeer=1"))
+        .containerBackground(for: .widget) {
+            LinearGradient(colors: [(ergste?.kleur ?? Theme.red).opacity(maxVertraging > 0 ? 0.28 : 0.18), Color.clear],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+        }
+        .redacted(reason: entry.isPlaceholder ? .placeholder : [])
+    }
+
+    private var kop: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "timer").font(.system(size: 12, weight: .bold))
+            Text(L("Reistijden")).font(AppFont.body(12, .bold, relativeTo: .caption))
+            Spacer(minLength: 0)
+            Text(entry.date, style: .time).font(AppFont.body(11, relativeTo: .caption2)).foregroundStyle(.secondary).monospacedDigit()
+        }
+    }
+
+    private var small: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            kop
+            Spacer(minLength: 0)
+            ForEach(entry.reistijden.prefix(4)) { r in
+                HStack(spacing: 4) {
+                    Circle().fill(r.kleur).frame(width: 6, height: 6)
+                    Text(verbatim: "\(r.weg) \(r.richting)").font(AppFont.body(11, .semibold, relativeTo: .caption2)).lineLimit(1)
+                    Spacer(minLength: 2)
+                    Text(r.vertragingTekst ?? r.minutenTekst).font(AppFont.body(11, .bold, relativeTo: .caption2)).monospacedDigit()
+                        .foregroundStyle(r.vertragingMin > 0 ? r.kleur : .primary)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(r.toegankelijk)
+            }
+        }
+    }
+
+    #if !os(watchOS)
+    private var medium: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            kop
+            Spacer(minLength: 0)
+            ForEach(entry.reistijden.prefix(4)) { ReistijdRij(reistijd: $0, compact: true) }
+        }
+    }
+    #endif
+
+    #if !os(macOS)
+    @ViewBuilder private var inline: some View {
+        if let r = ergste, r.vertragingMin > 0 {
+            Text(verbatim: "\(r.kop) \(r.vertragingTekst ?? "")")
+        } else {
+            Text(L("A1 en A50: geen vertraging"))
+        }
+    }
+
+    private var rectangular: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            ForEach(entry.reistijden.prefix(4)) { r in
+                HStack(spacing: 4) {
+                    Text(verbatim: "\(r.weg) \(r.richting)").lineLimit(1)
+                    Spacer(minLength: 2)
+                    Text(r.vertragingTekst ?? r.minutenTekst).monospacedDigit().widgetAccentable(r.vertragingMin > 0)
+                }
+                .font(AppFont.body(12, .semibold, relativeTo: .caption))
+            }
+        }
+    }
+    #endif
+}

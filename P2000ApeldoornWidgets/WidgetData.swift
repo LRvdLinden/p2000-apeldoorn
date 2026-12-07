@@ -145,6 +145,33 @@ struct TodayProvider: TimelineProvider {
     }
 }
 
+// MARK: - Travel times
+
+struct ReistijdenEntry: TimelineEntry {
+    let date: Date
+    let reistijden: [Reistijd]
+    var isPlaceholder = false
+    static var sample: ReistijdenEntry { ReistijdenEntry(date: .now, reistijden: Reistijd.samples, isPlaceholder: true) }
+}
+
+struct ReistijdenProvider: TimelineProvider {
+    func placeholder(in context: Context) -> ReistijdenEntry { .sample }
+
+    func getSnapshot(in context: Context, completion: @escaping (ReistijdenEntry) -> Void) {
+        if context.isPreview { completion(.sample); return }
+        let cache = Reistijd.leesCache()
+        completion(ReistijdenEntry(date: .now, reistijden: cache.isEmpty ? Reistijd.samples : cache, isPlaceholder: cache.isEmpty))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<ReistijdenEntry>) -> Void) {
+        Task {
+            let lijst = await Reistijd.laad() ?? Reistijd.leesCache()
+            // Travel times change quickly in the rush hour: every 10 minutes (WidgetKit decides the real moment).
+            completion(Timeline(entries: [ReistijdenEntry(date: .now, reistijden: lijst)], policy: .after(.now.addingTimeInterval(10 * 60))))
+        }
+    }
+}
+
 // MARK: - Samples (placeholder / gallery)
 
 extension Melding {

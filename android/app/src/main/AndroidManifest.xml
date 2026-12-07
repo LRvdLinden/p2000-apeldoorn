@@ -64,6 +64,12 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info" />
         </receiver>
+        <receiver android:name=".widget.ReistijdenWidgetReceiver" android:exported="true" android:label="@string/widget_reistijden_naam">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_reistijden_info" />
+        </receiver>
 
         <!-- Share images of alerts (Deel als afbeelding): only the folder cache/deel is shared, read-only. -->
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.bestanden"

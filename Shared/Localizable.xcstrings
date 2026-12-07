@@ -16949,6 +16949,142 @@
           }
         }
       }
+    },
+    "Reistijden A1 en A50": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Travel times A1 and A50"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reistijden A1 en A50"
+          }
+        }
+      }
+    },
+    "Reistijden": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Travel times"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reistijden"
+          }
+        }
+      }
+    },
+    "Geen reistijden": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No travel times"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen reistijden"
+          }
+        }
+      }
+    },
+    "A1 en A50: geen vertraging": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A1 and A50: no delay"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A1 en A50: geen vertraging"
+          }
+        }
+      }
+    },
+    "Toont alle reistijden": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows all travel times"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toont alle reistijden"
+          }
+        }
+      }
+    },
+    "%@ vertraging": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ delay"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ vertraging"
+          }
+        }
+      }
+    },
+    "Gemeten reistijd door het werkgebied, vergeleken met de reistijd bij de maximumsnelheid. Bron: Rijkswaterstaat via NDW.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Measured travel time through the region, compared with the travel time at the speed limit. Source: Rijkswaterstaat via NDW."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemeten reistijd door het werkgebied, vergeleken met de reistijd bij de maximumsnelheid. Bron: Rijkswaterstaat via NDW."
+          }
+        }
+      }
+    },
+    "De actuele reistijd en vertraging op de A1 en A50 rond Apeldoorn.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The current travel time and delay on the A1 and A50 around Apeldoorn."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De actuele reistijd en vertraging op de A1 en A50 rond Apeldoorn."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

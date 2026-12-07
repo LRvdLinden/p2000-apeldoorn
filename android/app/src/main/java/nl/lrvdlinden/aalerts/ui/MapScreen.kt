@@ -370,7 +370,41 @@ fun MapScreen(nav: Nav) {
         val sel = selected
         Box(Modifier.align(Alignment.BottomCenter).padding(12.dp)) {
             when {
-                sel == null -> {}
+                sel == null -> {
+                    // Travel times on the A1 and A50 (traffic layer on): one chip per direction, tap for the list.
+                    val rt = Reistijd.gesorteerd(Store.verkeer?.reistijden.orEmpty())
+                    if (KaartLaag.VERKEER.key in lagen && rt.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(rt, key = { it.id }) { r ->
+                            Surface(shape = RoundedCornerShape(50), tonalElevation = 3.dp, shadowElevation = 2.dp, modifier = Modifier.clickable { selected = "r" }) {
+                                Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(7.dp).background(r.kleur, RoundedCornerShape(50)))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("${r.kop} ${r.minutenTekst}", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    r.vertragingTekst?.let { Spacer(Modifier.width(4.dp)); Text(it, color = r.kleur, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                                }
+                            }
+                        }
+                    }
+                }
+                sel == "r" -> PreviewCard(onClose = { selected = null }) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(tr("Reistijden A1 en A50", "Travel times A1 and A50"), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Reistijd.gesorteerd(Store.verkeer?.reistijden.orEmpty()).forEach { r ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.width(4.dp).height(30.dp).background(r.kleur, RoundedCornerShape(2.dp)))
+                                Spacer(Modifier.width(8.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(r.kop, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                    r.trajectTekst?.let { Text(it, color = Muted, fontSize = 12.sp, maxLines = 1) }
+                                }
+                                Text(r.minutenTekst, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                r.vertragingTekst?.let { Spacer(Modifier.width(6.dp)); Text(it, color = r.kleur, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                            }
+                        }
+                        Text(tr("Gemeten reistijd door het werkgebied, vergeleken met de reistijd bij de maximumsnelheid. Bron: Rijkswaterstaat via NDW.",
+                            "Measured travel time through the region, compared with the travel time at the speed limit. Source: Rijkswaterstaat via NDW."), color = Muted, fontSize = 12.sp)
+                    }
+                }
                 sel.startsWith("h:") -> (Store.helikopters + Store.lucht).firstOrNull { it.id == sel.removePrefix("h:") }?.let {
                     HeliCard(it, bereik, { b -> bereik = b }, selVluchten, selPlaatsen, selVlucht,
                         afspelen = Afspelen(afspeel, speelt, snelheid, afspeelMoment, kanAfspelen = selSpoor.size >= 2,

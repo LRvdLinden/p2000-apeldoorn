@@ -9,7 +9,8 @@ import {
   BRONNEN, fetchWaarschuwingen, fetchHelikopters, fetchLuchtvaart, wKop, wTijd, wKleur, wOpKleur, wIcon, wStart, isActief, isBeeindigd, warnAnnotation, warnOverlays,
   heliLaag, fetchSpoor, spoorOverlay, geschat, fetchLocaties, locatieAnnotation, voorspellingOverlay, voorspellingTekst, heliImg, heliInfo, vliegtWest, heliVoor, heliRelevant, kazernes, kazerneAnnotation, kazerneRoutes, werkgebiedLijnen, radarLaag,
   kaartKleur, volgKaartKleur, fetchVerkeer, verkeerOverlay, verkeerAnnotation, flitserAnnotation,
-} from "./aalerts.js?v=86";
+  reistijdenHTML,
+} from "./aalerts.js?v=87";
 
 const $ = (id) => document.getElementById(id);
 trackVisit();
@@ -121,6 +122,7 @@ async function renderExtra(kit) {
   const L = state.lagen;
   const actief = state.warnings.filter(isActief);
   const vk = L.has("verkeer") || L.has("flitsers") ? await fetchVerkeer() : { items: [], flitsers: [] };
+  { const el = $("mapReistijden"); if (el) el.innerHTML = L.has("verkeer") ? reistijdenHTML(vk.reistijden) : ""; }
   const dag = state.warnings.filter((w) => w.bron !== "knmi" && (isActief(w) || Date.now() - new Date(w.einde || w.start).getTime() < WINDOW_MS));
   const ov = [
     ...(L.has("knmi") ? actief.filter((w) => w.bron === "knmi").flatMap((w) => warnOverlays(kit, w)) : []),

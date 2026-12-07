@@ -2,4 +2,6 @@
 <resources>
     <string name="app_name" translatable="false">A-Alerts</string>
     <string name="widget_desc">Laatste meldingen in de gemeente Apeldoorn</string>
+    <string name="widget_reistijden_naam">Reistijden A1 en A50</string>
+    <string name="widget_reistijden_desc">Actuele reistijd en vertraging op de A1 en A50 rond Apeldoorn</string>
 </resources>

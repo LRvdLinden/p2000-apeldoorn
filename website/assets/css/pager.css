@@ -172,6 +172,13 @@
 .chip { display: flex; align-items: center; gap: 6px; border: 0; padding: 5px 10px 5px 6px; border-radius: 10px; font-weight: 700; font-size: .85rem; cursor: pointer; background: color-mix(in srgb, var(--c) 16%, transparent); }
 .chip img { width: 22px; height: 22px; }
 .chip.off { opacity: .4; filter: grayscale(1); }
+/* travel times A1 / A50 */
+.reistijden { position: absolute; left: 16px; bottom: 16px; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100% - 32px); padding: 4px; border-radius: 14px; background: color-mix(in srgb, var(--surface) 85%, transparent); backdrop-filter: blur(16px); box-shadow: var(--shadow); font-size: .82rem; }
+.reistijden .rt-kop { padding: 0 4px; }
+.rt { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 10px; font-weight: 600; background: color-mix(in srgb, var(--rc) 12%, transparent); white-space: nowrap; }
+.rt i { width: 8px; height: 8px; border-radius: 50%; background: var(--rc); }
+.rt b { font-variant-numeric: tabular-nums; }
+.rt em { font-style: normal; font-weight: 800; color: var(--rc); font-variant-numeric: tabular-nums; }
 .map-fallback { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); width: min(460px, calc(100% - 32px)); background: var(--surface); border-radius: 18px; padding: 14px 18px; box-shadow: var(--shadow); font-size: .9rem; z-index: 6; }
 .map-fallback p { margin: 0; }
 .static-markers { position: absolute; inset: 0; }

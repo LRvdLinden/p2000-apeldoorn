@@ -86,6 +86,7 @@ class MeldingenWidgetReceiver : GlanceAppWidgetReceiver() {
 class WidgetWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         runCatching { MeldingenWidget().updateAll(applicationContext) }
+        runCatching { ReistijdenWidget().updateAll(applicationContext) }
         return Result.success()
     }
 }

@@ -83,8 +83,34 @@ data class Flitser(val id: String, val lat: Double, val lon: Double, val max: In
     val isTraject get() = soort == "trajectcontrole"
 }
 
+/** Travel time over the A1 or A50 through the region, per direction (field "reistijden"), with the delay. */
 @Serializable
-data class VerkeerResponse(val items: List<VerkeerItem> = emptyList(), val flitsers: List<Flitser> = emptyList(), val bijgewerkt: String? = null)
+data class Reistijd(
+    val id: String, val weg: String = "", val richting: String = "", val van: String? = null, val tot: String? = null,
+    @SerialName("lengte_km") val lengteKm: Double? = null, val minuten: Int = 0,
+    @SerialName("normaal_minuten") val normaalMinuten: Int? = null, @SerialName("vertraging_min") val vertragingMin: Int = 0,
+) {
+    /** "A1 → Hengelo" */
+    val kop: String get() = "$weg → $richting"
+    val trajectTekst: String? get() = listOfNotNull(
+        if (van != null && tot != null) "$van – $tot" else null,
+        lengteKm?.let { "${it.toString().replace('.', ',').removeSuffix(",0")} km" },
+    ).joinToString(" · ").ifBlank { null }
+    val minutenTekst: String get() = "$minuten min"
+    val vertragingTekst: String? get() = vertragingMin.takeIf { it > 0 }?.let { "+$it min" }
+    /** Green without delay, orange up to 5 minutes, red above. */
+    val kleur: Color get() = when { vertragingMin >= 6 -> Color(0xFFE3001B); vertragingMin >= 1 -> Color(0xFFF08C00); else -> Color(0xFF1E9E4A) }
+    val kleurArgb: Long get() = when { vertragingMin >= 6 -> 0xFFE3001B; vertragingMin >= 1 -> 0xFFF08C00; else -> 0xFF1E9E4A }
+
+    companion object {
+        /** A1 first, then A50; per road by direction. */
+        fun gesorteerd(l: List<Reistijd>) = l.sortedWith(compareBy({ it.weg.length }, { it.weg }, { it.id }))
+    }
+}
+
+@Serializable
+data class VerkeerResponse(val items: List<VerkeerItem> = emptyList(), val flitsers: List<Flitser> = emptyList(),
+                           val reistijden: List<Reistijd> = emptyList(), val bijgewerkt: String? = null)
 
 /** One KNMI warning area anywhere in the Netherlands (GET /v1/weer/landelijk). */
 @Serializable

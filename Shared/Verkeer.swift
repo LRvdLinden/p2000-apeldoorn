@@ -169,15 +169,142 @@ struct Flitser: Decodable, Identifiable, Hashable, Sendable {
     var isTraject: Bool { soort == "trajectcontrole" }
 }
 
+/// Travel time over the A1 or A50 through the region, per direction (field "reistijden" of /v1/verkeer):
+/// the measured time now, the time at the speed limit and the delay, from the NDW travel times of Rijkswaterstaat.
+struct Reistijd: Codable, Identifiable, Hashable, Sendable {
+    let id: String
+    let weg: String
+    let richting: String
+    let van: String?
+    let tot: String?
+    let lengteKm: Double?
+    let minuten: Int
+    let normaalMinuten: Int?
+    let vertragingMin: Int
+    let lijn: [[Double]]?
+
+    enum CodingKeys: String, CodingKey {
+        case id, weg, richting, van, tot, minuten, lijn
+        case lengteKm = "lengte_km", normaalMinuten = "normaal_minuten", vertragingMin = "vertraging_min"
+    }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        weg = (try? c.decode(String.self, forKey: .weg)) ?? ""
+        richting = (try? c.decode(String.self, forKey: .richting)) ?? ""
+        van = try? c.decodeIfPresent(String.self, forKey: .van)
+        tot = try? c.decodeIfPresent(String.self, forKey: .tot)
+        lengteKm = try? c.decodeIfPresent(Double.self, forKey: .lengteKm)
+        minuten = (try? c.decode(Int.self, forKey: .minuten)) ?? 0
+        normaalMinuten = try? c.decodeIfPresent(Int.self, forKey: .normaalMinuten)
+        vertragingMin = max(0, (try? c.decode(Int.self, forKey: .vertragingMin)) ?? 0)
+        lijn = try? c.decodeIfPresent([[Double]].self, forKey: .lijn)
+    }
+    init(id: String, weg: String, richting: String, van: String?, tot: String?, lengteKm: Double?, minuten: Int, normaalMinuten: Int?, vertragingMin: Int) {
+        self.id = id; self.weg = weg; self.richting = richting; self.van = van; self.tot = tot; self.lengteKm = lengteKm
+        self.minuten = minuten; self.normaalMinuten = normaalMinuten; self.vertragingMin = vertragingMin; self.lijn = nil
+    }
+
+    /// "A1 → Hengelo"
+    var kop: String { "\(weg) → \(richting)" }
+    /// "afrit 17 Stroe – afrit 21 Voorst · 25,7 km"
+    var trajectTekst: String? {
+        var d: [String] = []
+        if let v = van, let t = tot { d.append("\(v) – \(t)") }
+        if let l = lengteKm { d.append("\(l.formatted(.number.precision(.fractionLength(0...1)))) km") }
+        return d.isEmpty ? nil : d.joined(separator: " · ")
+    }
+    /// "15 min"
+    var minutenTekst: String { Lf("%lld min", minuten) }
+    /// "+4 min", nil without delay.
+    var vertragingTekst: String? { vertragingMin > 0 ? Lf("+%lld min", vertragingMin) : nil }
+    /// Green without delay, orange up to 5 minutes, red above.
+    var kleur: Color { vertragingMin >= 6 ? Color(hex: 0xE3001B) : vertragingMin >= 1 ? Color(hex: 0xF08C00) : Color(hex: 0x1E9E4A) }
+    var route: [CLLocationCoordinate2D] {
+        (lijn ?? []).compactMap { $0.count == 2 ? CLLocationCoordinate2D(latitude: $0[1], longitude: $0[0]) : nil }
+    }
+    var toegankelijk: String { [kop, trajectTekst, minutenTekst, vertragingTekst.map { Lf("%@ vertraging", $0) }].compactMap { $0 }.joined(separator: ", ") }
+
+    static let samples: [Reistijd] = [
+        Reistijd(id: "A1-hrr", weg: "A1", richting: "Hengelo", van: "afrit 17 Stroe", tot: "afrit 21 Voorst", lengteKm: 25.7, minuten: 15, normaalMinuten: 15, vertragingMin: 0),
+        Reistijd(id: "A1-hrl", weg: "A1", richting: "Amersfoort", van: "afrit 22 Twello", tot: "afrit 18 Kootwijk", lengteKm: 25.7, minuten: 19, normaalMinuten: 15, vertragingMin: 4),
+        Reistijd(id: "A50-hrr", weg: "A50", richting: "Zwolle", van: "afrit 21 Schaarsbergen", tot: "afrit 25 Apeldoorn-Noord", lengteKm: 27.8, minuten: 17, normaalMinuten: 17, vertragingMin: 0),
+        Reistijd(id: "A50-hrl", weg: "A50", richting: "Arnhem", van: "afrit 26 Vaassen", tot: "afrit 22 Hoenderloo", lengteKm: 27.6, minuten: 18, normaalMinuten: 17, vertragingMin: 1),
+    ]
+
+    /// For the widget: the last list from the app or the widget itself, in the app group.
+    private static let cacheKey = "reistijden.cache"
+    static func leesCache() -> [Reistijd] {
+        guard let d = AppGroup.defaults.data(forKey: cacheKey) else { return [] }
+        return (try? JSONDecoder().decode([Reistijd].self, from: d)) ?? []
+    }
+    static func schrijfCache(_ lijst: [Reistijd]) {
+        let zonderLijn = lijst.map { Reistijd(id: $0.id, weg: $0.weg, richting: $0.richting, van: $0.van, tot: $0.tot, lengteKm: $0.lengteKm,
+                                              minuten: $0.minuten, normaalMinuten: $0.normaalMinuten, vertragingMin: $0.vertragingMin) }
+        if let d = try? JSONEncoder().encode(zonderLijn) { AppGroup.defaults.set(d, forKey: cacheKey) }
+    }
+    /// The four directions from /v1/verkeer (region), in a fixed order: A1, then A50.
+    static func laad() async -> [Reistijd]? {
+        guard let r = try? await P2000API.shared.getJSON("/v1/verkeer", as: VerkeerResponse.self) else { return nil }
+        let lijst = gesorteerd(r.reistijden)
+        if !lijst.isEmpty { schrijfCache(lijst) }
+        return lijst
+    }
+    static func gesorteerd(_ l: [Reistijd]) -> [Reistijd] {
+        l.sorted { ($0.weg.count, $0.weg, $0.id) < ($1.weg.count, $1.weg, $1.id) }
+    }
+}
+
+/// One line per direction: "A1 → Hengelo   15 min  +4".
+struct ReistijdRij: View {
+    let reistijd: Reistijd
+    var compact = false
+    var body: some View {
+        HStack(spacing: 8) {
+            Capsule().fill(reistijd.kleur).frame(width: 4, height: compact ? 16 : 30)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(reistijd.kop).font(AppFont.body(compact ? 12 : 15, .semibold, relativeTo: compact ? Font.TextStyle.caption : Font.TextStyle.body)).lineLimit(1)
+                if !compact, let t = reistijd.trajectTekst {
+                    Text(t).font(AppFont.body(12, relativeTo: .caption)).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 4)
+            Text(reistijd.minutenTekst).font(AppFont.body(compact ? 12 : 15, .bold, relativeTo: compact ? Font.TextStyle.caption : Font.TextStyle.body)).monospacedDigit()
+            if let v = reistijd.vertragingTekst {
+                Text(v).font(AppFont.body(compact ? 11 : 13, .bold, relativeTo: .caption)).monospacedDigit().foregroundStyle(reistijd.kleur)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(reistijd.toegankelijk)
+    }
+}
+
+/// All directions with a title, for the map (sheet) and Apple TV.
+struct ReistijdenLijst: View {
+    let reistijden: [Reistijd]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label(L("Reistijden A1 en A50"), systemImage: "timer").font(AppFont.heading(20))
+            ForEach(reistijden) { ReistijdRij(reistijd: $0) }
+            Text(L("Gemeten reistijd door het werkgebied, vergeleken met de reistijd bij de maximumsnelheid. Bron: Rijkswaterstaat via NDW."))
+                .font(AppFont.body(12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 struct VerkeerResponse: Decodable, Sendable {
     let items: [VerkeerItem]
     let flitsers: [Flitser]
+    let reistijden: [Reistijd]
     let bijgewerkt: String?
-    enum CodingKeys: String, CodingKey { case items, flitsers, bijgewerkt }
+    enum CodingKeys: String, CodingKey { case items, flitsers, reistijden, bijgewerkt }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         items = (try? c.decode([VerkeerItem].self, forKey: .items)) ?? []
         flitsers = (try? c.decode([Flitser].self, forKey: .flitsers)) ?? []
+        reistijden = (try? c.decode([Reistijd].self, forKey: .reistijden)) ?? []
         bijgewerkt = try? c.decodeIfPresent(String.self, forKey: .bijgewerkt)
     }
 }
@@ -189,6 +316,7 @@ final class VerkeerStore {
     static let shared = VerkeerStore()
     private(set) var items: [VerkeerItem] = []
     private(set) var flitsers: [Flitser] = []
+    private(set) var reistijden: [Reistijd] = []
     private(set) var bijgewerkt: Date?
 
     /// `landelijk`: all of the Netherlands (layer "Verkeer in heel Nederland"); otherwise the region of A-Alerts.
@@ -196,6 +324,8 @@ final class VerkeerStore {
         guard let r = try? await P2000API.shared.getJSON("/v1/verkeer", query: landelijk ? ["landelijk": "1"] : [:], as: VerkeerResponse.self) else { return }
         items = r.items
         flitsers = r.flitsers
+        reistijden = Reistijd.gesorteerd(r.reistijden)
+        if !reistijden.isEmpty { Reistijd.schrijfCache(reistijden) }
         bijgewerkt = r.bijgewerkt.flatMap { ISO8601DateFormatter.verkeer.date(from: $0) ?? ISO8601DateFormatter().date(from: $0) }
     }
 }

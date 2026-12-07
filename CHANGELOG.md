@@ -1,5 +1,14 @@
 # Changelog
 
+## Reistijden A1 en A50, 2.0.7 (120) (07-12-2026)
+- **Reistijden:** `/v1/verkeer` heeft het veld `reistijden` (per rijrichting `weg`, `richting`, `van`, `tot`, `lengte_km`, `minuten`, `normaal_minuten`, `vertraging_min`, `lijn`) uit de NDW-reistijden (DATEX II v3) van Rijkswaterstaat, opgeteld over de A1 en A50 door het werkgebied.
+- **iOS/iPadOS/Mac:** bij de kaartlaag Verkeer onderaan een strook met de vier richtingen (groen, oranje tot 5 min, rood vanaf 6 min vertraging); tik voor de lijst met trajecten. **Apple TV (meldkamer):** dezelfde strook bovenaan.
+- **Widget Reistijden (iOS, Mac, Apple Watch):** klein, middel, toegangsscherm (rechthoek en regel) en Watch; tik opent de kaart met de laag Verkeer aan. Laatste lijst in de app group.
+- **Android:** chips op de kaart met lijst, en een nieuwe widget Reistijden (Glance, ververst met de bestaande WorkManager-taak).
+- **Website:** pager-kaart en meldkamer tonen de reistijden bij de laag Verkeer (`reistijdenHTML` in aalerts.js).
+- **Files uit meetlussen** komen uit de DATEX II v3-bestanden van NDW (v2.3 stopt op 9 februari 2027); gedrag ongewijzigd.
+- Versie 2.0.7, iOS build 120, Android 2.0.7.
+
 ## Homey-app 0.1.18 (23-11-2026)
 - Nieuw in de instellingen van de Homey-app: kies per soort of "Graag contact meldkamer/OC" en testoproepen je Flows starten (met alle tokens) of worden overgeslagen. Standaard aan, zoals voorheen. Zelfde herkenning als apps, website en api.a-alerts.nl.
 

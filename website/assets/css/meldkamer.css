@@ -170,4 +170,13 @@ body.mk {
 .mk-code img { width: 1.4em; height: 1.4em; border-radius: 6px; }
 .mk-code small { font-weight: 600; opacity: .85; }
 
+/* travel times A1 / A50 on the map */
+.map-rt { flex-basis: 100%; display: flex; gap: .5em; flex-wrap: wrap; align-items: center; }
+.map-rt:empty { display: none; }
+.map-rt .rt-kop { font-size: 1.2em; }
+.map-rt .rt { pointer-events: auto; display: inline-flex; align-items: center; gap: .45em; padding: .45em .9em; border-radius: 999px; background: rgba(20,22,28,.78); backdrop-filter: blur(12px); font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+.map-rt .rt i { width: .7em; height: .7em; border-radius: 50%; background: var(--rc); }
+.map-rt .rt b { font-variant-numeric: tabular-nums; }
+.map-rt .rt em { font-style: normal; font-weight: 800; color: var(--rc); font-variant-numeric: tabular-nums; }
+
 .lg-kop { align-self: center; font-size: .62rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; opacity: .6; padding: 0 2px 0 8px; }

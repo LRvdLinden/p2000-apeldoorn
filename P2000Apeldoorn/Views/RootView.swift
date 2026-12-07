@@ -148,6 +148,8 @@ struct RootView: View {
                 router.open(guid: guid)
             } else if let host = url.host, let tab = Router.Destination(rawValue: host) {
                 router.tab = tab
+                // Widget "Reistijden": the map with the traffic layer on.
+                if tab == .kaart, url.query?.contains("verkeer=1") == true { AppSettings.shared.setLaag(.verkeer, true) }
             }
         }
     }

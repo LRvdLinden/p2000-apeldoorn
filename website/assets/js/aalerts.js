@@ -653,6 +653,18 @@ export const verkeerKleur = (v) => VERKEER_KLEUR[v.soort] || VERKEER_KLEUR.werk;
 // ?v=2: the site caches images 30 days; raise when the icons change.
 export const verkeerIcon = (soort) => asset(`assets/img/verkeer_${soort}.png?v=2`);
 /** "2,4 km · +4 min" */
+/** Travel times on the A1 and A50 (field "reistijden" of /v1/verkeer): green without delay, orange up to 5 min, red above. */
+export const reistijdKleur = (r) => (r.vertraging_min >= 6 ? "#E3001B" : r.vertraging_min >= 1 ? "#F08C00" : "#1E9E4A");
+export const reistijdenSorteer = (l) => [...(l || [])].sort((a, b) => a.weg.length - b.weg.length || a.weg.localeCompare(b.weg) || a.id.localeCompare(b.id));
+/** One chip per direction: "A1 → Hengelo 15 min +4 min". */
+export function reistijdenHTML(lijst) {
+  const l = reistijdenSorteer(lijst);
+  if (!l.length) return "";
+  return `<span class="rt-kop" aria-hidden="true">⏱</span>` + l.map((r) => {
+    const titel = [r.van && r.tot ? `${r.van} – ${r.tot}` : "", r.lengte_km ? `${String(r.lengte_km).replace(".", ",")} km` : "", r.normaal_minuten ? `normaal ${r.normaal_minuten} min` : ""].filter(Boolean).join(" · ");
+    return `<span class="rt" style="--rc:${reistijdKleur(r)}" title="${esc(titel)}"><i></i>${esc(r.weg)} → ${esc(r.richting)} <b>${r.minuten} min</b>${r.vertraging_min > 0 ? ` <em>+${r.vertraging_min} min</em>` : ""}</span>`;
+  }).join("");
+}
 export const verkeerFile = (v) => [v.lengte_km ? `${String(v.lengte_km).replace(".", ",")} km` : "", v.vertraging_min ? `+${v.vertraging_min} min` : ""].filter(Boolean).join(" · ");
 export function verkeerOverlay(mk, v) {
   if (!Array.isArray(v.lijn) || v.lijn.length < 2) return null;

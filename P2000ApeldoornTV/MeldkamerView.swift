@@ -251,6 +251,22 @@ struct MeldkamerView: View {
                     }
                 }
             }
+            // Travel times on the A1 and A50 with the delay (traffic layer).
+            if settings.laag(.verkeer), !VerkeerStore.shared.reistijden.isEmpty {
+                HStack(spacing: 12) {
+                    Image(systemName: "timer").font(.system(size: 22, weight: .semibold))
+                    ForEach(VerkeerStore.shared.reistijden) { r in
+                        HStack(spacing: 8) {
+                            Circle().fill(r.kleur).frame(width: 12, height: 12)
+                            Text(r.kop).font(AppFont.body(20, .semibold))
+                            Text(r.minutenTekst).font(AppFont.body(20, .bold).monospacedDigit())
+                            if let v = r.vertragingTekst { Text(v).font(AppFont.body(20, .bold).monospacedDigit()).foregroundStyle(r.kleur) }
+                        }
+                        .padding(.horizontal, 16).padding(.vertical, 8)
+                        .background(.ultraThinMaterial, in: Capsule())
+                    }
+                }
+            }
           }
           .padding(24)
         }

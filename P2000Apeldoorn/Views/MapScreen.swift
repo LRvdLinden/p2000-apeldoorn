@@ -47,6 +47,7 @@ struct MapScreen: View {
     @State private var zicht: MKCoordinateRegion?
     @State private var selectedVerkeer: VerkeerItem?
     @State private var selectedFlitser: Flitser?
+    @State private var toonReistijden = false
     /// Bumped on every camera move while the rain radar is on, so its image follows the map.
     @State private var cameraTeller = 0
     /// Long press on the map: make a helicopter zone or plan a route there.
@@ -514,11 +515,43 @@ struct MapScreen: View {
                 KazerneKaart(kazerne: k) { selectedKazerne = nil }
             } else if let l = selectedLocatie {
                 LocatieKaart(locatie: l, helis: helis.items.filter { $0.voorspelling?.id == l.id }) { selectedLocatie = nil }
+            } else if settings.laag(.verkeer), !verkeer.reistijden.isEmpty {
+                reistijdenStrook
             }
         }
         .padding(.horizontal)
         .padding(.bottom, 8)
         .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+
+    /// Travel times on the A1 and A50 (traffic layer on): one tile per direction, tap for the list.
+    private var reistijdenStrook: some View {
+        Button { toonReistijden = true } label: {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    Image(systemName: "timer").font(.system(size: 13, weight: .bold)).foregroundStyle(.secondary)
+                    ForEach(verkeer.reistijden) { r in
+                        HStack(spacing: 4) {
+                            Circle().fill(r.kleur).frame(width: 7, height: 7)
+                            Text(r.kop).lineLimit(1)
+                            Text(r.minutenTekst).monospacedDigit()
+                            if let v = r.vertragingTekst { Text(v).monospacedDigit().foregroundStyle(r.kleur) }
+                        }
+                        .font(AppFont.body(12, .bold, relativeTo: .caption))
+                        .padding(.horizontal, 9).padding(.vertical, 6)
+                        .background(.regularMaterial, in: Capsule())
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(r.toegankelijk)
+                    }
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(L("Toont alle reistijden"))
+        .sheet(isPresented: $toonReistijden) {
+            ScrollView { ReistijdenLijst(reistijden: verkeer.reistijden) }
+                .presentationDetents([.height(360), .large])
+        }
     }
 
     private func afstand(_ lat: Double, _ lon: Double) -> Double? {

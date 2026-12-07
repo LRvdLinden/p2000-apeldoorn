@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_desc">Latest alerts in the municipality of Apeldoorn</string>
+    <string name="widget_reistijden_naam">Travel times A1 and A50</string>
+    <string name="widget_reistijden_desc">Current travel time and delay on the A1 and A50 around Apeldoorn</string>
 </resources>

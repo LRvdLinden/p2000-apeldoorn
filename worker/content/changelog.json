@@ -1,5 +1,12 @@
 [
   {
+    "id": "2.0.7",
+    "title": "Reistijden op de A1 en A50",
+    "version": "2.0.7",
+    "release_date": "2026-12-07T00:00:00Z",
+    "content": "<ul><li><b>Reistijden</b> op de A1 en A50 rond Apeldoorn: per rijrichting de actuele reistijd en de vertraging (+x min), op de kaart bij de laag Verkeer</li><li><b>Nieuwe widget Reistijden</b> voor je beginscherm, toegangsscherm en Apple Watch</li><li>Files komen uit de nieuwe meetgegevens van NDW</li><li>Kleine verbeteringen en foutjes opgelost</li></ul>"
+  },
+  {
     "id": "2.0.6",
     "title": "Nieuwe helikopters",
     "version": "2.0.6",
