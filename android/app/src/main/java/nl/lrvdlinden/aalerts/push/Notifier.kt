@@ -92,13 +92,16 @@ object Notifier {
             guid != null -> CH_MELDINGEN
             else -> CH_ALGEMEEN
         }
-        val open = Intent(ctx, MainActivity::class.java).apply {
+        // New Android version (or another link of A-Alerts): tap opens the link, e.g. the APK download.
+        val link = data["url"]?.takeIf { it.startsWith("https://a-alerts.nl/") }
+        val open = if (link != null) Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link)).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK }
+        else Intent(ctx, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             guid?.let { putExtra(MainActivity.EXTRA_GUID, it) }
             waarschuwing?.let { putExtra(MainActivity.EXTRA_WAARSCHUWING, it) }
             nieuws?.let { putExtra(MainActivity.EXTRA_NIEUWS, it) }
         }
-        val id = ((heli ?: "") + (guid ?: waarschuwing ?: nieuws ?: title) + (if (nieuws != null) body else "")).hashCode()
+        val id = ((heli ?: "") + (guid ?: waarschuwing ?: nieuws ?: link ?: title) + (if (nieuws != null) body else "")).hashCode()
         val pi = PendingIntent.getActivity(ctx, id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val b = NotificationCompat.Builder(ctx, channel)
             .setSmallIcon(R.drawable.ic_notification)
