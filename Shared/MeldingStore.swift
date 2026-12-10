@@ -58,7 +58,10 @@ final class MeldingStore {
             if !opnieuw { await bezig.value; return }
             bezig.cancel()
         }
-        let taak = Task { @MainActor [weak self] in await self?.haal() }
+        let taak: Task<Void, Never> = Task { @MainActor [weak self] in
+            guard let self else { return }
+            await self.haal()
+        }
         bezig = taak
         await taak.value
         if bezig == taak { bezig = nil }

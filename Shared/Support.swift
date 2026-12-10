@@ -195,7 +195,7 @@ actor WebToken {
                   let obj = try? JSONSerialization.jsonObject(with: antwoord.0) as? [String: Any],
                   let t = obj["t"] as? String, !t.isEmpty else { return nil }
             let ttl = (obj["ttl"] as? Double) ?? 3600
-            await self.bewaar(t, geldig: max(60, ttl - 300))
+            self.bewaar(t, geldig: max(60, ttl - 300))
             return t
         }
         bezig = taak
