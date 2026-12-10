@@ -1,5 +1,10 @@
 # Changelog
 
+## Tijdlijn bij openen, 2.0.8 (121) (10-12-2026)
+- **Tijdlijn:** bij terugkomen in de app haalt de eerste ronde altijd vers op. Een verzoek dat nog van vóór de achtergrond liep (dode verbinding, tot 20 s), werd eerder afgewacht door overslaan, waardoor de lijst oud bleef tot pull to refresh. Een lopende ronde wordt nu afgewacht of vervangen, niet meer overgeslagen; pull to refresh start altijd een nieuwe.
+- **Push met link** (nieuwe versie in de App Store): tik opent de App Store.
+- Versie 2.0.8, build 121.
+
 ## Reistijden A1 en A50, 2.0.7 (120) (07-12-2026)
 - **Reistijden:** `/v1/verkeer` heeft het veld `reistijden` (per rijrichting `weg`, `richting`, `van`, `tot`, `lengte_km`, `minuten`, `normaal_minuten`, `vertraging_min`, `lijn`) uit de NDW-reistijden (DATEX II v3) van Rijkswaterstaat, opgeteld over de A1 en A50 door het werkgebied.
 - **iOS/iPadOS/Mac:** bij de kaartlaag Verkeer onderaan een strook met de vier richtingen (groen, oranje tot 5 min, rood vanaf 6 min vertraging); tik voor de lijst met trajecten. **Apple TV (meldkamer):** dezelfde strook bovenaan.

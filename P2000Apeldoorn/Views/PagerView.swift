@@ -66,7 +66,7 @@ struct PagerView: View {
                     }
                 }
                 .refreshable {
-                    await store.refresh()
+                    await store.refresh(opnieuw: true)
                 }
                 .toolbar {
                     // Saved alerts behind a button top left; from there back to all alerts.

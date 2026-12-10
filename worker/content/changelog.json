@@ -1,5 +1,12 @@
 [
   {
+    "id": "2.0.8",
+    "title": "Tijdlijn direct bijgewerkt",
+    "version": "2.0.8",
+    "release_date": "2026-12-10T00:00:00Z",
+    "content": "<ul><li>De tijdlijn werkt zich weer direct bij als je de app opent, zonder eerst omlaag te trekken</li><li>Tik je op een melding over een nieuwe versie, dan opent de App Store</li></ul>"
+  },
+  {
     "id": "2.0.7",
     "title": "Reistijden op de A1 en A50",
     "version": "2.0.7",
