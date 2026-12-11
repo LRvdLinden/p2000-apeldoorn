@@ -54,6 +54,32 @@ struct MeldkamerView: View {
 
     // MARK: Map
 
+    /// Helicopters in the air, with altitude and speed (the info card of the app), at most 3, right of the alert banner.
+    @ViewBuilder private var heliKaarten: some View {
+        if settings.laag(.helikopters), !HeliStore.shared.items.isEmpty {
+            VStack(alignment: .trailing, spacing: 10) {
+                ForEach(HeliStore.shared.items.prefix(3)) { h in
+                    HStack(spacing: 12) {
+                        Image(h.afbeelding).resizable().scaledToFit().frame(width: 70, height: 26)
+                            .scaleEffect(x: h.vliegtWest ? -1 : 1, y: 1)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(h.naam).font(AppFont.body(18, .bold))
+                            Text([h.hoogteTekst, h.opGrond ? nil : h.snelheidTekst, h.koersTekst]
+                                    .compactMap { $0 }.joined(separator: " · "))
+                                .font(AppFont.body(14, .regular)).foregroundStyle(.secondary)
+                            if let v = h.voorspelling {
+                                Text(v.tekst).font(AppFont.body(14, .semibold)).lineLimit(1)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                }
+            }
+            .frame(maxWidth: 440)
+        }
+    }
+
     private var mapPanel: some View {
         ZStack(alignment: .bottomLeading) {
             let groups = layout
@@ -183,34 +209,15 @@ struct MeldkamerView: View {
             .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 36, style: .continuous).stroke(.white.opacity(0.08), lineWidth: 2))
 
-            if let m = items.first(where: { $0.guid == focusGuid }) ?? items.first {
-                latestCard(m).padding(28)
-            }
-        }
-        .overlay(alignment: .bottomTrailing) {
-            // Helicopters in the air, with altitude and speed (the info card of the app).
-            if settings.laag(.helikopters), !HeliStore.shared.items.isEmpty {
-                VStack(alignment: .trailing, spacing: 10) {
-                    ForEach(HeliStore.shared.items.prefix(4)) { h in
-                        HStack(spacing: 12) {
-                            Image(h.afbeelding).resizable().scaledToFit().frame(width: 70, height: 26)
-                                .scaleEffect(x: h.vliegtWest ? -1 : 1, y: 1)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(h.naam).font(AppFont.body(18, .bold))
-                                Text([h.hoogteTekst, h.opGrond ? nil : h.snelheidTekst, h.koersTekst]
-                                        .compactMap { $0 }.joined(separator: " · "))
-                                    .font(AppFont.body(14, .regular)).foregroundStyle(.secondary)
-                                if let v = h.voorspelling {
-                                    Text(v.tekst).font(AppFont.body(14, .semibold)).lineLimit(1)
-                                }
-                            }
-                        }
-                        .padding(.horizontal, 16).padding(.vertical, 10)
-                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    }
+            // The alert banner on the left and the helicopters on the right, side by side, so they never overlap.
+            HStack(alignment: .bottom, spacing: 16) {
+                if let m = items.first(where: { $0.guid == focusGuid }) ?? items.first {
+                    latestCard(m).layoutPriority(1)
                 }
-                .padding(28)
+                Spacer(minLength: 0)
+                heliKaarten
             }
+            .padding(28)
         }
         .overlay(alignment: .topLeading) {
           VStack(alignment: .leading, spacing: 12) {
