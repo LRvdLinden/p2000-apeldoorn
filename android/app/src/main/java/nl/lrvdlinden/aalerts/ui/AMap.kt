@@ -40,10 +40,10 @@ const val ROND = 38
 
 /** The round artwork of the app per service or source (the map pin as a circle). */
 fun rondIcoon(key: String): Int = when (key) {
-    "brandweer" -> R.drawable.rond_brandweer; "ambulance" -> R.drawable.rond_ambulance; "politie" -> R.drawable.rond_politie
-    "traumaheli" -> R.drawable.rond_traumaheli; "vnog" -> R.drawable.rond_vnog; "nlalert" -> R.drawable.rond_nlalert
-    "burgernet" -> R.drawable.rond_burgernet; "amber" -> R.drawable.rond_amber; "vermistkind" -> R.drawable.rond_vermistkind
-    else -> R.drawable.rond_brandweer
+    "brandweer" -> nl.lrvdlinden.aalerts.R.drawable.rond_brandweer; "ambulance" -> nl.lrvdlinden.aalerts.R.drawable.rond_ambulance; "politie" -> nl.lrvdlinden.aalerts.R.drawable.rond_politie
+    "traumaheli" -> nl.lrvdlinden.aalerts.R.drawable.rond_traumaheli; "vnog" -> nl.lrvdlinden.aalerts.R.drawable.rond_vnog; "nlalert" -> nl.lrvdlinden.aalerts.R.drawable.rond_nlalert
+    "burgernet" -> nl.lrvdlinden.aalerts.R.drawable.rond_burgernet; "amber" -> nl.lrvdlinden.aalerts.R.drawable.rond_amber; "vermistkind" -> nl.lrvdlinden.aalerts.R.drawable.rond_vermistkind
+    else -> nl.lrvdlinden.aalerts.R.drawable.rond_brandweer
 }
 
 data class MapPoint(
