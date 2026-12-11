@@ -43,7 +43,29 @@ data class MapPoint(
     val kazerne: Long? = null,
     /** Several alerts at one address: this number in a black badge on top of the marker. */
     val count: Int? = null,
+    /** Group marker: the number in a white circle with a ring in these colours (colour, how many). */
+    val ring: List<Pair<Long, Int>>? = null,
 )
+
+/** A fanned-out group: [items] in rings around the spot, with thin lines to it; the ring in the middle closes it (id "sluit:<id>"). */
+data class Spider(val id: String, val lat: Double, val lon: Double, val items: List<MapPoint>, val ring: List<Pair<Long, Int>>)
+
+/** Fan-out: offsets in dp from the centre. First ring 46 dp out, then every 36 dp one more, a marker every 38 dp. */
+fun uitwaaierPosities(n: Int, afstand: Double = 38.0, eerste: Double = 46.0, stap: Double = 36.0): List<Pair<Double, Double>> {
+    val uit = mutableListOf<Pair<Double, Double>>()
+    var ring = 0
+    while (uit.size < n) {
+        val r = eerste + ring * stap
+        val past = maxOf(1, ((2 * Math.PI * r) / afstand).toInt())
+        val k = minOf(past, n - uit.size)
+        for (j in 0 until k) {
+            val a = -Math.PI / 2 + 2 * Math.PI * j / k + ring * 0.26
+            uit += r * Math.cos(a) to r * Math.sin(a)
+        }
+        ring++
+    }
+    return uit
+}
 /** An area of rings of [lon, lat]. */
 data class MapArea(val id: String, val rings: List<List<List<Double>>>, val color: Long, val fill: Double = 0.18, val dashed: Boolean = false, val width: Double = 2.0)
 /** A line: dashed (station or helicopter → alert) or solid (a helicopter's route). */
@@ -79,6 +101,8 @@ fun AMap(
     onCameraIdle: ((Double, Double) -> Unit)? = null,
     /** Rain radar tile URL ({z}/{x}/{y}); null = off. */
     radarTiles: String? = null,
+    /** The group that is fanned out, if any. */
+    spider: Spider? = null,
 ) {
     val ctx = LocalContext.current
     // Map colours (light by default, dark or automatic) and "Rustige kaartkleuren" (Kaart en helikopters).
@@ -95,6 +119,8 @@ fun AMap(
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     val click = rememberUpdatedState(onPointClick)
+    // Zoom level (rounded): the fan-out is laid out in screen points, so it is placed again when the zoom changes.
+    var zoomStap by remember { mutableStateOf(0) }
     val mapClick = rememberUpdatedState(onMapClick)
 
     DisposableEffect(lifecycle) {
@@ -137,6 +163,7 @@ fun AMap(
             }
             m.addOnMapLongClickListener { ll -> longPress.value?.let { it(ll.latitude, ll.longitude); true } ?: false }
             m.addOnCameraIdleListener { m.cameraPosition.target?.let { t -> idle.value?.invoke(t.latitude, t.longitude) } }
+            m.addOnCameraMoveListener { val z = (m.cameraPosition.zoom * 20).toInt(); if (z != zoomStap) zoomStap = z }
             style = null
             m.setStyle(Style.Builder().fromUri(if (dark) STYLE_DARK else if (muted) STYLE_MUTED else STYLE_LIGHT)) { s ->
                 s.addSource(GeoJsonSource("a-areas"))
@@ -170,12 +197,26 @@ fun AMap(
     }
 
     // Data → sources (also after a style change).
-    LaunchedEffect(style, points, areas, lines) {
+    LaunchedEffect(style, points, areas, lines, spider, zoomStap) {
         val s = style ?: return@LaunchedEffect
         val density = ctx.resources.displayMetrics.density
+        // Fan-out: every item at its spot in screen points around the group, converted back to the map.
+        var points = points
+        var lines = lines
+        val m = map
+        if (spider != null && m != null) {
+            val c = m.projection.toScreenLocation(LatLng(spider.lat, spider.lon))
+            val pos = uitwaaierPosities(spider.items.size)
+            val geplaatst = spider.items.mapIndexed { i, p ->
+                val ll = m.projection.fromScreenLocation(android.graphics.PointF(c.x + (pos[i].first * density).toFloat(), c.y + (pos[i].second * density).toFloat()))
+                p.copy(lat = ll.latitude, lon = ll.longitude, anchorBottom = false)
+            }
+            lines = lines + geplaatst.map { p -> MapLine("spaak:${p.id}", listOf(spider.lat to spider.lon, p.lat to p.lon), 0xFF3A3A3A, dashed = false, width = 1.2) }
+            points = points + geplaatst + MapPoint("sluit:${spider.id}", spider.lat, spider.lon, 0, 22, anchorBottom = false, ring = spider.ring)
+        }
         for (p in points) {
             val name = imgName(p)
-            if (s.getImage(name) == null) (if (p.count != null) countBitmap(ctx, p.image, (p.widthDp * density).toInt(), p.count) else if (p.kazerne != null) kazerneBitmap(ctx, p.image, (p.widthDp * density).toInt(), p.kazerne) else bitmap(ctx, p.image, (p.widthDp * density).toInt(), p.flip))?.let { s.addImage(name, it) }
+            if (s.getImage(name) == null) (if (p.ring != null) ringBitmap((p.widthDp * density).toInt(), p.ring, if (p.id.startsWith("sluit:")) null else p.count) else if (p.count != null) countBitmap(ctx, p.image, (p.widthDp * density).toInt(), p.count) else if (p.kazerne != null) kazerneBitmap(ctx, p.image, (p.widthDp * density).toInt(), p.kazerne) else bitmap(ctx, p.image, (p.widthDp * density).toInt(), p.flip))?.let { s.addImage(name, it) }
         }
         s.getSourceAs<GeoJsonSource>("a-points")?.setGeoJson(FeatureCollection.fromFeatures(points.mapIndexed { i, p ->
             Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).apply {
@@ -227,7 +268,43 @@ fun AMap(
     AndroidView(factory = { mapView }, modifier = modifier)
 }
 
-private fun imgName(p: MapPoint) = "img-${p.image}-${p.widthDp}-${p.flip}" + (p.kazerne?.let { "-k$it" } ?: "") + (p.count?.let { "-c$it" } ?: "")
+private fun imgName(p: MapPoint) = "img-${p.image}-${p.widthDp}-${p.flip}" + (p.kazerne?.let { "-k$it" } ?: "") + (p.count?.let { "-c$it" } ?: "") +
+    (p.ring?.joinToString("") { "-r${it.first}x${it.second}" } ?: "")
+
+/** Group marker: white circle with the number, a ring in parts in the colours of the services and sources (each part as
+ *  large as its share, small white gaps between the parts), and a soft shadow. Without [count] only the ring (the centre of a fan-out). */
+private fun ringBitmap(sizePx: Int, ring: List<Pair<Long, Int>>, count: Int?): Bitmap {
+    val key = "r-$sizePx-${ring.joinToString { "${it.first}x${it.second}" }}-$count"
+    cache[key]?.let { return it }
+    val pad = sizePx * 0.12f
+    val total = (sizePx + pad * 2).toInt()
+    val b = Bitmap.createBitmap(total, total, Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(b)
+    val cx = total / 2f; val cy = total / 2f; val r = sizePx / 2f
+    val shadow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0x55000000; maskFilter = android.graphics.BlurMaskFilter(pad * 0.8f, android.graphics.BlurMaskFilter.Blur.NORMAL) }
+    c.drawCircle(cx, cy + pad * 0.3f, r, shadow)
+    c.drawCircle(cx, cy, r, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
+    val dik = maxOf(3f, sizePx * (if (count == null) 0.22f else 0.15f))
+    val vak = android.graphics.RectF(cx - r + dik / 2, cy - r + dik / 2, cx + r - dik / 2, cy + r - dik / 2)
+    val totaal = ring.sumOf { it.second }.coerceAtLeast(1)
+    val gat = if (ring.size > 1) 4f else 0f
+    var start = -90f
+    for ((kleur, n) in ring) {
+        val hoek = 360f * n / totaal
+        c.drawArc(vak, start + gat / 2, maxOf(0.5f, hoek - gat), false, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE; strokeWidth = dik; color = (kleur and 0xFFFFFFFF).toInt() })
+        start += hoek
+    }
+    if (count != null) {
+        val tekst = if (count > 99) "99+" else count.toString()
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF1C1C1E.toInt(); textSize = sizePx * (if (count > 99) 0.3f else 0.36f); typeface = android.graphics.Typeface.DEFAULT_BOLD; textAlign = android.graphics.Paint.Align.CENTER
+        }
+        c.drawText(tekst, cx, cy - (paint.descent() + paint.ascent()) / 2, paint)
+    }
+    cache[key] = b
+    return b
+}
 
 private val cache = mutableMapOf<String, Bitmap>()
 

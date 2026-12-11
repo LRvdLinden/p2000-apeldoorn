@@ -103,30 +103,108 @@ struct DienstMarker: View {
     }
 }
 
-/// One marker for all alerts in a town that came without a street name:
-/// the normal pin of the most common service, with a black count badge at the top right.
+/// One marker for several alerts on one spot (an address, or a town for alerts without a street): the number in a
+/// white circle with a ring in the colours of the services and sources in it, each part as large as its share.
+/// Anchor: the centre. A tap fans the group out (UitwaaierView).
 struct ClusterMarker: View {
     let cluster: PlaatsCluster
     var size: CGFloat = KaartMaat.pin
     var selected = false
 
     var body: some View {
-        DienstMarker(dienst: cluster.hoofdDienst, size: size, selected: selected)
-            .overlay(alignment: .topTrailing) {
-                Text("\(cluster.meldingen.count)")
-                    .font(AppFont.heading(size * 0.3).monospacedDigit())
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .padding(.horizontal, size * 0.09)
-                    .frame(minWidth: size * 0.46, minHeight: size * 0.46)
-                    .background(Color.black, in: Capsule())
-                    .overlay(Capsule().strokeBorder(.white, lineWidth: max(1.5, size * 0.04)))
-                    .offset(x: size * 0.18, y: -size * 0.12)
-                    .scaleEffect(selected ? 1.25 : 1, anchor: .bottom)
+        ZStack {
+            Circle().fill(.white)
+            GroepRing(delen: cluster.ringDelen, lijn: size * 0.15)
+            Text("\(cluster.aantal)")
+                .font(AppFont.heading(size * (cluster.aantal > 99 ? 0.3 : 0.36)).monospacedDigit())
+                .foregroundStyle(Color(hex: 0x1C1C1E))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .padding(size * 0.18)
+        }
+        .frame(width: size, height: size)
+        .shadow(color: .black.opacity(0.3), radius: 3, y: 1)
+        .scaleEffect(selected ? 1.18 : 1)
+        .animation(.spring(duration: 0.3), value: selected)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(cluster.adres ? Lf("%lld meldingen op %@", cluster.aantal, cluster.plaats) : Lf("%lld meldingen zonder adres in %@", cluster.aantal, cluster.plaats))
+    }
+}
+
+/// The ring in parts: a part per service or source, with a small white gap between the parts.
+struct GroepRing: View {
+    let delen: [RingDeel]
+    var lijn: CGFloat
+
+    var body: some View {
+        let totaal = max(1, delen.reduce(0) { $0 + $1.aantal })
+        let gat = delen.count > 1 ? 0.012 : 0
+        ZStack {
+            ForEach(Array(delen.enumerated()), id: \.element.id) { i, deel in
+                let van = Double(delen.prefix(i).reduce(0) { $0 + $1.aantal }) / Double(totaal)
+                let tot = van + Double(deel.aantal) / Double(totaal)
+                Circle()
+                    .trim(from: van + gat, to: max(van + gat, tot - gat))
+                    .stroke(deel.kleur, style: StrokeStyle(lineWidth: lijn, lineCap: .butt))
+                    .rotationEffect(.degrees(-90))
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(cluster.adres ? Lf("%lld meldingen op %@", cluster.meldingen.count, cluster.plaats) : Lf("%lld meldingen zonder adres in %@", cluster.meldingen.count, cluster.plaats))
+        }
+        .padding(lijn / 2)
+    }
+}
+
+/// A fanned-out group: thin lines from the spot to every alert and warning, in rings around it, with the app's own
+/// markers. Tap a marker to open it; tap the ring in the middle to close the group. Sized in points, so it keeps
+/// its shape while zooming.
+struct UitwaaierView: View {
+    let cluster: PlaatsCluster
+    var size: CGFloat = KaartMaat.pin * 0.8
+    var gekozen: String? = nil
+    var kies: (KaartItem) -> Void = { _ in }
+    var sluit: () -> Void = {}
+    @State private var uit = false
+
+    var body: some View {
+        let items = cluster.items
+        let pos = Uitwaaier.posities(items.count)
+        let r = (Uitwaaier.straal(items.count) + size)
+        let midden = CGPoint(x: r, y: r)
+        ZStack {
+            Path { p in
+                for q in pos { p.move(to: midden); p.addLine(to: CGPoint(x: midden.x + q.x, y: midden.y + q.y)) }
+            }
+            .trim(from: 0, to: uit ? 1 : 0)
+            .stroke(Color.black.opacity(0.45), lineWidth: 1.2)
+            ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
+                marker(item)
+                    .position(x: midden.x + (uit ? pos[i].x : 0), y: midden.y + (uit ? pos[i].y : 0))
+                    .onTapGesture { kies(item) }
+                    .accessibilityAddTraits(.isButton)
+            }
+            ZStack {
+                Circle().fill(.white)
+                GroepRing(delen: cluster.ringDelen, lijn: 5)
+            }
+            .frame(width: 22, height: 22)
+            .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
+            .position(midden)
+            .onTapGesture { sluit() }
+            .accessibilityLabel(L("Groep sluiten"))
+            .accessibilityAddTraits(.isButton)
+        }
+        .frame(width: r * 2, height: r * 2)
+        .onAppear { withAnimation(.spring(duration: 0.35, bounce: 0.25)) { uit = true } }
+    }
+
+    @ViewBuilder private func marker(_ item: KaartItem) -> some View {
+        switch item {
+        case .melding(let m):
+            DienstMarker(dienst: m.dienst, size: size, selected: gekozen == item.id)
+                .accessibilityLabel(Text(verbatim: m.title))
+        case .waarschuwing(let w):
+            WaarschuwingMarker(waarschuwing: w, size: size)
+                .scaleEffect(gekozen == item.id ? 1.25 : 1)
+        }
     }
 }
 

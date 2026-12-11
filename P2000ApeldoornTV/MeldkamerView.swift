@@ -105,7 +105,7 @@ struct MeldkamerView: View {
                     }
                 }
                 ForEach(groups.clusters) { c in
-                    Annotation(c.plaats, coordinate: c.coordinate, anchor: .bottom) {
+                    Annotation(c.plaats, coordinate: c.coordinate, anchor: .center) {
                         ClusterMarker(cluster: c, selected: c.meldingen.contains { $0.guid == focusGuid })
                     }
                     .annotationTitles(.hidden)

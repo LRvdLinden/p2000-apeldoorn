@@ -17085,6 +17085,40 @@
           }
         }
       }
+    },
+    "Groep sluiten": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close group"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Groep sluiten"
+          }
+        }
+      }
+    },
+    "Toont alle meldingen op deze plek": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows all alerts at this spot"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toont alle meldingen op deze plek"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

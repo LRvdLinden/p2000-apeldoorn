@@ -234,21 +234,39 @@ fun MapScreen(nav: Nav) {
         areas += MapArea("nl:${g.id}", g.gebied ?: emptyList(), Waarschuwing.codeColor(g.niveau).toArgb().toLong(), if (g.status == "verwacht") 0.08 else 0.16, dashed = g.status == "verwacht", width = 1.5)
     }
     if (KaartLaag.KNMI.key in lagen) warns.filter { it.bron == "knmi" && !it.isBeeindigd }.forEach { areas += MapArea(it.id, it.gebied ?: emptyList(), it.color.toArgb().toLong(), 0.18) }
+    val puntWaarschuwingen = mutableListOf<Waarschuwing>()
     if (KaartLaag.WAARSCHUWINGEN.key in lagen) warns.filter { it.bron != "knmi" && it.bron !in verborgen }.forEach { w ->
         if (w.bron == "nlalert") areas += MapArea(w.id, w.gebied ?: emptyList(), w.color.toArgb().toLong(), if (w.isBeeindigd) 0.06 else 0.2)
-        if (w.hasCoordinate) points += MapPoint("w:${w.id}", w.lat!!, w.lon!!, w.marker, PIN_BRON, dim = w.isBeeindigd)
+        if (w.hasCoordinate) puntWaarschuwingen += w
     }
     if (KaartLaag.KAZERNES.key in lagen) Werkgebied.kazernes.forEach { k -> k.dienst.icon?.let { points += MapPoint("k:${k.id}", k.lat, k.lon, it, if (selected == "k:${k.id}") 30 else 24, anchorBottom = false, kazerne = k.dienst.color.toArgb().toLong()) } }
-    // Several alerts at one address: one marker with the number on top; trauma helicopter first, then police.
-    val adressen = remember(meldingen) { meldingen.groupBy { "%.4f,%.4f".format(java.util.Locale.US, it.lat, it.lon) }.filterValues { it.size > 1 }.mapValues { (_, l) -> l.sortedByDescending { it.millis } } }
-    if (KaartLaag.MELDINGEN.key in lagen) {
-        val samen = adressen.values.flatten().map { it.guid }.toSet()
-        meldingen.filter { it.guid !in samen }.sortedBy { it.millis }.forEach { m -> m.soort.marker?.let { points += MapPoint(m.guid, m.lat!!, m.lon!!, it, if (m.guid == selected) PIN_DIENST + 8 else PIN_DIENST, dim = m.guid in Settings.gelezen && m.guid != selected) } }
-        adressen.forEach { (k, l) ->
-            val boven = l.firstOrNull { it.soort == Dienst.TRAUMAHELI } ?: l.firstOrNull { it.soort == Dienst.POLITIE } ?: l.groupBy { it.soort }.maxBy { it.value.size }.value.first()
-            boven.soort.marker?.let { points += MapPoint("a:$k", l[0].lat!!, l[0].lon!!, it, if (selected == "a:$k") PIN_DIENST + 8 else PIN_DIENST, count = l.size) }
-        }
+    // Several alerts (and NL-Alert, Burgernet, VNOG … within 40 m) on one spot: a ring in the colours of the services
+    // with the number; a tap fans them out around the spot with the app's own markers (like the iPhone app).
+    val zichtbareMeldingen = if (KaartLaag.MELDINGEN.key in lagen) meldingen else emptyList()
+    val adressen = remember(zichtbareMeldingen) { zichtbareMeldingen.groupBy { "%.4f,%.4f".format(java.util.Locale.US, it.lat, it.lon) }.mapValues { (_, l) -> l.sortedByDescending { it.millis } } }
+    val bijAdres = mutableMapOf<String, MutableList<Waarschuwing>>()
+    val losseWaarschuwingen = mutableListOf<Waarschuwing>()
+    puntWaarschuwingen.forEach { w ->
+        val k = adressen.entries.firstOrNull { (_, l) -> Geo.distanceKm(l[0].lat!!, l[0].lon!!, w.lat!!, w.lon!!) < 0.04 }?.key
+        if (k != null) bijAdres.getOrPut(k) { mutableListOf() } += w else losseWaarschuwingen += w
     }
+    losseWaarschuwingen.forEach { w -> points += MapPoint("w:${w.id}", w.lat!!, w.lon!!, w.marker, PIN_BRON, dim = w.isBeeindigd) }
+    val groepen = adressen.filter { (k, l) -> l.size + (bijAdres[k]?.size ?: 0) > 1 }
+    fun ringVan(k: String): List<Pair<Long, Int>> =
+        Dienst.entries.mapNotNull { d -> adressen[k].orEmpty().count { it.soort == d }.takeIf { it > 0 }?.let { d.color.toArgb().toLong() to it } } +
+            bijAdres[k].orEmpty().groupBy { it.bron }.toSortedMap().map { (_, ws) -> ws[0].color.toArgb().toLong() to ws.size }
+    var openGroep by remember { mutableStateOf<String?>(null) }
+    val openK = openGroep?.takeIf { it in groepen }
+    adressen.filter { it.key !in groepen }.values.flatten().sortedBy { it.millis }.forEach { m -> m.soort.marker?.let { points += MapPoint(m.guid, m.lat!!, m.lon!!, it, if (m.guid == selected) PIN_DIENST + 8 else PIN_DIENST, dim = m.guid in Settings.gelezen && m.guid != selected) } }
+    groepen.filter { it.key != openK }.forEach { (k, l) ->
+        points += MapPoint("a:$k", l[0].lat!!, l[0].lon!!, 0, 40, anchorBottom = false, count = l.size + (bijAdres[k]?.size ?: 0), ring = ringVan(k))
+    }
+    val spider = openK?.let { k -> groepen[k]?.let { l ->
+        val items = (l.map { m -> m.millis to MapPoint(m.guid, 0.0, 0.0, m.soort.marker ?: R.drawable.marker_brandweer, if (m.guid == selected) PIN_DIENST + 8 else PIN_DIENST - 10) } +
+            bijAdres[k].orEmpty().map { w -> w.startAt.toEpochMilli() to MapPoint("w:${w.id}", 0.0, 0.0, w.marker, if (selected == "w:${w.id}") PIN_BRON + 6 else PIN_BRON - 6) })
+            .sortedByDescending { it.first }.map { it.second }
+        Spider(k, l[0].lat!!, l[0].lon!!, items, ringVan(k))
+    } }
     val lines = mutableListOf<MapLine>()
     // Traffic from the NDW: the route as a line (closure dashed), every item as an icon; fixed speed cameras.
     val vk = Store.verkeer
@@ -293,7 +311,14 @@ fun MapScreen(nav: Nav) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        AMap(Modifier.fillMaxSize(), points = points, areas = areas, lines = lines, camera = camera, onPointClick = { selected = it }, onMapClick = { selected = null; heliFit = null; if (nav.kaartFocus?.startsWith("h:") == true) nav.kaartFocus = null },
+        AMap(Modifier.fillMaxSize(), points = points, areas = areas, lines = lines, camera = camera, spider = spider,
+            onPointClick = { id ->
+                when {
+                    id.startsWith("sluit:") -> { openGroep = null; selected = null }
+                    id.startsWith("a:") -> { openGroep = id.removePrefix("a:"); selected = null }
+                    else -> selected = id
+                }
+            }, onMapClick = { selected = null; heliFit = null; if (nav.kaartFocus?.startsWith("h:") == true) nav.kaartFocus = null },
             onLongPress = { la, lo -> langGedrukt = la to lo },
             radarTiles = radar?.takeIf { it.beschikbaar && KaartLaag.BUIENRADAR.key in lagen }?.tiles)
 

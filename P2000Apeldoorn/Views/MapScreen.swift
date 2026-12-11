@@ -24,6 +24,8 @@ struct MapScreen: View {
     @State private var range: Range = .uur6
     @State private var selected: Melding?
     @State private var selectedCluster: PlaatsCluster?
+    /// The group that is fanned out on the map (tap on a ring with a number).
+    @State private var openGroep: String?
     @State private var selectedHeli: Helikopter.ID?
     @State private var selectedKazerne: Kazerne?
     @State private var openedWaarschuwing: WaarschuwingRef?
@@ -112,6 +114,7 @@ struct MapScreen: View {
         NavigationStack {
             let groups = layout
             let ws = zichtbareWaarschuwingen
+            let samen = MapLayout.metWaarschuwingen(groups, ws)
             MapReader { proxy in
             Map(position: $position) {
                 werkgebiedLaag
@@ -121,8 +124,8 @@ struct MapScreen: View {
                 kazernesLaag
                 verkeerLaag
                 ziekenhuizenLaag
-                meldingenLaag(groups)
-                waarschuwingMarkers(ws)
+                meldingenLaag((samen.pins, samen.clusters))
+                waarschuwingMarkers(samen.los)
                 radiusLaag
                 helikoptersLaag
                 luchtLaag
@@ -338,11 +341,20 @@ struct MapScreen: View {
     }
 
     @MapContentBuilder private func meldingenLaag(_ groups: (pins: [MapPin], clusters: [PlaatsCluster])) -> some MapContent {
-        ForEach(groups.clusters) { cluster in
-            Annotation(cluster.plaats, coordinate: cluster.coordinate, anchor: .bottom) {
-                ClusterMarker(cluster: cluster, selected: selectedCluster?.id == cluster.id)
-                    .onTapGesture { selected = nil; selectedCluster = cluster }
+        // Several alerts (and warnings) on one spot: a ring with the number; a tap fans them out around the spot.
+        ForEach(groups.clusters.filter { $0.id != openGroep }) { cluster in
+            Annotation(cluster.plaats, coordinate: cluster.coordinate, anchor: .center) {
+                ClusterMarker(cluster: cluster)
+                    .onTapGesture { withAnimation(.spring(duration: 0.3)) { selected = nil; openGroep = cluster.id } }
                     .accessibilityAddTraits(.isButton)
+                    .accessibilityHint(L("Toont alle meldingen op deze plek"))
+            }
+            .annotationTitles(.hidden)
+        }
+        if let open = groups.clusters.first(where: { $0.id == openGroep }) {
+            Annotation(open.plaats, coordinate: open.coordinate, anchor: .center) {
+                UitwaaierView(cluster: open, gekozen: gekozenItem, kies: kiesItem, sluit: { withAnimation { openGroep = nil; selected = nil } })
+                    .id(open.id)
             }
             .annotationTitles(.hidden)
         }
@@ -353,6 +365,20 @@ struct MapScreen: View {
                     .accessibilityAddTraits(.isButton)
             }
             .annotationTitles(.hidden)
+        }
+    }
+
+    /// The marker that is open in a fanned-out group.
+    private var gekozenItem: String? {
+        if let m = selected { return "m-" + m.guid }
+        if let w = openedWaarschuwing { return "w-" + w.id }
+        return nil
+    }
+
+    private func kiesItem(_ item: KaartItem) {
+        switch item {
+        case .melding(let m): withAnimation { selected = m; selectedHeli = nil; selectedKazerne = nil; selectedLocatie = nil }
+        case .waarschuwing(let w): openedWaarschuwing = WaarschuwingRef(id: w.id)
         }
     }
 
