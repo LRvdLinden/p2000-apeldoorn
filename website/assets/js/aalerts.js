@@ -1,6 +1,6 @@
 // A-Alerts on the website: NL-Alert, Burgernet, KNMI, live helicopters, alarmed stations and the "verloop".
 // Same rules as the app (Shared/Waarschuwing.swift, Verband.swift, Kazernes.swift, Helikopters.swift).
-import { API, asset, esc, date, capPlaats, hasStreet, distanceKm, fmtTime } from "./core.js?v=67";
+import { API, asset, esc, date, capPlaats, hasStreet, distanceKm, fmtTime } from "./core.js?v=68";
 
 const TZ = "Europe/Amsterdam";
 
@@ -400,12 +400,12 @@ export function heliAnnotation(mk, h, { naam = true } = {}) {
 export function warnAnnotation(mk, w, onSelect) {
   const factory = () => {
     const el = document.createElement("div");
-    el.className = "mk-marker warn-marker";
+    el.className = "mk-marker mk-rond warn-marker";
     if (isBeeindigd(w)) el.style.cssText = "opacity:.6;filter:grayscale(1)";
-    el.innerHTML = `<img src="${asset(`assets/img/marker_${w.bron === "vnog" ? "vnog2" : w.bron}.png`)}" alt="" style="width:36px;height:auto">`;
+    el.innerHTML = `<img src="${asset(`assets/img/rond_${w.bron}.png`)}" alt="">`;
     return el;
   };
-  const a = new mk.Annotation(new mk.Coordinate(w.lat, w.lon), factory, { calloutEnabled: false, title: w.titel, anchorOffset: new DOMPoint(0, -18) });
+  const a = new mk.Annotation(new mk.Coordinate(w.lat, w.lon), factory, { calloutEnabled: false, title: w.titel, anchorOffset: new DOMPoint(0, 0) });
   if (onSelect) a.addEventListener("select", () => onSelect(w));
   return a;
 }

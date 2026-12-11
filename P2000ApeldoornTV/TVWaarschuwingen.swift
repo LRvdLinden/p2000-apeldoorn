@@ -112,11 +112,11 @@ struct TVWaarschuwingDetail: View {
                         .stroke(waarschuwing.color, lineWidth: 3)
                 }
                 if let c = waarschuwing.coordinate {
-                    Annotation(waarschuwing.titel, coordinate: c, anchor: .bottom) { WaarschuwingMarker(waarschuwing: waarschuwing) }
+                    Annotation(waarschuwing.titel, coordinate: c, anchor: .center) { WaarschuwingMarker(waarschuwing: waarschuwing) }
                         .annotationTitles(.hidden)
                 }
                 ForEach(meldingen.filter(\.hasCoordinate)) { m in
-                    Annotation(m.title, coordinate: CLLocationCoordinate2D(latitude: m.lat ?? 0, longitude: m.lon ?? 0), anchor: .bottom) {
+                    Annotation(m.title, coordinate: CLLocationCoordinate2D(latitude: m.lat ?? 0, longitude: m.lon ?? 0), anchor: .center) {
                         DienstMarker(dienst: m.dienst)
                     }
                     .annotationTitles(.hidden)

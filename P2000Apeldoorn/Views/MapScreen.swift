@@ -359,7 +359,7 @@ struct MapScreen: View {
             .annotationTitles(.hidden)
         }
         ForEach(groups.pins) { pin in
-            Annotation(pin.melding.title, coordinate: pin.coordinate, anchor: .bottom) {
+            Annotation(pin.melding.title, coordinate: pin.coordinate, anchor: .center) {
                 DienstMarker(dienst: pin.melding.dienst, selected: selected?.guid == pin.melding.guid)
                     .onTapGesture { withAnimation { selected = pin.melding; selectedHeli = nil; selectedKazerne = nil } }
                     .accessibilityAddTraits(.isButton)
@@ -384,7 +384,7 @@ struct MapScreen: View {
 
     @MapContentBuilder private func waarschuwingMarkers(_ ws: [Waarschuwing]) -> some MapContent {
         ForEach(ws.filter { $0.bron != .knmi && $0.coordinate != nil }) { w in
-            Annotation(w.kop, coordinate: w.coordinate ?? CLLocationCoordinate2D(latitude: Config.center.lat, longitude: Config.center.lon), anchor: .bottom) {
+            Annotation(w.kop, coordinate: w.coordinate ?? CLLocationCoordinate2D(latitude: Config.center.lat, longitude: Config.center.lon), anchor: .center) {
                 WaarschuwingMarker(waarschuwing: w)
                     .opacity(w.isBeeindigd ? 0.6 : 1)
                     .onTapGesture { openedWaarschuwing = WaarschuwingRef(id: w.id) }
@@ -1028,7 +1028,7 @@ struct MapPreviewCard: View {
                 NavigationLink {
                     MeldingDetailView(melding: melding)
                 } label: {
-                    MeldingRow(melding: melding)
+                    MeldingRow(melding: melding, rond: true)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

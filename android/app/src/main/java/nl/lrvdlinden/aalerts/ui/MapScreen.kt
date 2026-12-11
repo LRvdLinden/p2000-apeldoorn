@@ -250,21 +250,15 @@ fun MapScreen(nav: Nav) {
         val k = adressen.entries.firstOrNull { (_, l) -> Geo.distanceKm(l[0].lat!!, l[0].lon!!, w.lat!!, w.lon!!) < 0.04 }?.key
         if (k != null) bijAdres.getOrPut(k) { mutableListOf() } += w else losseWaarschuwingen += w
     }
-    losseWaarschuwingen.forEach { w -> points += MapPoint("w:${w.id}", w.lat!!, w.lon!!, w.marker, PIN_BRON, dim = w.isBeeindigd) }
+    losseWaarschuwingen.forEach { w -> points += MapPoint("w:${w.id}", w.lat!!, w.lon!!, rondIcoon(w.bron), if (selected == "w:${w.id}") ROND + 8 else ROND, anchorBottom = false, dim = w.isBeeindigd, spaak = w.color.toArgb().toLong()) }
     val groepen = adressen.filter { (k, l) -> l.size + (bijAdres[k]?.size ?: 0) > 1 }
     fun ringVan(k: String): List<Pair<Long, Int>> =
         Dienst.entries.mapNotNull { d -> adressen[k].orEmpty().count { it.soort == d }.takeIf { it > 0 }?.let { d.color.toArgb().toLong() to it } } +
             bijAdres[k].orEmpty().groupBy { it.bron }.toSortedMap().map { (_, ws) -> ws[0].color.toArgb().toLong() to ws.size }
     var openGroep by remember { mutableStateOf<String?>(null) }
-    // The round artwork of the app per service or source (the map pin as a circle), for a fan-out.
-    fun rondVan(k: String): Int = when (k) {
-        "brandweer" -> R.drawable.rond_brandweer; "ambulance" -> R.drawable.rond_ambulance; "politie" -> R.drawable.rond_politie
-        "traumaheli" -> R.drawable.rond_traumaheli; "vnog" -> R.drawable.rond_vnog; "nlalert" -> R.drawable.rond_nlalert
-        "burgernet" -> R.drawable.rond_burgernet; "amber" -> R.drawable.rond_amber; "vermistkind" -> R.drawable.rond_vermistkind
-        else -> R.drawable.rond_brandweer
-    }
+    fun rondVan(k: String) = rondIcoon(k)
     val openK = openGroep?.takeIf { it in groepen }
-    adressen.filter { it.key !in groepen }.values.flatten().sortedBy { it.millis }.forEach { m -> m.soort.marker?.let { points += MapPoint(m.guid, m.lat!!, m.lon!!, it, if (m.guid == selected) PIN_DIENST + 8 else PIN_DIENST, dim = m.guid in Settings.gelezen && m.guid != selected) } }
+    adressen.filter { it.key !in groepen }.values.flatten().sortedBy { it.millis }.forEach { m -> points += MapPoint(m.guid, m.lat!!, m.lon!!, rondIcoon(m.soort.key), if (m.guid == selected) ROND + 10 else ROND, anchorBottom = false, dim = m.guid in Settings.gelezen && m.guid != selected, spaak = m.soort.color.toArgb().toLong()) }
     groepen.filter { it.key != openK }.forEach { (k, l) ->
         points += MapPoint("a:$k", l[0].lat!!, l[0].lon!!, 0, 42, anchorBottom = false, count = l.size + (bijAdres[k]?.size ?: 0), ring = ringVan(k))
     }
@@ -517,7 +511,7 @@ fun MapScreen(nav: Nav) {
                         }
                     }
                 }
-                else -> Store.melding(sel)?.let { m -> PreviewCard(onClose = { selected = null }) { MeldingRow(m) { nav.melding(m.guid) } } }
+                else -> Store.melding(sel)?.let { m -> PreviewCard(onClose = { selected = null }) { MeldingRow(m, rond = true) { nav.melding(m.guid) } } }
             }
         }
     }

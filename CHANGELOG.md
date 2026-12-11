@@ -1,5 +1,8 @@
 # Changelog
 
+## Ronde markers, 2.0.9 (124) (11-12-2026)
+- **Markers rond (iOS, Mac, Apple TV, Watch, Android, website, meldkamer):** meldingen en waarschuwingen zijn op de kaart een rond icoon met witte rand (`rond_*`, anker in het midden) in plaats van een pin; ook in het kaartje op de kaart (MeldingRow `rond`) en op de kaart van de detailpagina.
+
 ## Losse meldingen als marker, 2.0.9 (123) (11-12-2026)
 - **Kaart (iOS, Mac, Apple TV, website, meldkamer):** één melding in een plaats zonder straat is weer gewoon de marker van de dienst op het plaatscentrum, geen ring met "1". Ringen alleen bij twee of meer.
 - Versie 2.0.9, iOS build 123, Android 2.0.9.

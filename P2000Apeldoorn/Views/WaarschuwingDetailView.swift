@@ -183,13 +183,13 @@ struct WaarschuwingDetailView: View {
                     .stroke(w.bron == .nlalert ? Color.orange : w.color, lineWidth: 2)
             }
             if w.bron != .knmi || w.rings.isEmpty {
-                Annotation(w.titel, coordinate: coordinate(w), anchor: .bottom) {
+                Annotation(w.titel, coordinate: coordinate(w), anchor: .center) {
                     WaarschuwingMarker(waarschuwing: w)
                 }
                 .annotationTitles(.hidden)
             }
             ForEach((detail?.meldingen ?? []).filter(\.hasCoordinate)) { m in
-                Annotation(m.title, coordinate: CLLocationCoordinate2D(latitude: m.lat ?? 0, longitude: m.lon ?? 0), anchor: .bottom) {
+                Annotation(m.title, coordinate: CLLocationCoordinate2D(latitude: m.lat ?? 0, longitude: m.lon ?? 0), anchor: .center) {
                     DienstMarker(dienst: m.dienst)
                 }
                 .annotationTitles(.hidden)

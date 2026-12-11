@@ -369,13 +369,17 @@ struct MeldingRow: View {
     var bewaard = false
     /// Opened before → shown greyed out (like the website).
     var gelezen = false
+    /// Round map marker instead of the square artwork (the card on the map).
+    var rond = false
     /// Mac: the selected row has the accent colour behind it; then nothing is greyed out and the coloured line turns white.
     @Environment(\.backgroundProminence) private var prominentie
     private var gekozen: Bool { prominentie == .increased }
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            DienstIcon(dienst: melding.dienst, size: 38)
+            Group {
+                if rond { DienstMarker(dienst: melding.dienst, size: 46) } else { DienstIcon(dienst: melding.dienst, size: 38) }
+            }
                 .padding(.top, 2)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {

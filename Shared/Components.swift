@@ -77,29 +77,45 @@ struct DienstIcon: View {
     }
 }
 
-/// Map pin artwork from the website (pin tip at the bottom centre). The size is the height of the drawn pin: the artwork
-/// has an empty edge (the pin is 118 of 128 pixels high), so the image is drawn that much larger around the same centre.
+/// Round map marker: the artwork of the service as a circle with a white edge and a soft shadow (anchor: the centre).
+/// The same marker in the map, the fan-out, the card on the map and the map on the detail page.
 struct DienstMarker: View {
     let dienst: Dienst
     var size: CGFloat = KaartMaat.pin
     var selected = false
 
     var body: some View {
+        RondIcoon(afbeelding: [.brandweer, .ambulance, .politie, .traumaheli].contains(dienst) ? "rond_\(dienst.rawValue)" : nil,
+                  kleur: dienst.color, symbool: dienst.systemImage, size: size * 0.82)
+            .frame(width: size, height: size)
+            .scaleEffect(selected ? 1.25 : 1)
+            .animation(.spring(duration: 0.3), value: selected)
+            .accessibilityLabel(dienst.label)
+    }
+}
+
+/// A round artwork (or a coloured circle with a symbol) with a white edge and a soft shadow.
+struct RondIcoon: View {
+    let afbeelding: String?
+    var kleur: Color
+    var symbool: String = "circle.fill"
+    var size: CGFloat
+
+    var body: some View {
         Group {
-            if let name = dienst.markerImage {
-                Image(name).resizable().scaledToFit().frame(width: size * 128 / 118, height: size * 128 / 118)
+            if let afbeelding {
+                Image(afbeelding).resizable().scaledToFit()
             } else {
                 ZStack {
-                    Circle().fill(dienst.color)
-                    Image(systemName: dienst.systemImage).foregroundStyle(.white).font(.system(size: size * 0.4, weight: .bold))
+                    Circle().fill(kleur)
+                    Image(systemName: symbool).foregroundStyle(.white).font(.system(size: size * 0.42, weight: .bold))
                 }
-                .padding(size * 0.12)
             }
         }
         .frame(width: size, height: size)
-        .scaleEffect(selected ? 1.25 : 1, anchor: .bottom)
-        .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
-        .animation(.spring(duration: 0.3), value: selected)
+        .clipShape(Circle())
+        .overlay(Circle().strokeBorder(.white, lineWidth: max(2, size * 0.08)))
+        .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
     }
 }
 

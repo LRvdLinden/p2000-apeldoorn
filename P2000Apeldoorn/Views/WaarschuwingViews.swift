@@ -137,13 +137,13 @@ struct WaarschuwingMap: View {
                     .stroke(waarschuwing.bron == .nlalert ? Color.orange : waarschuwing.color, lineWidth: 2)
             }
             if (waarschuwing.rings.isEmpty || waarschuwing.bron != .knmi), let c = waarschuwing.coordinate {
-                Annotation(waarschuwing.plaats ?? "", coordinate: c, anchor: .bottom) {
+                Annotation(waarschuwing.plaats ?? "", coordinate: c, anchor: .center) {
                     WaarschuwingMarker(waarschuwing: waarschuwing)
                 }
                 .annotationTitles(.hidden)
             }
             ForEach(meldingen.filter(\.hasCoordinate)) { m in
-                Annotation(m.title, coordinate: CLLocationCoordinate2D(latitude: m.lat ?? 0, longitude: m.lon ?? 0), anchor: .bottom) {
+                Annotation(m.title, coordinate: CLLocationCoordinate2D(latitude: m.lat ?? 0, longitude: m.lon ?? 0), anchor: .center) {
                     DienstMarker(dienst: m.dienst)
                 }
                 .annotationTitles(.hidden)

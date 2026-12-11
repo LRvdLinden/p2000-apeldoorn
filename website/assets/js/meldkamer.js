@@ -2,15 +2,15 @@
 // an alarm screen for new alerts, today's counts and today vs. yesterday. Made for a big screen.
 import {
   trackVisit, fetchMeldingen, DIENSTEN, SELECTABLE, dienstOf, asset, date, fmtTime, fmtTimeSec, fmtDay, ago, esc,
-  isRecent, isUrgent, prioText, plaatsText, today as todayStats, yesterday as yesterdayStats, prefs, loadMapKit, layout, clusterEl, spiderAnnotation, hasStreet, capPlaats,
+  isRecent, isUrgent, prioText, plaatsText, today as todayStats, yesterday as yesterdayStats, prefs, loadMapKit, layout, clusterEl, spiderAnnotation, rondSrc, hasStreet, capPlaats,
   demoMode, countUp,
-} from "./core.js?v=67";
+} from "./core.js?v=68";
 import {
   BRONNEN, fetchWaarschuwingen, fetchHelikopters, fetchLuchtvaart, wKop, wTijd, wKleur, wOpKleur, wIcon, wStart, isActief, isBeeindigd, warnAnnotation, warnOverlays,
   heliLaag, fetchSpoor, spoorOverlay, geschat, fetchLocaties, locatieAnnotation, voorspellingOverlay, voorspellingTekst, heliImg, heliInfo, vliegtWest, heliVoor, heliRelevant, kazernes, kazerneAnnotation, kazerneRoutes, werkgebiedLijnen, radarLaag,
   kaartKleur, volgKaartKleur, fetchVerkeer, verkeerOverlay, verkeerAnnotation, flitserAnnotation,
   reistijdenHTML,
-} from "./aalerts.js?v=89";
+} from "./aalerts.js?v=90";
 
 const $ = (id) => document.getElementById(id);
 trackVisit();
@@ -29,7 +29,7 @@ const state = {
 // [key, label, category]: shown per category.
 const LAGEN = [["waarschuwingen", "NL-Alert & Burgernet", "Alerts"], ["knmi", "KNMI", "Alerts"], ["helikopters", "Luchtvaart", "Lucht"], ["verkeer", "Verkeer", "Verkeer"], ["flitsers", "Flitsers", "Verkeer"], ["kazernes", "Kazernes en posten", "Posten"], ["ziekenhuizen", "Ziekenhuizen", "Posten"], ["werkgebied", "Grens", "Kaart"], ["buienradar", "Buienradar", "Kaart"]];
 const icon = (m) => asset(`assets/img/${dienstOf(m).icon}.png`);
-const marker = (m) => asset(`assets/img/${dienstOf(m).marker}.png`);
+const marker = (m) => rondSrc(m);
 const inWindow = () => state.list.filter((m) => Date.now() - date(m).getTime() < WINDOW_MS);
 const mapped = () => inWindow().filter((m) => m.lat != null && m.lon != null);
 const pagerLink = (m) => `../pager/?melding=${encodeURIComponent(m.guid)}`;
@@ -74,8 +74,7 @@ function region({ lat, lon, dLat, dLon }) {
 
 function markerEl(m) {
   const el = document.createElement("div");
-  el.className = "mk-marker" + (isRecent(m) ? " is-live" : "");
-  el.style.width = el.style.height = "48px"; // the same size as every other pin (core.js PIN_DIENST)
+  el.className = "mk-marker mk-rond" + (isRecent(m) ? " is-live" : "");
   el.style.setProperty("--c", dienstOf(m).color);
   el.innerHTML = `<img src="${marker(m)}" alt="">`;
   el.addEventListener("click", () => window.open(pagerLink(m), "_self"));
@@ -108,7 +107,7 @@ async function renderMap() {
       return a;
     }),
     ...pins.filter((m) => !annByGuid.has(m.guid)).map((m) => {
-      const a = new mk.Annotation(new mk.Coordinate(m.lat, m.lon), () => markerEl(m), { anchorOffset: new DOMPoint(0, -18), calloutEnabled: false, title: m.title });
+      const a = new mk.Annotation(new mk.Coordinate(m.lat, m.lon), () => markerEl(m), { anchorOffset: new DOMPoint(0, 0), calloutEnabled: false, title: m.title });
       annByGuid.set(m.guid, a);
       return a;
     }),

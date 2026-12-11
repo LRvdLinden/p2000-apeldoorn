@@ -41,7 +41,7 @@ struct TVDetailView: View {
                             Annotation(h.naam, coordinate: h.geschat(), anchor: .center) { HeliMarker(heli: h, size: 34) }
                                 .annotationTitles(.hidden)
                         }
-                        Annotation("", coordinate: coord, anchor: .bottom) { TVMarker(melding: melding, highlighted: true) }
+                        Annotation("", coordinate: coord, anchor: .center) { TVMarker(melding: melding, highlighted: true) }
                     }
                     .id("\(routes.count)-\(liveHeli?.id ?? "")")
                     .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .excludingAll))

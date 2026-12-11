@@ -469,11 +469,9 @@ struct WaarschuwingMarker: View {
 
     var body: some View {
         if waarschuwing.bron != .knmi {
-            Image("marker_\(waarschuwing.bron.rawValue)")
-                .resizable()
-                .scaledToFit()
-                .frame(width: size * 0.82, height: size)
-                .shadow(color: .black.opacity(0.3), radius: 3, y: 2)
+            // Round, like the alert markers (anchor: the centre).
+            RondIcoon(afbeelding: "rond_\(waarschuwing.bron.rawValue)", kleur: waarschuwing.color, size: size * 0.82)
+                .frame(width: size, height: size)
                 .accessibilityLabel(Text(verbatim: waarschuwing.kop))
         } else {
             WaarschuwingIcon(waarschuwing: waarschuwing, size: size * 0.8)

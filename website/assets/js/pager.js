@@ -2,14 +2,14 @@ import {
   trackVisit, fetchMeldingen, fetchMelding, fetchWeather, addView, DIENSTEN, SELECTABLE, PLAATSEN, dienstOf, asset, date,
   fmtTime, fmtTimeSec, fmtDay, fmtDateTime, ago, esc, dayKey, isRecent, isUrgent, prioText, plaatsText, hasStreet,
   capPlaats, story, today as todayStats, yesterday as yesterdayStats, isRead, markRead, prefs, distanceKm, appleMapsURL,
-  API, loadMapKit, mapsAllowed, markerAnnotation, spread, layout, clusterAnnotation, clusterEl, spiderAnnotation, metWaarschuwingen, CONDITIONS, compass, demoMode, countUp,
-} from "./core.js?v=67";
+  API, loadMapKit, mapsAllowed, markerAnnotation, rondSrc, spread, layout, clusterAnnotation, clusterEl, spiderAnnotation, metWaarschuwingen, CONDITIONS, compass, demoMode, countUp,
+} from "./core.js?v=68";
 import {
   BRONNEN, fetchWaarschuwingen, fetchHelikopters, fetchLuchtvaart, LUCHT_SOORT, LUCHT_SOORTEN, luchtSoort, luchtKeuze, zetLuchtKeuze, wKop, wTijd, wKleur, wOpKleur, wStatus, wIcon, wStart, isActief, isBeeindigd,
   wRings, kazerneRoutes, routeFase, geschattePositie, verband, heliAnnotation, heliInfo, warnAnnotation, warnOverlays, kazerneAnnotation, kazernes,
   heliGenoemd, heliNaam, heliRelevant, heliVoor, heliImg, vliegtWest, fetchSpoor, fetchSpoorVol, inzetVoor, inzetVan, inzetTekst, fetchVerloop, fetchPost, fetchApp, fetchPand, pandTekst, inDeLucht, inzetEenheden, fetchVluchten, fetchHeliStatus, meldToestel, spoorOverlay, vluchtTekst, heliLaag, geschat, fetchLocaties, locatieAnnotation, locatieSoort, locatieIcon, voorspellingTekst, voorspellingOverlay, afspeelPunt,
   fetchVerkeer, fetchWeerNL, weerNLOverlays, weerNLLabel, verkeerOverlay, verkeerAnnotation, flitserAnnotation, verkeerHTML,
-  CODES, isOpgeheven, isKind, isVnog, wShareUrl, mShareUrl, routeLinks, weergave, zetWeergave, kaartKleur, volgKaartKleur, isGrootIncident, radarLaag, meldingFeedback, reistijdenHTML } from "./aalerts.js?v=89";
+  CODES, isOpgeheven, isKind, isVnog, wShareUrl, mShareUrl, routeLinks, weergave, zetWeergave, kaartKleur, volgKaartKleur, isGrootIncident, radarLaag, meldingFeedback, reistijdenHTML } from "./aalerts.js?v=90";
 
 const $ = (id) => document.getElementById(id);
 trackVisit();
@@ -510,7 +510,7 @@ function renderDetail(m) {
     <button class="d-back" data-close>‹ Pager</button>
     <button class="d-close" data-close aria-label="Sluiten">✕</button>
     <div class="d-map" id="dMap">
-      ${m.lat != null ? `<img class="static-pin" src="${asset(`assets/img/${dienst.marker}.png`)}" alt="">` : ""}
+      ${m.lat != null ? `<img class="static-pin static-rond" src="${rondSrc(m)}" alt="">` : ""}
       <div class="lookaround" id="lookAround" title="Look Around"></div>
     </div>
     ${!hasStreet(m) ? `<div class="notice"><b>Let op:</b> De meldkamer heeft geen straatnaam doorgegeven, hierdoor kunnen we geen exacte locatie tonen.</div>` : m.plaatscentrum ? `<div class="notice"><b>Exacte incidentlocatie onbekend.</b> De marker staat op het woonplaatscentrum van ${esc(stad)}, niet op de plaats van het incident.</div>` : ""}
@@ -1252,7 +1252,7 @@ function renderStaticMarkers(pins, clusters) {
   box.innerHTML = pins.map((m) => {
     const p = pos(m);
     if (!inside(p)) return "";
-    return `<img class="mk-marker" style="position:absolute;left:${p.x}%;top:${p.y}%;margin:-48px 0 0 -24px;width:48px;height:48px" src="${asset(`assets/img/${dienstOf(m).marker}.png`)}" alt="${esc(m.title)}" title="${esc(m.title)}" data-guid="${esc(m.guid)}">`;
+    return `<img class="mk-marker" style="position:absolute;left:${p.x}%;top:${p.y}%;margin:-19px 0 0 -19px;width:38px;height:38px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.35)" src="${rondSrc(m)}" alt="${esc(m.title)}" title="${esc(m.title)}" data-guid="${esc(m.guid)}">`;
   }).join("");
   for (const c of clusters) {
     const p = pos(c);

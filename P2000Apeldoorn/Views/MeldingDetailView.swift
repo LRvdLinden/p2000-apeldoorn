@@ -232,7 +232,7 @@ struct MeldingDetailView: View {
         Map(position: $position) {
             kazerneLaag
             heliLaag
-            Annotation(melding.title, coordinate: coordinate, anchor: .bottom) {
+            Annotation(melding.title, coordinate: coordinate, anchor: .center) {
                 DienstMarker(dienst: melding.dienst)
             }
             .annotationTitles(.hidden)

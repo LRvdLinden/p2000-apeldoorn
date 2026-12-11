@@ -256,17 +256,21 @@ export function loadMapKit() {
 export const PIN_DIENST = "48px";
 export const PIN_BRON = "36px";
 
+/** Round marker artwork of the service (the map pin as a circle, white edge in CSS .mk-rond). */
+const RONDE = ["brandweer", "ambulance", "politie", "traumaheli"];
+export const rondSrc = (m) => asset(`assets/img/rond_${RONDE.includes(m.dienst) ? m.dienst : "brandweer"}.png`);
+export const rondBronSrc = (bron) => asset(`assets/img/rond_${bron}.png`);
+
 export function markerAnnotation(mk, m, onSelect) {
   const coord = new mk.Coordinate(m.lat, m.lon);
   const factory = () => {
     const el = document.createElement("div");
-    el.className = "mk-marker" + (isRecent(m) ? " is-live" : "");
-    el.style.width = el.style.height = PIN_DIENST;
-    el.innerHTML = `<img src="${asset(`assets/img/${dienstOf(m).marker}.png`)}" alt="">`;
+    el.className = "mk-marker mk-rond" + (isRecent(m) ? " is-live" : "") + (isRead(m) ? " gelezen" : "");
+    el.innerHTML = `<img src="${rondSrc(m)}" alt="">`;
     return el;
   };
   const a = new mk.Annotation(coord, factory, {
-    anchorOffset: new DOMPoint(0, -18),
+    anchorOffset: new DOMPoint(0, 0),
     calloutEnabled: false,
     title: m.plaatscentrum ? `${m.stad} · woonplaatscentrum (exacte locatie onbekend)` : m.title,
     data: { guid: m.guid },

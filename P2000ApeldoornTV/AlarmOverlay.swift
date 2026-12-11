@@ -55,7 +55,7 @@ struct AlarmOverlay: View {
                 if let lat = melding.lat, let lon = melding.lon {
                     Map(initialPosition: .camera(MapCamera(centerCoordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon),
                                                             distance: 2500, heading: 0, pitch: 50)), interactionModes: []) {
-                        Annotation("", coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon), anchor: .bottom) {
+                        Annotation("", coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon), anchor: .center) {
                             TVMarker(melding: melding, highlighted: true)
                         }
                     }

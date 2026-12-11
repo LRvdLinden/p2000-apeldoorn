@@ -111,7 +111,7 @@ struct MeldkamerView: View {
                     .annotationTitles(.hidden)
                 }
                 ForEach(groups.pins) { pin in
-                    Annotation(pin.melding.title, coordinate: pin.coordinate, anchor: .bottom) {
+                    Annotation(pin.melding.title, coordinate: pin.coordinate, anchor: .center) {
                         TVMarker(melding: pin.melding, highlighted: pin.melding.guid == focusGuid)
                     }
                     .annotationTitles(.hidden)
@@ -122,7 +122,7 @@ struct MeldkamerView: View {
                         MapPolygon(coordinates: ring).foregroundStyle(w.color.opacity(0.2)).stroke(w.color, lineWidth: 2)
                     }
                     if let c = w.coordinate {
-                        Annotation(w.titel, coordinate: c, anchor: .bottom) { WaarschuwingMarker(waarschuwing: w) }
+                        Annotation(w.titel, coordinate: c, anchor: .center) { WaarschuwingMarker(waarschuwing: w) }
                             .annotationTitles(.hidden)
                     }
                 }
@@ -413,14 +413,13 @@ struct TVMarker: View {
     @State private var pulse = false
 
     var body: some View {
-        ZStack(alignment: .bottom) {
+        ZStack {
             if highlighted || melding.isRecent {
                 Circle()
                     .stroke(melding.dienst.color, lineWidth: 4)
                     .frame(width: 60, height: 60)
                     .scaleEffect(pulse ? 2.4 : 0.6)
                     .opacity(pulse ? 0 : 0.9)
-                    .offset(y: 20)
                     .animation(.easeOut(duration: 1.6).repeatForever(autoreverses: false), value: pulse)
                     .onAppear { pulse = true }
             }

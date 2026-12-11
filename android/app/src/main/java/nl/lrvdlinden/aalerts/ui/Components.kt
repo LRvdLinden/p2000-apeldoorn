@@ -91,7 +91,7 @@ fun LiveBadge() = Tag("LIVE", Color(0xFFE3001B))
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun MeldingRow(m: Melding, onClick: () -> Unit) {
+fun MeldingRow(m: Melding, rond: Boolean = false, onClick: () -> Unit) {
     val read = m.guid in Settings.gelezen
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var menu by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -108,7 +108,7 @@ fun MeldingRow(m: Melding, onClick: () -> Unit) {
         Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = { menu = true }).padding(horizontal = 16.dp, vertical = 10.dp).alpha(if (read) 0.55f else 1f),
         verticalAlignment = Alignment.Top,
     ) {
-        DienstIcon(m.soort, 40.dp)
+        if (rond) RondMarkerIcoon(rondIcoon(m.soort.key), 44.dp) else DienstIcon(m.soort, 40.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -233,4 +233,12 @@ fun SwitchRow(title: String, sub: String? = null, checked: Boolean, enabled: Boo
 fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
     Text(text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = color,
         modifier = modifier.clip(RoundedCornerShape(50)).border(1.dp, color.copy(alpha = 0.4f), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp))
+}
+
+/** Round map marker as on the map (the card on the map): the round artwork with a white edge and a soft shadow. */
+@Composable
+fun RondMarkerIcoon(res: Int, size: Dp) {
+    Image(painterResource(res), null, Modifier.size(size).shadow(3.dp, androidx.compose.foundation.shape.CircleShape)
+        .background(androidx.compose.ui.graphics.Color.White, androidx.compose.foundation.shape.CircleShape).padding(size * 0.07f)
+        .clip(androidx.compose.foundation.shape.CircleShape))
 }

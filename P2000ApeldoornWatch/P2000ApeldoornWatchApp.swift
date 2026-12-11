@@ -145,7 +145,7 @@ struct WatchDetailView: View {
                 if melding.hasCoordinate, let lat = melding.lat, let lon = melding.lon {
                     let coord = CLLocationCoordinate2D(latitude: lat, longitude: lon)
                     Map(initialPosition: .region(MKCoordinateRegion(center: coord, latitudinalMeters: 1500, longitudinalMeters: 1500))) {
-                        Annotation("", coordinate: coord, anchor: .bottom) {
+                        Annotation("", coordinate: coord, anchor: .center) {
                             DienstMarker(dienst: melding.dienst, size: 30)
                         }
                     }
