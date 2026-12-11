@@ -331,20 +331,101 @@ export function layout(list) {
   return { pins, clusters: [...clusters, ...adressen] };
 }
 
+/** Colours of the warning sources (as in the app). */
+const BRON_KLEUR = { nlalert: "#FFC800", burgernet: "#0067B1", amber: "#EC6E24", vermistkind: "#1B265E", vnog: "#48277F" };
+export const groepAantal = (c) => c.meldingen.length + (c.waarschuwingen?.length || 0);
+
+/** The ring around the number: a part per service or source in the colours of the app, as large as its share. */
+export function ringDelen(c) {
+  const uit = [];
+  for (const [k, d] of Object.entries(DIENSTEN)) { const n = c.meldingen.filter((m) => (DIENSTEN[m.dienst] ? m.dienst : "onbekend") === k).length; if (n) uit.push([d.color, n]); }
+  const per = {};
+  (c.waarschuwingen || []).forEach((w) => (per[w.bron] = (per[w.bron] || 0) + 1));
+  Object.keys(per).sort().forEach((b) => uit.push([BRON_KLEUR[b] || "#6B7280", per[b]]));
+  return uit;
+}
+function ringCss(delen) {
+  const tot = delen.reduce((t, [, n]) => t + n, 0) || 1;
+  let a = 0;
+  return `conic-gradient(${delen.map(([kleur, n]) => { const b = a + (n / tot) * 360, r = `${kleur} ${a}deg ${b}deg`; a = b; return r; }).join(",")})`;
+}
+
+/** Several alerts (and warnings) on one spot: the number in a white circle with a thick ring in the colours of the services. */
 export function clusterEl(c, onClick) {
   const el = document.createElement("div");
-  el.className = "mk-marker mk-cluster";
-  el.style.width = el.style.height = PIN_DIENST;
-  el.title = c.adres ? `${c.meldingen.length} meldingen op ${c.plaats}` : `${c.meldingen.length} meldingen zonder adres in ${c.plaats}`;
-  el.innerHTML = `<img src="${asset(`assets/img/${(DIENSTEN[c.main] || DIENSTEN.onbekend).marker}.png`)}" alt=""><b class="mk-count">${c.meldingen.length}</b>`;
+  const n = groepAantal(c);
+  el.className = "mk-marker mk-cluster mk-ring";
+  el.style.background = ringCss(ringDelen(c));
+  el.title = c.adres ? `${n} meldingen op ${c.plaats}` : `${n} meldingen zonder adres in ${c.plaats}`;
+  el.setAttribute("role", "button");
+  el.setAttribute("aria-label", el.title);
+  el.innerHTML = `<b class="${n > 99 ? "klein" : ""}">${n}</b>`;
   if (onClick) el.addEventListener("click", (e) => { e.stopPropagation(); onClick(c); });
   return el;
 }
 
 export function clusterAnnotation(mk, c, onClick) {
   return new mk.Annotation(new mk.Coordinate(c.lat, c.lon), () => clusterEl(c, onClick), {
-    anchorOffset: new DOMPoint(0, -18), calloutEnabled: false, title: c.plaats, data: { cluster: c.id },
+    anchorOffset: new DOMPoint(0, 0), calloutEnabled: false, title: c.plaats, data: { cluster: c.id },
   });
+}
+
+/** Fan-out: spots around the centre in rings (the first at 3 o'clock, 46 px out, then every 36 px, a marker every 38 px). */
+export function uitwaaierPosities(n) {
+  const uit = [];
+  for (let ring = 0; uit.length < n; ring++) {
+    const r = 46 + ring * 36, k = Math.min(Math.max(1, Math.floor((2 * Math.PI * r) / 38)), n - uit.length);
+    for (let j = 0; j < k; j++) { const a = (2 * Math.PI * j) / k + ring * 0.26; uit.push([r * Math.cos(a), r * Math.sin(a)]); }
+  }
+  return uit;
+}
+
+/** A fanned-out group: a line in the colour of each alert or warning from the spot to its round marker (the app's map
+ *  artwork as a circle with a white edge); viewed alerts dimmed, the chosen one larger; the ring in the middle shows the
+ *  mix and closes the group. Laid out in pixels, so it keeps its shape while zooming. */
+export function spiderEl(c, { onMelding, onWaarschuwing, onSluit, gekozen } = {}) {
+  const items = [
+    ...c.meldingen.map((m) => ({ id: m.guid, t: date(m), kleur: dienstOf(m).color, img: `rond_${DIENSTEN[m.dienst] && m.dienst !== "kustwacht" && m.dienst !== "onbekend" ? m.dienst : "brandweer"}`, titel: m.title, gelezen: isRead(m) })),
+    ...(c.waarschuwingen || []).map((w) => ({ id: `w:${w.id}`, t: new Date(w.start || w.datum || 0), kleur: BRON_KLEUR[w.bron] || "#6B7280", img: `rond_${w.bron}`, titel: w.titel })),
+  ].sort((a, b) => b.t - a.t);
+  const pos = uitwaaierPosities(items.length), R = Math.max(...pos.map(([x, y]) => Math.hypot(x, y))) + 30, D = R * 2;
+  const el = document.createElement("div");
+  el.className = "mk-spider";
+  el.style.width = el.style.height = `${D}px`;
+  el.innerHTML = `<svg width="${D}" height="${D}" aria-hidden="true">${items.map((it, i) => `<line x1="${R}" y1="${R}" x2="${R + pos[i][0]}" y2="${R + pos[i][1]}" stroke="${it.kleur}"/>`).join("")}</svg>` +
+    items.map((it, i) => `<button class="sp-mk${gekozen === it.id ? " on" : ""}${it.gelezen && gekozen !== it.id ? " gelezen" : ""}" style="--x:${pos[i][0]}px;--y:${pos[i][1]}px;--d:${i * 12}ms" data-id="${esc(it.id)}" title="${esc(it.titel || "")}" aria-label="${esc(it.titel || "")}"><img src="${asset(`assets/img/${it.img}.png`)}" alt=""></button>`).join("") +
+    `<button class="sp-midden" style="background:${ringCss(ringDelen(c))}" aria-label="Groep sluiten"></button>`;
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("uit")));
+  el.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (e.target.closest(".sp-midden")) { onSluit?.(); return; }
+    const id = e.target.closest(".sp-mk")?.dataset.id;
+    if (!id) return;
+    if (id.startsWith("w:")) onWaarschuwing?.(id.slice(2)); else onMelding?.(id);
+  });
+  return el;
+}
+
+export function spiderAnnotation(mk, c, handlers) {
+  return new mk.Annotation(new mk.Coordinate(c.lat, c.lon), () => spiderEl(c, handlers), {
+    anchorOffset: new DOMPoint(0, 0), calloutEnabled: false, title: c.plaats, data: { spider: c.id }, displayPriority: 1000,
+  });
+}
+
+/** Warnings with a spot within 40 m of a group or a single alert join it (a single alert becomes a group of two). */
+export function metWaarschuwingen({ pins, clusters }, ws) {
+  const m = (a, b) => Math.hypot((a.lat - b.lat) * 111320, (a.lon - b.lon) * 111320 * Math.cos((a.lat * Math.PI) / 180));
+  pins = [...pins]; clusters = clusters.map((c) => ({ ...c, waarschuwingen: [] }));
+  const los = [];
+  for (const w of ws) {
+    if (w.lat == null || w.lon == null || w.bron === "knmi") { los.push(w); continue; }
+    const c = clusters.find((x) => m(x, w) < 40);
+    if (c) { c.waarschuwingen.push(w); continue; }
+    const i = pins.findIndex((p) => m(p, w) < 40);
+    if (i >= 0) { const p = pins.splice(i, 1)[0]; clusters.push({ id: `adres-w-${p.guid}`, plaats: plaatsText(p), meldingen: [p], adres: true, lat: p.lat, lon: p.lon, waarschuwingen: [w] }); continue; }
+    los.push(w);
+  }
+  return { pins, clusters, los };
 }
 
 // ------------------------------------------------------------------ weather labels

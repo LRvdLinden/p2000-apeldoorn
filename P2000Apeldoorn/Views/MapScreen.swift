@@ -353,7 +353,7 @@ struct MapScreen: View {
         }
         if let open = groups.clusters.first(where: { $0.id == openGroep }) {
             Annotation(open.plaats, coordinate: open.coordinate, anchor: .center) {
-                UitwaaierView(cluster: open, gekozen: gekozenItem, kies: kiesItem, sluit: { withAnimation { openGroep = nil; selected = nil } })
+                UitwaaierView(cluster: open, gekozen: gekozenItem, gelezen: { settings.isRead($0) }, kies: kiesItem, sluit: { withAnimation { openGroep = nil; selected = nil } })
                     .id(open.id)
             }
             .annotationTitles(.hidden)

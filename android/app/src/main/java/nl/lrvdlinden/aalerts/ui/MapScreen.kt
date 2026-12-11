@@ -256,14 +256,23 @@ fun MapScreen(nav: Nav) {
         Dienst.entries.mapNotNull { d -> adressen[k].orEmpty().count { it.soort == d }.takeIf { it > 0 }?.let { d.color.toArgb().toLong() to it } } +
             bijAdres[k].orEmpty().groupBy { it.bron }.toSortedMap().map { (_, ws) -> ws[0].color.toArgb().toLong() to ws.size }
     var openGroep by remember { mutableStateOf<String?>(null) }
+    // The round artwork of the app per service or source (the map pin as a circle), for a fan-out.
+    fun rondVan(k: String): Int = when (k) {
+        "brandweer" -> R.drawable.rond_brandweer; "ambulance" -> R.drawable.rond_ambulance; "politie" -> R.drawable.rond_politie
+        "traumaheli" -> R.drawable.rond_traumaheli; "vnog" -> R.drawable.rond_vnog; "nlalert" -> R.drawable.rond_nlalert
+        "burgernet" -> R.drawable.rond_burgernet; "amber" -> R.drawable.rond_amber; "vermistkind" -> R.drawable.rond_vermistkind
+        else -> R.drawable.rond_brandweer
+    }
     val openK = openGroep?.takeIf { it in groepen }
     adressen.filter { it.key !in groepen }.values.flatten().sortedBy { it.millis }.forEach { m -> m.soort.marker?.let { points += MapPoint(m.guid, m.lat!!, m.lon!!, it, if (m.guid == selected) PIN_DIENST + 8 else PIN_DIENST, dim = m.guid in Settings.gelezen && m.guid != selected) } }
     groepen.filter { it.key != openK }.forEach { (k, l) ->
-        points += MapPoint("a:$k", l[0].lat!!, l[0].lon!!, 0, 40, anchorBottom = false, count = l.size + (bijAdres[k]?.size ?: 0), ring = ringVan(k))
+        points += MapPoint("a:$k", l[0].lat!!, l[0].lon!!, 0, 42, anchorBottom = false, count = l.size + (bijAdres[k]?.size ?: 0), ring = ringVan(k))
     }
     val spider = openK?.let { k -> groepen[k]?.let { l ->
-        val items = (l.map { m -> m.millis to MapPoint(m.guid, 0.0, 0.0, m.soort.marker ?: R.drawable.marker_brandweer, if (m.guid == selected) PIN_DIENST + 8 else PIN_DIENST - 10) } +
-            bijAdres[k].orEmpty().map { w -> w.startAt.toEpochMilli() to MapPoint("w:${w.id}", 0.0, 0.0, w.marker, if (selected == "w:${w.id}") PIN_BRON + 6 else PIN_BRON - 6) })
+        val items = (l.map { m -> m.millis to MapPoint(m.guid, 0.0, 0.0, rondVan(m.soort.key), if (m.guid == selected) 40 else 30,
+                dim = m.guid in Settings.gelezen && m.guid != selected, spaak = m.soort.color.toArgb().toLong()) } +
+            bijAdres[k].orEmpty().map { w -> w.startAt.toEpochMilli() to MapPoint("w:${w.id}", 0.0, 0.0, rondVan(w.bron), if (selected == "w:${w.id}") 40 else 30,
+                spaak = w.color.toArgb().toLong()) })
             .sortedByDescending { it.first }.map { it.second }
         Spider(k, l[0].lat!!, l[0].lon!!, items, ringVan(k))
     } }

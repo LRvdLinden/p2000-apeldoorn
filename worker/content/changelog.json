@@ -1,10 +1,10 @@
 [
   {
     "id": "2.0.8",
-    "title": "Tijdlijn direct bijgewerkt",
+    "title": "Meldingen op één plek uitwaaieren",
     "version": "2.0.8",
     "release_date": "2026-12-10T00:00:00Z",
-    "content": "<ul><li>De tijdlijn werkt zich weer direct bij als je de app opent, zonder eerst omlaag te trekken</li><li>Tik je op een melding over een nieuwe versie, dan opent de App Store</li></ul>"
+    "content": "<ul><li><b>Meerdere meldingen op één plek</b> zie je op de kaart als een ring in de kleuren van de diensten, met het aantal. Tik erop en ze waaieren uit rond de plek, met NL-Alert, Burgernet en VNOG erbij</li><li><b>Nieuws</b> van Omroep Gelderland en De Stentor staat er weer bij</li><li>De tijdlijn werkt zich weer direct bij als je de app opent</li><li>Tik je op een melding over een nieuwe versie, dan opent de App Store</li></ul>"
   },
   {
     "id": "2.0.7",

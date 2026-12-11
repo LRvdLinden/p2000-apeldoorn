@@ -90,6 +90,21 @@ button { font: inherit; color: inherit; }
 }
 
 .mk-marker { position: relative; }
+.mk-ring { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.mk-ring b { width: 28px; height: 28px; border-radius: 50%; background: #fff; color: #1C1C1E; display: grid; place-items: center; font: 800 16px/1 var(--font); font-variant-numeric: tabular-nums; }
+.mk-ring b.klein { font-size: 11px; }
+.mk-spider { position: relative; pointer-events: none; }
+.mk-spider svg { position: absolute; inset: 0; stroke-width: 2; }
+.mk-spider svg line { stroke-dasharray: 200; stroke-dashoffset: 200; transition: stroke-dashoffset .35s ease-out; }
+.mk-spider.uit svg line { stroke-dashoffset: 0; }
+.mk-spider .sp-mk { pointer-events: auto; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; padding: 0; border: 2.5px solid #fff; border-radius: 50%;
+  background: #fff; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.35); overflow: hidden; transform: translate(0, 0) scale(1); transition: transform .35s cubic-bezier(.2,.9,.3,1.2) var(--d, 0s), opacity .2s; }
+.mk-spider .sp-mk img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.mk-spider.uit .sp-mk { transform: translate(var(--x), var(--y)) scale(1); }
+.mk-spider.uit .sp-mk.on { transform: translate(var(--x), var(--y)) scale(1.3); z-index: 2; }
+.mk-spider .sp-mk.gelezen { opacity: .55; }
+.mk-spider .sp-midden { pointer-events: auto; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.mk-spider .sp-midden::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: #fff; }
 .mk-cluster .mk-count { position: absolute; top: -7px; right: -11px; min-width: 21px; height: 21px; padding: 0 5px; border-radius: 999px; background: #000; color: #fff;
   border: 2px solid #fff; display: grid; place-items: center; font: 800 11px/1 var(--font); font-variant-numeric: tabular-nums; box-sizing: border-box; }
 .mk-cluster.is-focus { transform: scale(1.3) translateY(-4px); }

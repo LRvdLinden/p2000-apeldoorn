@@ -65,6 +65,10 @@ enum KaartItem: Identifiable {
     var datum: Date {
         switch self { case .melding(let m): return m.datum; case .waarschuwing(let w): return w.start }
     }
+    /// Colour of the service or source (the line to it in a fan-out).
+    var kleur: Color {
+        switch self { case .melding(let m): return m.dienst.color; case .waarschuwing(let w): return w.color }
+    }
 }
 
 /// Fan-out: the spots around the centre, in rings (the first ring 46 pt out, then every 36 pt one more ring),
@@ -78,7 +82,7 @@ enum Uitwaaier {
             let past = max(1, Int((2 * .pi * r) / afstand))
             let k = min(past, n - uit.count)
             for j in 0..<k {
-                let a = -Double.pi / 2 + 2 * Double.pi * Double(j) / Double(k) + Double(ring) * 0.26
+                let a = 2 * Double.pi * Double(j) / Double(k) + Double(ring) * 0.26
                 uit.append(CGPoint(x: r * cos(a), y: r * sin(a)))
             }
             ring += 1

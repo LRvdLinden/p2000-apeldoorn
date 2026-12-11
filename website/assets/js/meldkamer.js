@@ -2,15 +2,15 @@
 // an alarm screen for new alerts, today's counts and today vs. yesterday. Made for a big screen.
 import {
   trackVisit, fetchMeldingen, DIENSTEN, SELECTABLE, dienstOf, asset, date, fmtTime, fmtTimeSec, fmtDay, ago, esc,
-  isRecent, isUrgent, prioText, plaatsText, today as todayStats, yesterday as yesterdayStats, prefs, loadMapKit, layout, clusterEl, hasStreet, capPlaats,
+  isRecent, isUrgent, prioText, plaatsText, today as todayStats, yesterday as yesterdayStats, prefs, loadMapKit, layout, clusterEl, spiderAnnotation, hasStreet, capPlaats,
   demoMode, countUp,
-} from "./core.js?v=65";
+} from "./core.js?v=66";
 import {
   BRONNEN, fetchWaarschuwingen, fetchHelikopters, fetchLuchtvaart, wKop, wTijd, wKleur, wOpKleur, wIcon, wStart, isActief, isBeeindigd, warnAnnotation, warnOverlays,
   heliLaag, fetchSpoor, spoorOverlay, geschat, fetchLocaties, locatieAnnotation, voorspellingOverlay, voorspellingTekst, heliImg, heliInfo, vliegtWest, heliVoor, heliRelevant, kazernes, kazerneAnnotation, kazerneRoutes, werkgebiedLijnen, radarLaag,
   kaartKleur, volgKaartKleur, fetchVerkeer, verkeerOverlay, verkeerAnnotation, flitserAnnotation,
   reistijdenHTML,
-} from "./aalerts.js?v=87";
+} from "./aalerts.js?v=88";
 
 const $ = (id) => document.getElementById(id);
 trackVisit();
@@ -84,6 +84,7 @@ function markerEl(m) {
 }
 
 const clusterOf = new Map(); // melding guid -> cluster id (alerts without a street)
+let openGroep = null; // the group that is fanned out
 
 async function renderMap() {
   const { pins, clusters } = layout(mapped());
@@ -93,12 +94,16 @@ async function renderMap() {
   if (!kit) return renderStatic(pins, clusters);
   // Clusters change when their count changes, so they are always rebuilt; pins are kept.
   for (const [id, a] of annByGuid) {
-    if (id.startsWith("plaats-") || !pins.some((m) => m.guid === id)) { map.removeAnnotation(a); annByGuid.delete(id); elByGuid.delete(id); }
+    if (id.startsWith("plaats-") || id.startsWith("adres-") || !pins.some((m) => m.guid === id)) { map.removeAnnotation(a); annByGuid.delete(id); elByGuid.delete(id); }
   }
+  if (openGroep && !clusters.some((c) => c.id === openGroep)) openGroep = null;
   const add = [
+    // Several alerts on one spot: a ring in the colours of the services with the number; a tap fans them out (like the apps).
     ...clusters.map((c) => {
-      const a = new mk.Annotation(new mk.Coordinate(c.lat, c.lon), () => { const el = clusterEl(c, openTown); elByGuid.set(c.id, el); return el; },
-        { anchorOffset: new DOMPoint(0, -18), calloutEnabled: false, title: c.plaats });
+      const a = c.id === openGroep
+        ? spiderAnnotation(mk, c, { onMelding: (g) => { const m = c.meldingen.find((x) => x.guid === g); if (m) window.open(pagerLink(m), "_self"); }, onSluit: () => { openGroep = null; renderMap(); } })
+        : new mk.Annotation(new mk.Coordinate(c.lat, c.lon), () => { const el = clusterEl(c, () => { openGroep = c.id; renderMap(); }); elByGuid.set(c.id, el); return el; },
+          { anchorOffset: new DOMPoint(0, 0), calloutEnabled: false, title: c.plaats });
       annByGuid.set(c.id, a);
       return a;
     }),

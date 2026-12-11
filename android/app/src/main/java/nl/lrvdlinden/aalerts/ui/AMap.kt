@@ -45,6 +45,8 @@ data class MapPoint(
     val count: Int? = null,
     /** Group marker: the number in a white circle with a ring in these colours (colour, how many). */
     val ring: List<Pair<Long, Int>>? = null,
+    /** Round marker in a fan-out: the artwork as a circle with a white edge; the line to it in this colour. */
+    val spaak: Long? = null,
 )
 
 /** A fanned-out group: [items] in rings around the spot, with thin lines to it; the ring in the middle closes it (id "sluit:<id>"). */
@@ -59,7 +61,7 @@ fun uitwaaierPosities(n: Int, afstand: Double = 38.0, eerste: Double = 46.0, sta
         val past = maxOf(1, ((2 * Math.PI * r) / afstand).toInt())
         val k = minOf(past, n - uit.size)
         for (j in 0 until k) {
-            val a = -Math.PI / 2 + 2 * Math.PI * j / k + ring * 0.26
+            val a = 2 * Math.PI * j / k + ring * 0.26
             uit += r * Math.cos(a) to r * Math.sin(a)
         }
         ring++
@@ -211,12 +213,12 @@ fun AMap(
                 val ll = m.projection.fromScreenLocation(android.graphics.PointF(c.x + (pos[i].first * density).toFloat(), c.y + (pos[i].second * density).toFloat()))
                 p.copy(lat = ll.latitude, lon = ll.longitude, anchorBottom = false)
             }
-            lines = lines + geplaatst.map { p -> MapLine("spaak:${p.id}", listOf(spider.lat to spider.lon, p.lat to p.lon), 0xFF3A3A3A, dashed = false, width = 1.2) }
+            lines = lines + geplaatst.map { p -> MapLine("spaak:${p.id}", listOf(spider.lat to spider.lon, p.lat to p.lon), p.spaak ?: 0xFF3A3A3A, dashed = false, width = 2.0) }
             points = points + geplaatst + MapPoint("sluit:${spider.id}", spider.lat, spider.lon, 0, 22, anchorBottom = false, ring = spider.ring)
         }
         for (p in points) {
             val name = imgName(p)
-            if (s.getImage(name) == null) (if (p.ring != null) ringBitmap((p.widthDp * density).toInt(), p.ring, if (p.id.startsWith("sluit:")) null else p.count) else if (p.count != null) countBitmap(ctx, p.image, (p.widthDp * density).toInt(), p.count) else if (p.kazerne != null) kazerneBitmap(ctx, p.image, (p.widthDp * density).toInt(), p.kazerne) else bitmap(ctx, p.image, (p.widthDp * density).toInt(), p.flip))?.let { s.addImage(name, it) }
+            if (s.getImage(name) == null) (if (p.spaak != null) rondBitmap(ctx, p.image, (p.widthDp * density).toInt()) else if (p.ring != null) ringBitmap((p.widthDp * density).toInt(), p.ring, if (p.id.startsWith("sluit:")) null else p.count) else if (p.count != null) countBitmap(ctx, p.image, (p.widthDp * density).toInt(), p.count) else if (p.kazerne != null) kazerneBitmap(ctx, p.image, (p.widthDp * density).toInt(), p.kazerne) else bitmap(ctx, p.image, (p.widthDp * density).toInt(), p.flip))?.let { s.addImage(name, it) }
         }
         s.getSourceAs<GeoJsonSource>("a-points")?.setGeoJson(FeatureCollection.fromFeatures(points.mapIndexed { i, p ->
             Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).apply {
@@ -269,7 +271,26 @@ fun AMap(
 }
 
 private fun imgName(p: MapPoint) = "img-${p.image}-${p.widthDp}-${p.flip}" + (p.kazerne?.let { "-k$it" } ?: "") + (p.count?.let { "-c$it" } ?: "") +
-    (p.ring?.joinToString("") { "-r${it.first}x${it.second}" } ?: "")
+    (p.ring?.joinToString("") { "-r${it.first}x${it.second}" } ?: "") + (if (p.spaak != null) "-rond" else "")
+
+/** Round marker for a fan-out: the artwork (already round) with a white edge and a soft shadow. */
+private fun rondBitmap(ctx: Context, res: Int, sizePx: Int): Bitmap? {
+    val key = "rond-$res-$sizePx"
+    cache[key]?.let { return it }
+    val rand = maxOf(3f, sizePx * 0.08f)
+    val icon = bitmap(ctx, res, (sizePx - rand * 2).toInt(), false) ?: return null
+    val pad = sizePx * 0.12f
+    val total = (sizePx + pad * 2).toInt()
+    val b = Bitmap.createBitmap(total, total, Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(b)
+    val cx = total / 2f; val cy = total / 2f
+    val shadow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0x55000000; maskFilter = android.graphics.BlurMaskFilter(pad * 0.8f, android.graphics.BlurMaskFilter.Blur.NORMAL) }
+    c.drawCircle(cx, cy + pad * 0.3f, sizePx / 2f, shadow)
+    c.drawCircle(cx, cy, sizePx / 2f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
+    c.drawBitmap(icon, cx - icon.width / 2f, cy - icon.height / 2f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG))
+    cache[key] = b
+    return b
+}
 
 /** Group marker: white circle with the number, a ring in parts in the colours of the services and sources (each part as
  *  large as its share, small white gaps between the parts), and a soft shadow. Without [count] only the ring (the centre of a fan-out). */
@@ -284,14 +305,14 @@ private fun ringBitmap(sizePx: Int, ring: List<Pair<Long, Int>>, count: Int?): B
     val shadow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0x55000000; maskFilter = android.graphics.BlurMaskFilter(pad * 0.8f, android.graphics.BlurMaskFilter.Blur.NORMAL) }
     c.drawCircle(cx, cy + pad * 0.3f, r, shadow)
     c.drawCircle(cx, cy, r, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
-    val dik = maxOf(3f, sizePx * (if (count == null) 0.22f else 0.15f))
+    val dik = maxOf(3f, sizePx * (if (count == null) 0.27f else 0.17f))
     val vak = android.graphics.RectF(cx - r + dik / 2, cy - r + dik / 2, cx + r - dik / 2, cy + r - dik / 2)
     val totaal = ring.sumOf { it.second }.coerceAtLeast(1)
-    val gat = if (ring.size > 1) 4f else 0f
+    val gat = 0f
     var start = -90f
     for ((kleur, n) in ring) {
         val hoek = 360f * n / totaal
-        c.drawArc(vak, start + gat / 2, maxOf(0.5f, hoek - gat), false, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        c.drawArc(vak, start, hoek, false, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             style = android.graphics.Paint.Style.STROKE; strokeWidth = dik; color = (kleur and 0xFFFFFFFF).toInt() })
         start += hoek
     }

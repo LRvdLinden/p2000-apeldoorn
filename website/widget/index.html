@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>A-Alerts widget: live kaart en verkeer Apeldoorn</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="/assets/css/base.css?v=58">
+<link rel="stylesheet" href="/assets/css/base.css?v=60">
 <link rel="stylesheet" href="/assets/css/widget.css?v=5">
 <script src="/config.js?v=63"></script>
 <style>html, body { background: transparent; margin: 0; } body { padding: 2px; } #w { max-width: 520px; margin: 0 auto; }</style>
@@ -15,8 +15,8 @@
 <script type="module">
 // A-Alerts widget for other websites: /widget/?w=kaart,verkeer&thema=auto|licht|donker[&site=<host>]
 // Reports the site it is shown on (domain only); a blocked site gets a link to a-alerts.nl instead.
-import { API } from "/assets/js/core.js?v=65";
-import { maakWidgets } from "/assets/js/widget.js?v=27";
+import { API } from "/assets/js/core.js?v=66";
+import { maakWidgets } from "/assets/js/widget.js?v=28";
 const q = new URLSearchParams(location.search);
 const widgets = (q.get("w") || "kaart,verkeer,weer").split(",");
 const thema = ["licht", "donker"].includes(q.get("thema")) ? q.get("thema") : "auto";

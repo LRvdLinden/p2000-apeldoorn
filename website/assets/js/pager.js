@@ -2,14 +2,14 @@ import {
   trackVisit, fetchMeldingen, fetchMelding, fetchWeather, addView, DIENSTEN, SELECTABLE, PLAATSEN, dienstOf, asset, date,
   fmtTime, fmtTimeSec, fmtDay, fmtDateTime, ago, esc, dayKey, isRecent, isUrgent, prioText, plaatsText, hasStreet,
   capPlaats, story, today as todayStats, yesterday as yesterdayStats, isRead, markRead, prefs, distanceKm, appleMapsURL,
-  API, loadMapKit, mapsAllowed, markerAnnotation, spread, layout, clusterAnnotation, clusterEl, CONDITIONS, compass, demoMode, countUp,
-} from "./core.js?v=65";
+  API, loadMapKit, mapsAllowed, markerAnnotation, spread, layout, clusterAnnotation, clusterEl, spiderAnnotation, metWaarschuwingen, CONDITIONS, compass, demoMode, countUp,
+} from "./core.js?v=66";
 import {
   BRONNEN, fetchWaarschuwingen, fetchHelikopters, fetchLuchtvaart, LUCHT_SOORT, LUCHT_SOORTEN, luchtSoort, luchtKeuze, zetLuchtKeuze, wKop, wTijd, wKleur, wOpKleur, wStatus, wIcon, wStart, isActief, isBeeindigd,
   wRings, kazerneRoutes, routeFase, geschattePositie, verband, heliAnnotation, heliInfo, warnAnnotation, warnOverlays, kazerneAnnotation, kazernes,
   heliGenoemd, heliNaam, heliRelevant, heliVoor, heliImg, vliegtWest, fetchSpoor, fetchSpoorVol, inzetVoor, inzetVan, inzetTekst, fetchVerloop, fetchPost, fetchApp, fetchPand, pandTekst, inDeLucht, inzetEenheden, fetchVluchten, fetchHeliStatus, meldToestel, spoorOverlay, vluchtTekst, heliLaag, geschat, fetchLocaties, locatieAnnotation, locatieSoort, locatieIcon, voorspellingTekst, voorspellingOverlay, afspeelPunt,
   fetchVerkeer, fetchWeerNL, weerNLOverlays, weerNLLabel, verkeerOverlay, verkeerAnnotation, flitserAnnotation, verkeerHTML,
-  CODES, isOpgeheven, isKind, isVnog, wShareUrl, mShareUrl, routeLinks, weergave, zetWeergave, kaartKleur, volgKaartKleur, isGrootIncident, radarLaag, meldingFeedback, reistijdenHTML } from "./aalerts.js?v=87";
+  CODES, isOpgeheven, isKind, isVnog, wShareUrl, mShareUrl, routeLinks, weergave, zetWeergave, kaartKleur, volgKaartKleur, isGrootIncident, radarLaag, meldingFeedback, reistijdenHTML } from "./aalerts.js?v=88";
 
 const $ = (id) => document.getElementById(id);
 trackVisit();
@@ -1119,7 +1119,11 @@ $("period").addEventListener("click", (e) => {
 async function renderMap() {
   renderMapChips();
   const cutoff = Date.now() - state.mapHours * 3600_000;
-  const { pins, clusters } = layout(state.list.filter((m) => date(m).getTime() >= cutoff && state.mapDiensten.has(m.dienst)));
+  // Several alerts on one spot (with NL-Alert, Burgernet and VNOG within 40 m): a ring with the number, a tap fans them out.
+  const puntW = state.lagen.has("waarschuwingen") ? mapWarnings().filter((w) => w.lat != null) : [];
+  const { pins, clusters, los: losseW } = metWaarschuwingen(layout(state.list.filter((m) => date(m).getTime() >= cutoff && state.mapDiensten.has(m.dienst))), puntW);
+  if (state.openGroep && !clusters.some((c) => c.id === state.openGroep)) state.openGroep = null;
+  laatsteGroepen = clusters;
   if (!bigMapReady) {
     bigMapReady = loadMapKit().then((mk) => {
       if (!mk) {
@@ -1137,6 +1141,8 @@ async function renderMap() {
         padding: new mk.Padding(70, 20, 20, 20),
       });
       volgKaartKleur(mk, bigMap);
+      // A tap on the map outside a fanned-out group closes it.
+      bigMap.addEventListener("single-tap", () => { if (state.openGroep) { state.openGroep = null; renderMap(); } });
       return mk;
     });
   }
@@ -1153,7 +1159,7 @@ async function renderMap() {
     // Like the app: NL-Alert and Burgernet within the chosen period, or still active (ended ones greyed out).
     mapWarnings().forEach((w) => {
       bigMap.addOverlays(warnOverlays(mk, w));
-      if (w.lat != null) extra.push(warnAnnotation(mk, w, (x) => selectWarning(x.id)));
+      if (w.lat != null && losseW.includes(w)) extra.push(warnAnnotation(mk, w, (x) => selectWarning(x.id)));
     });
   }
   if (state.lagen.has("kazernes")) (await kazernes()).forEach((k) => extra.push(kazerneAnnotation(mk, k, DIENSTEN[k.soort]?.color || "#E30613", openPost)));
@@ -1197,8 +1203,10 @@ async function renderMap() {
   if (state.lagen.has("werkgebied")) bigMap.addOverlays(await werkgebiedOverlays(mk));
   if (state.lagen.has("regio")) bigMap.addOverlays(await regioOverlays(mk));
   await zetRadar(mk);
+  groepAnn = null;
   bigMap.addAnnotations([
-    ...clusters.map((c) => clusterAnnotation(mk, c, openCluster)),
+    ...clusters.filter((c) => c.id !== state.openGroep).map((c) => clusterAnnotation(mk, c, openGroep)),
+    ...clusters.filter((c) => c.id === state.openGroep).map((c) => (groepAnn = spiderAnnotation(mk, c, groepActies()))),
     ...pins.map((m) => markerAnnotation(mk, m, (x) => select(x.guid))),
     ...extra,
   ]);
@@ -1212,6 +1220,26 @@ async function renderMap() {
       openHeli(h);
     }
   }
+}
+
+/** Fan-out of a group on the map: open (with the spring animation), close, or redraw it with the chosen marker. */
+let groepAnn = null, laatsteGroepen = [];
+function openGroep(c) { state.openGroep = c.id; renderMap(); }
+function groepActies() {
+  return {
+    gekozen: state.selected,
+    onMelding: (g) => { select(g).then(() => vervangGroep()); },
+    onWaarschuwing: (id) => selectWarning(id),
+    onSluit: () => { state.openGroep = null; renderMap(); },
+  };
+}
+async function vervangGroep() {
+  const mk = await bigMapReady;
+  const c = laatsteGroepen.find((x) => x.id === state.openGroep);
+  if (!mk || !bigMap || !c) return;
+  if (groepAnn) bigMap.removeAnnotation(groepAnn);
+  groepAnn = spiderAnnotation(mk, c, groepActies());
+  bigMap.addAnnotation(groepAnn);
 }
 
 /** Without MapKit: show the markers roughly placed over the brand map texture. */
