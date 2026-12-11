@@ -126,7 +126,9 @@ enum MapLayout {
             return PlaatsCluster(plaats: plaats, meldingen: sorted, coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon))
         }
         .sorted { $0.meldingen.count < $1.meldingen.count }
-        return (pins, clusters + adressen)
+        // One alert in a town without a street: just its marker, at the town centre.
+        let enkel = clusters.filter { $0.meldingen.count == 1 }.map { MapPin(melding: $0.meldingen[0], coordinate: $0.coordinate) }
+        return (pins + enkel, clusters.filter { $0.meldingen.count > 1 } + adressen)
     }
 
     /// Warnings with a spot (NL-Alert, Burgernet, VNOG, AMBER …) within 40 m of a group or a single alert join it;

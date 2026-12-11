@@ -325,6 +325,8 @@ export function layout(list) {
     if (!towns.has(k)) towns.set(k, []);
     towns.get(k).push(m);
   }
+  // One alert in a town without a street: just its marker, at the town centre.
+  for (const [k, items] of [...towns]) if (items.length === 1) { pins.push(items[0]); towns.delete(k); }
   const clusters = [...towns].map(([plaats, items]) => maak(`plaats-${plaats}`, plaats, items, {
     lat: items.reduce((t, m) => t + m.lat, 0) / items.length, lon: items.reduce((t, m) => t + m.lon, 0) / items.length,
   }));

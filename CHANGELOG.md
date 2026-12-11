@@ -1,5 +1,9 @@
 # Changelog
 
+## Losse meldingen als marker, 2.0.9 (123) (11-12-2026)
+- **Kaart (iOS, Mac, Apple TV, website, meldkamer):** één melding in een plaats zonder straat is weer gewoon de marker van de dienst op het plaatscentrum, geen ring met "1". Ringen alleen bij twee of meer.
+- Versie 2.0.9, iOS build 123, Android 2.0.9.
+
 ## Uitwaaieren op de kaart, 2.0.8 (122) (11-12-2026)
 - **Kaart (iOS, Mac, Apple TV, Android, website, meldkamer):** meerdere meldingen op één plek (adres, of plaats zonder straat) zijn één ring in de dienstkleuren van de app (brandweer #E30613, ambulance #F4C400, politie #15428B, traumaheli #9333EA, VNOG #48277F, NL-Alert #FFC800, Burgernet #0067B1) met het aantal. Tik: de meldingen waaieren uit in cirkels (eerste om 3 uur, 46 pt, dan elke 36 pt een ring), elk met een lijn in zijn eigen kleur naar de plek en een rond marker-icoon (de kaartpin van de app als cirkel, `rond_*`), bekeken meldingen gedimd, de gekozen groter. Het ringetje in het midden sluit de groep. NL-Alert, Burgernet en VNOG binnen 40 m doen mee.
 - **Nieuws:** Omroep Gelderland en De Stentor weer als regionale bron (server).

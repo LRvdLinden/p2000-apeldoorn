@@ -1,5 +1,12 @@
 [
   {
+    "id": "2.0.9",
+    "title": "Kaart: losse meldingen als marker",
+    "version": "2.0.9",
+    "release_date": "2026-12-11T00:00:00Z",
+    "content": "<ul><li>Staat er maar één melding op een plek, dan zie je gewoon de marker van de dienst in plaats van een ring met een 1</li><li>Meerdere meldingen op één plek waaieren uit rond de plek, met NL-Alert, Burgernet en VNOG erbij</li><li>Nieuws van Omroep Gelderland en De Stentor staat er weer bij</li></ul>"
+  },
+  {
     "id": "2.0.8",
     "title": "Meldingen op één plek uitwaaieren",
     "version": "2.0.8",
