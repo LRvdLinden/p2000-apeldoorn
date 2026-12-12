@@ -1,8 +1,8 @@
 # Changelog
 
 ## Aantallen op de kaart, 2.1.0 (127) (12-12-2026)
-- **Kaart (iOS, Mac):** de diensten-pills telden alle meldingen met een plek in de periode, ook die door je filter (plaatsen, straal, prioriteit, verborgen soorten) niet op de kaart staan. Nu dezelfde filter als de kaart (`matchesList`). Website: alleen meldingen met een plek. Android deed dit al goed.
-- Versie 2.1.0, build 127.
+- **Kaart (iOS, Mac):** de diensten-pills telden alle meldingen met een plek in de periode, ook die door je filter (plaatsen, straal, prioriteit, verborgen soorten) niet op de kaart staan. Nu dezelfde filter als de kaart (`matchesList`). Website: alleen meldingen met een plek. Android: pills telden ook meldingen zonder straat, die de Android-kaart niet toont; nu alleen wat op de kaart staat.
+- Versie 2.1.0, build 127, Android 2.1.0.
 
 ## Ronde markers, 2.0.9 (124) (11-12-2026)
 - **Markers rond (iOS, Mac, Apple TV, Watch, Android, website, meldkamer):** meldingen en waarschuwingen zijn op de kaart een rond icoon met witte rand (`rond_*`, anker in het midden) in plaats van een pin; ook in het kaartje op de kaart (MeldingRow `rond`) en op de kaart van de detailpagina.
