@@ -1,8 +1,8 @@
 [
   {
-    "id": "2.1.0",
+    "id": "2.0.10",
     "title": "Juiste aantallen op de kaart",
-    "version": "2.1.0",
+    "version": "2.0.10",
     "release_date": "2026-12-12T00:00:00Z",
     "content": "<ul><li>De aantallen in de knoppen boven de kaart tellen nu alleen de meldingen die je op de kaart ziet, met je filters voor plaatsen, straal en prioriteit</li><li>Kleine verbeteringen</li></ul>"
   },
