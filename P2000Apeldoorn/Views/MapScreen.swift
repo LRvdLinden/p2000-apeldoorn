@@ -717,7 +717,9 @@ struct MapScreen: View {
 
     private func count(_ d: Dienst) -> Int {
         let cutoff = cutoff
-        return store.meldingen.filter { $0.dienst == d && $0.hasCoordinate && $0.datum >= cutoff }.count
+        // The same alerts as on the map: within the period and through the same filter (places, radius, priority,
+        // hidden types), so the number on the pill is what you can find on the map.
+        return store.meldingen.filter { $0.dienst == d && $0.hasCoordinate && $0.datum >= cutoff && settings.matchesList($0) }.count
     }
 }
 

@@ -973,7 +973,8 @@ const LAGEN = [
 ];
 function renderMapChips() {
   const cutoff = Date.now() - state.mapHours * 3600_000;
-  const recent = state.list.filter((m) => date(m).getTime() >= cutoff);
+  // The same alerts as on the map (with a spot), so the number on a pill is what you can find on the map.
+  const recent = state.list.filter((m) => date(m).getTime() >= cutoff && m.lat != null && m.lon != null);
   // Disciplines, Burgernet (always), NL-Alert (when there is one), and Lifeliner / Zulu (tap: to the helicopter, or all of that type).
   const alle = state.warnings.filter((w) => w.bron !== "knmi" && (isActief(w) || new Date(w.einde || w.start).getTime() >= cutoff));
   const bronChip = (b, label, c) => {
