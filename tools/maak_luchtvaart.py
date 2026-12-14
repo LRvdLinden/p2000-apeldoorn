@@ -4,7 +4,7 @@ The drawings are A-Alerts' own (tools/lucht/*.svg); they are put inline so the r
 import re, pathlib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SVG = ROOT / "tools" / "lucht"
-V = "1"
+V = "2"
 
 def inline(name, pref):
     s = (SVG / f"{name}.svg").read_text()
@@ -18,32 +18,35 @@ def teken(f, pref):
     return f'<img src="/assets/img/{f}" alt="" loading="lazy">' if ".png" in f else inline(f, pref)
 
 GROEPEN = [("Hulpdiensten", [
- ("heli_lifeliner.png?v=3", "Lifeliner", "Traumahelikopter · EC135", "Brengt een arts en verpleegkundige van het Mobiel Medisch Team snel naar een ernstig ongeval. Er zijn vier Lifeliners, met als bases Amsterdam, Rotterdam, Volkel en Groningen."),
- ("heli_lifeliner.png?v=3", "Medic 01", "Ambulancehelikopter · H145", "De ambulancehelikopter voor de Waddeneilanden. Haalt patiënten op van de eilanden en brengt ze naar een ziekenhuis op het vasteland. Het is geen traumahelikopter: er vliegt geen arts van het Mobiel Medisch Team mee."),
- ("heli_politie.png?v=3", "Zulu", "Politiehelikopter · EC135", "De helikopter van de Luchtvaartpolitie. Zoekt vermiste personen en verdachten, vaak met een warmtebeeldcamera, en ondersteunt bij achtervolgingen en grote incidenten."),
- ("heli_politie_aw139.png?v=3", "Zulu", "Politiehelikopter · AW139", "De grotere politiehelikopter. Kan meer mensen en materiaal meenemen, bijvoorbeeld een arrestatieteam.")]),
+ ("heli_lifeliner.png?v=3", "Lifeliner", "Traumahelikopter · EC135", "Brengt een arts en verpleegkundige van het Mobiel Medisch Team snel naar een ernstig ongeval. Er zijn vier Lifeliners, met als bases Amsterdam, Rotterdam, Volkel en Groningen. De toestellen (onder andere PH-DOC, PH-UMC, PH-TTR, PH-LLN en reserve PH-HVB) wisselen tussen de bases; zonder roepnaam zie je de registratie."),
+ ("heli_lifeliner.png?v=3", "Medic 01", "Ambulancehelikopter · H145", "De ambulancehelikopter voor de Waddeneilanden (PH-OOP, reserve PH-HOW). Haalt patiënten op van de eilanden en brengt ze naar een ziekenhuis op het vasteland. Het is geen traumahelikopter: er vliegt geen arts van het Mobiel Medisch Team mee."),
+ ("heli_politie.png?v=3", "Zulu", "Politiehelikopter · EC135", "De helikopter van de Luchtvaartpolitie (Zulu 01 t/m 06). Zoekt vermiste personen en verdachten, vaak met een warmtebeeldcamera, en ondersteunt bij achtervolgingen en grote incidenten."),
+ ("heli_politie_aw139.png?v=3", "Zulu", "Politiehelikopter · AW139", "De grotere politiehelikopter (Zulu 24, 25 en 26). Kan meer mensen en materiaal meenemen, bijvoorbeeld een arrestatieteam.")]),
+("Buitenlandse traumaheli", [
+ ("trauma_geel", "Christoph (geel)", "Traumahelikopter uit Duitsland of België", "Duitse traumahelikopters van de ADAC-luchtredding en de oranje helikopters van de Duitse civiele bescherming, en de Belgische MUG-helikopters (Brugge en Bra-sur-Lienne). Ze vliegen soms naar een ongeval of ziekenhuis in Nederland. Je ziet ze zodra ze Nederland binnenkomen of vlak bij de grens vliegen, met de route die ze al gevlogen hebben."),
+ ("trauma_rood", "Christoph (rood-wit)", "Traumahelikopter uit Duitsland", "De rood-witte traumahelikopters van de DRF-luchtredding en de Johanniter. Een Duitse traumaheli heet naar zijn roepnaam, bijvoorbeeld Christoph 18; zonder roepnaam zie je de registratie, zoals D-HDMA.")]),
 ("Defensie: helikopters", [
  ("chinook", "Chinook", "Transporthelikopter · CH-47", "De grote helikopter met twee rotors. Vervoert militairen en zwaar materieel en helpt bij natuurbranden met een blusbak onder de romp."),
  ("apache", "Apache", "Gevechtshelikopter · AH-64", "Smalle gevechtshelikopter met twee bemanningsleden achter elkaar. Je ziet hem vooral bij oefeningen, vaak laag en in tweetallen."),
  ("cougar", "Cougar", "Transporthelikopter · AS532", "Middelgrote transporthelikopter voor militairen en gewonden. Wordt ook ingezet voor blussen en hulp bij rampen."),
  ("nh90", "NH90", "Maritieme helikopter", "De grijze helikopter van de marine. Vliegt vanaf schepen en vanaf de kust, voor opsporing, redding en transport."),
  ("caracal", "Caracal", "H225M Caracal", "De nieuwe transporthelikopter voor de speciale eenheden. Groter dan de Cougar, kan in de lucht bijtanken en vliegt ook 's nachts en bij slecht weer."),
- ("heli", "Overige helikopter", "Andere types van Defensie", "Nederlandse militaire helikopters die geen eigen tekening hebben, zoals nieuwe types die in dienst komen.")]),
+ ("heli", "Overige helikopter", "Andere types van Defensie", "Nederlandse militaire helikopters die geen eigen tekening hebben, zoals nieuwe types die in dienst komen. Militaire toestellen herkennen we ook aan hun registratie, zoals D-472 (Chinook), Q-32 (Apache) of N-227 (NH90).")]),
 ("Defensie: vliegtuigen", [
  ("f35", "Straaljager", "F-35", "Het jachtvliegtuig van de luchtmacht. Vliegt hoog en snel; je hoort hem meestal eerder dan je hem ziet."),
- ("hercules", "Transport", "C-130 Hercules", "Het viermotorige transportvliegtuig voor vracht, militairen en hulpgoederen."),
+ ("hercules", "Transport", "C-130 Hercules", "Het viermotorige transportvliegtuig voor vracht, militairen en hulpgoederen (G-273, G-275, G-781 en G-988)."),
  ("c390", "Transport", "Embraer C-390", "Het nieuwe transportvliegtuig dat de C-130 opvolgt. Sneller, met straalmotoren, en kan ook andere vliegtuigen bijtanken."),
  ("gulfstream", "Regeringstransport", "Gulfstream G650", "Het kleine witte straalvliegtuig van Defensie voor vervoer van bewindspersonen en militaire leiding."),
  ("les", "Lesvliegtuig", "Pilatus PC-7", "Het toestel waarin nieuwe vliegers van de luchtmacht leren vliegen. Maakt veel oefenvluchten boven Nederland."),
  ("vliegtuig", "Overig vliegtuig", "Andere types van Defensie", "Andere Nederlandse militaire vliegtuigen zonder eigen tekening, zoals het Gulfstream-transportvliegtuig."),
  ("reaper", "Drone", "MQ-9 Reaper", "Het onbemande verkenningstoestel van de luchtmacht, bestuurd vanaf de grond. Vliegt vanaf vliegbasis Leeuwarden, urenlang en hoog, met een camera onder de neus."),
- ("tanker", "Tanker", "A330 MRTT (NAVO)", "Tankvliegtuig van de multinationale MRTT-vloot, met thuisbasis Eindhoven. Tankt jachtvliegtuigen bij in de lucht en vervoert ook mensen en patiënten."),
+ ("tanker", "Tanker", "A330 MRTT (NAVO)", "Tankvliegtuig van de multinationale MRTT-vloot (T-054 t/m T-063), met thuisbasis Eindhoven. Tankt jachtvliegtuigen bij in de lucht en vervoert ook mensen en patiënten."),
  ("c17", "Strategisch transport", "C-17 Globemaster (NAVO)", "Een van de drie zware transportvliegtuigen die Nederland samen met andere landen gebruikt (Strategic Airlift Capability), vanaf Pápa in Hongarije."),
  ("rq4", "Grondverkenning", "RQ-4D Phoenix (NAVO)", "Onbemand verkenningsvliegtuig van de NAVO (Alliance Ground Surveillance), vanaf Sigonella op Sicilië. Vliegt heel hoog en heel lang."),
  ("awacs", "AWACS", "NAVO E-3A Sentry", "Het radarvliegtuig van de NAVO met de grote draaiende schotel op de romp. Komt van vliegbasis Geilenkirchen, net over de grens bij Limburg, en houdt het luchtruim van ver in de gaten.")]),
 ("Kustwacht, Marechaussee en regering", [
- ("kustwacht_dash8", "Kustwacht vliegtuig", "Dash-8", "Patrouilleert boven de Noordzee: let op scheepvaart, vervuiling en mensen in nood."),
- ("kustwacht_aw189", "Kustwacht helikopter", "AW189", "De reddingshelikopter van de Kustwacht, voor opsporing en redding op zee en langs de kust."),
+ ("kustwacht_dash8", "Kustwacht vliegtuig", "Dash-8", "Patrouilleert boven de Noordzee: let op scheepvaart, vervuiling en mensen in nood. Ook de Dash-8's van de Kustwacht Caribisch Gebied (PH-CGA en PH-CGB) herkent A-Alerts."),
+ ("kustwacht_aw189", "Kustwacht helikopter", "AW189", "De reddingshelikopter van de Kustwacht (onder andere PH-NCG en PH-SAR), voor opsporing en redding op zee en langs de kust."),
  ("kmar", "Koninklijke Marechaussee", "Patrouillevliegtuig", "Klein tweemotorig vliegtuig met camera's, voor toezicht vanuit de lucht."),
  ("phgov", "Regeringsvliegtuig", "PH-GOV · Boeing 737", "Het vliegtuig van de Nederlandse regering, voor reizen van het Koninklijk Huis en ministers.")])]
 
@@ -68,6 +71,9 @@ async function tel() {
 tel(); setInterval(() => { if (!document.hidden) tel(); }, 30000);
 </script>"""
 
+TELWOORD = {20: "Twintig", 21: "Eenentwintig", 22: "Tweeëntwintig", 23: "Drieëntwintig", 24: "Vierentwintig", 25: "Vijfentwintig", 26: "Zesentwintig", 27: "Zevenentwintig", 28: "Achtentwintig", 29: "Negenentwintig", 30: "Dertig"}
+AANTAL = sum(len(items) for _, items in GROEPEN)
+
 def detail():
     uitleg, k = "", 0
     for titel, items in GROEPEN:
@@ -77,17 +83,17 @@ def detail():
             uitleg += f'<section class="rij"><span class="tek">{teken(f, f"u{k}")}</span><div><b>{naam}</b><small>{soort}</small><p>{tekst}</p></div></section>'
         uitleg += "</div>"
     lucht = [("heli_lifeliner.png?v=3", 58, 26, 0, 150, 0), ("chinook", 30, 34, -6, 190, 0), ("f35", 8, 11, -3, 170, 0), ("kustwacht_aw189", 70, 30, -14, 170, 1),
-             ("hercules", 18, 24, -12, 210, 1), ("apache", 46, 28, -20, 170, 0), ("phgov", 4, 19, -9, 230, 1)]
+             ("hercules", 18, 24, -12, 210, 1), ("apache", 46, 28, -20, 170, 0), ("phgov", 4, 19, -9, 230, 1), ("trauma_geel", 62, 31, -24, 150, 1), ("trauma_rood", 22, 36, -30, 150, 0)]
     sky = "".join(f'<div class="vl{" rev" if rev else ""}" style="top:{top}%;width:{w}px;animation-duration:{dur}s;animation-delay:{dl}s"><div class="bob" style="animation-delay:{-i * 0.7}s">{teken(f, f"k{i}")}</div></div>'
                   for i, (f, top, dur, dl, w, rev) in enumerate(lucht))
     titel = "Alles wat vliegt in A-Alerts"
-    OG_ALT = "Lifeliner, politiehelikopter, Chinook, Apache, F-35, kustwachthelikopter en het regeringsvliegtuig: alles wat vliegt in A-Alerts"
-    desc = "Welke helikopters en vliegtuigen zie je live in A-Alerts? Lifeliners, politiehelikopters, Defensie (Chinook, Apache, F-35), de Kustwacht, de Marechaussee en het regeringsvliegtuig."
+    OG_ALT = "Lifeliner, politiehelikopters, Duitse traumahelikopters (geel en rood-wit), Chinook, Apache, F-35, kustwachthelikopter en het regeringsvliegtuig: alles wat vliegt in A-Alerts"
+    desc = "Welke helikopters en vliegtuigen zie je live in A-Alerts? Lifeliners, politiehelikopters, buitenlandse traumahelikopters bij de grens, Defensie (Chinook, Apache, F-35), de Kustwacht, de Marechaussee en het regeringsvliegtuig."
     import json
     LD = json.dumps({"@context": "https://schema.org", "@graph": [
         {"@type": "WebPage", "@id": "https://a-alerts.nl/luchtvaart/", "url": "https://a-alerts.nl/luchtvaart/", "name": f"{titel}: helikopters en vliegtuigen live",
          "description": desc, "inLanguage": "nl-NL", "isPartOf": {"@id": "https://a-alerts.nl/#website"},
-         "primaryImageOfPage": {"@type": "ImageObject", "url": "https://a-alerts.nl/og/luchtvaart.jpg", "width": 1200, "height": 630}},
+         "primaryImageOfPage": {"@type": "ImageObject", "url": "https://a-alerts.nl/og/luchtvaart.jpg?v=2", "width": 1200, "height": 630}},
         {"@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": 1, "name": "A-Alerts", "item": "https://a-alerts.nl/"},
             {"@type": "ListItem", "position": 2, "name": "Luchtvaart", "item": "https://a-alerts.nl/luchtvaart/"}]},
@@ -103,7 +109,7 @@ def detail():
 <meta name="description" content="{desc}">
 <link rel="canonical" href="https://a-alerts.nl/luchtvaart/">
 <meta name="robots" content="index, follow, max-image-preview:large">
-<meta name="keywords" content="Lifeliner live, politiehelikopter Zulu, Chinook, Apache, F-35, Kustwacht, Marechaussee, PH-GOV, helikopter volgen, vliegtuigen Defensie, Apeldoorn">
+<meta name="keywords" content="Lifeliner live, politiehelikopter Zulu, traumahelikopter Christoph, Duitse traumaheli, MUG-helikopter, Chinook, Apache, F-35, Kustwacht, Marechaussee, PH-GOV, helikopter volgen, vliegtuigen Defensie, Apeldoorn">
 <meta name="theme-color" content="#cf0a1e">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="A-Alerts">
@@ -111,7 +117,7 @@ def detail():
 <meta property="og:title" content="{titel}: helikopters en vliegtuigen live">
 <meta property="og:description" content="{desc}">
 <meta property="og:url" content="https://a-alerts.nl/luchtvaart/">
-<meta property="og:image" content="https://a-alerts.nl/og/luchtvaart.jpg">
+<meta property="og:image" content="https://a-alerts.nl/og/luchtvaart.jpg?v=2">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -119,14 +125,14 @@ def detail():
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{titel}: helikopters en vliegtuigen live">
 <meta name="twitter:description" content="{desc}">
-<meta name="twitter:image" content="https://a-alerts.nl/og/luchtvaart.jpg">
+<meta name="twitter:image" content="https://a-alerts.nl/og/luchtvaart.jpg?v=2">
 <meta name="twitter:image:alt" content="{OG_ALT}">
 <script type="application/ld+json">{LD}</script>
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" href="/assets/img/aalerts-icon-32.png">
 <link rel="apple-touch-icon" href="/assets/img/aalerts-icon-180.png">
 <link rel="manifest" href="/site.webmanifest">
-<link rel="stylesheet" href="/assets/css/base.css?v=57">
+<link rel="stylesheet" href="/assets/css/base.css?v=58">
 <style>
   body {{ padding: 0 16px 60px; }}
   header {{ max-width: 1120px; margin: 0 auto; padding: 20px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }}
@@ -163,8 +169,8 @@ def detail():
   {ANIM}
   @media (prefers-reduced-motion: reduce) {{ .vl, .bob, .rot, .trot, .wolk, .live i {{ animation: none; }} .vl {{ position: static; display: inline-block; margin: 10px; }} .lucht {{ height: auto; padding: 12px; }} }}
 </style>
-<script src="/config.js?v=57"></script>
-<script src="/assets/js/consent.js?v=59" defer></script>
+<script src="/config.js?v=58"></script>
+<script src="/assets/js/consent.js?v=60" defer></script>
 </head>
 <body>
 <header>
@@ -174,14 +180,14 @@ def detail():
 <main>
 <span class="live"><i></i> <span id="lvAantal">Live op de kaart</span></span>
 <h1>{titel}</h1>
-<p class="sub">Zestien soorten helikopters en vliegtuigen, live op de kaart in de app en op de website. Hieronder zie je wat ze zijn en wat ze doen.</p>
+<p class="sub">{TELWOORD.get(AANTAL, str(AANTAL))} soorten helikopters en vliegtuigen, live op de kaart in de app en op de website. Hieronder zie je wat ze zijn en wat ze doen.</p>
 <a class="knop" href="/pager/#kaart">Open de live kaart →</a>
 <div class="lucht" aria-hidden="true"><span class="wolk" style="top:14%;width:180px;animation-duration:70s;animation-delay:-10s"></span><span class="wolk" style="top:50%;width:240px;animation-duration:95s;animation-delay:-50s"></span>{sky}</div>
 {uitleg}
 <h2>Goed om te weten</h2>
-<div class="hoe"><b>Alleen Nederlandse toestellen</b>Bij Defensie tonen we alleen Nederlandse militaire toestellen. Buitenlandse toestellen die over Nederland vliegen, staan niet op de kaart.</div>
+<div class="hoe"><b>Nederlandse toestellen, plus traumahelikopters van over de grens</b>Bij Defensie tonen we alleen Nederlandse militaire toestellen (en de NAVO-vloten waar Nederland aan meedoet). Andere buitenlandse toestellen die over Nederland vliegen, staan niet op de kaart. Uitzondering: Duitse en Belgische traumahelikopters verschijnen zodra ze Nederland binnenkomen of vlak bij de grens vliegen.</div>
 <div class="hoe"><b>Hoe herkent A-Alerts een toestel?</b>Elk toestel zendt een vast adres uit dat nooit verandert. Daaraan en aan het type herkennen we het, ook als de roepnaam per vlucht anders is. Een toestel dat zijn positie niet uitzendt, staat niet op de kaart. Posities: adsb.lol (ODbL).</div>
-<div class="hoe"><b>Zo zet je het aan</b>Open de kaart en zet de laag <b style="display:inline">Luchtvaart</b> aan. Bij Kaartlagen (in de app) of Weergave (op de website) kies je welke toestellen je ziet. Lifeliners en politiehelikopters staan standaard aan.</div>
+<div class="hoe"><b>Zo zet je het aan</b>Open de kaart en zet de laag <b style="display:inline">Luchtvaart</b> aan. Bij Kaartlagen (in de app) of Weergave (op de website) kies je welke toestellen je ziet. Lifeliners, buitenlandse traumahelikopters en politiehelikopters staan standaard aan.</div>
 </main>
 <footer>A-Alerts · Bel bij nood altijd 112 · <a href="/">a-alerts.nl</a> · tekeningen: A-Alerts</footer>
 {TELLER}
