@@ -124,6 +124,9 @@ private fun MeldingContent(m: Melding, weer: AlertWeather?, weerKlaar: Boolean, 
                         pts += MapPoint("v:${r.kazerne.id}", pla, plo, r.kazerne.dienst.icon ?: R.drawable.icon_brandweer, 22, tr("schatting", "estimate"), anchorBottom = false, kazerne = r.kazerne.dienst.color.toArgb().toLong())
                     } }
                     heli?.let { h -> pts += MapPoint("h:${h.id}", heliPos!!.first, heliPos.second, h.afbeelding, Settings.heliBreedte, label = h.naam, flip = h.vliegtWest, anchorBottom = false) }
+                    // Motorway picture (alert with a hectometre post or within 300 m of a motorway): posts, matrix and text signs, jam.
+                    val wegBeeld = rememberWegBeeld(la, lo)?.takeIf { m.hectometerpaal != null || it.dichtBij(la, lo, 0.3) }
+                    var wegKeuze by remember(m.guid) { mutableStateOf<WegKeuze?>(null) }
                     AMap(
                         Modifier.fillMaxWidth().height(h),
                         points = pts,
@@ -135,8 +138,11 @@ private fun MeldingContent(m: Melding, weer: AlertWeather?, weerKlaar: Boolean, 
                             fit = (routes.map { it.kazerne.lat to it.kazerne.lon } + listOfNotNull(heli?.let { it.lat to it.lon })).let { if (it.isNotEmpty()) it + listOf(la to lo) else emptyList() },
                             key = m.guid + (heli != null)),
                         interactive = false,
-                        onMapClick = { nav.toonOpKaart(m.guid) },
+                        onMapClick = { if (wegKeuze != null) wegKeuze = null else nav.toonOpKaart(m.guid) },
+                        weg = wegBeeld,
+                        onWegClick = { wegKeuze = it },
                     )
+                    wegKeuze?.takeIf { wegBeeld != null }?.let { k -> WegInfoKaart(k, Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 32.dp)) { wegKeuze = null } }
                 } else {
                     Box(Modifier.fillMaxWidth().height(200.dp).background(m.soort.color.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) { DienstIcon(m.soort, 72.dp) }
                 }

@@ -69,6 +69,11 @@ object Settings {
             kaartLagen = kaartLagen + "verkeer"
             prefs.edit().putBoolean("laag.verkeer.v1", true).apply()
         }
+        // New kind of aircraft "buitenland" (2.1.0, foreign trauma helicopters): on once for everyone (as on iOS).
+        if (!prefs.getBoolean("lucht.buitenland.v1", false)) {
+            luchtSoorten = luchtSoorten + "buitenland"
+            prefs.edit().putBoolean("lucht.buitenland.v1", true).apply()
+        }
     }
 
     var onPushSettingsChanged: (() -> Unit)? = null
@@ -111,7 +116,7 @@ object Settings {
     // Appearance
     var appearance by str("appearance", "systeem")
     /** Layer Luchtvaart: the kinds of aircraft shown on the map ("trauma", "politie", "chinook", "f35", "kustwacht_dash8" …). */
-    var luchtSoorten by set("luchtSoorten", setOf("trauma", "politie"))
+    var luchtSoorten by set("luchtSoorten", setOf("trauma", "politie", "buitenland"))
     var kaartLagen by set("kaartLagen", setOf("meldingen", "waarschuwingen", "knmi", "verkeer", "helikopters", "werkgebied", "ziekenhuizen"))
     /** The map opens on the last 6 hours. */
     var kaartPeriode by int("kaartPeriode", 6)

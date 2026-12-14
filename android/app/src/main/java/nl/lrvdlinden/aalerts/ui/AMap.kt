@@ -115,6 +115,12 @@ fun AMap(
     radarTiles: String? = null,
     /** The group that is fanned out, if any. */
     spider: Spider? = null,
+    /** Motorway picture (hectometre posts, matrix and text signs, jams); null = none. */
+    weg: nl.lrvdlinden.aalerts.data.WegBeeld? = null,
+    /** Tap on a sign or a jam of the motorway picture. */
+    onWegClick: ((nl.lrvdlinden.aalerts.data.WegKeuze) -> Unit)? = null,
+    /** When the map stops moving: zoom and the visible area (minLon, minLat, maxLon, maxLat). */
+    onViewport: ((Double, Double, Double, Double, Double) -> Unit)? = null,
 ) {
     val ctx = LocalContext.current
     // Map colours (light by default, dark or automatic) and "Rustige kaartkleuren" (Kaart en helikopters).
@@ -134,6 +140,10 @@ fun AMap(
     // Zoom level (rounded): the fan-out is laid out in screen points, so it is placed again when the zoom changes.
     var zoomStap by remember { mutableStateOf(0) }
     val mapClick = rememberUpdatedState(onMapClick)
+    val wegClick = rememberUpdatedState(onWegClick)
+    val viewport = rememberUpdatedState(onViewport)
+    val wegItems = remember(weg) { weg?.let { wegOnderdelen(it) }.orEmpty() }
+    val wegKeuzes = rememberUpdatedState(wegItems.associate { it.id to it.keuze })
 
     DisposableEffect(lifecycle) {
         val obs = LifecycleEventObserver { _, e ->
@@ -170,11 +180,18 @@ fun AMap(
                 val p = m.projection.toScreenLocation(ll)
                 val hit = m.queryRenderedFeatures(android.graphics.RectF(p.x - 24, p.y - 24, p.x + 24, p.y + 24), "a-points")
                 val id = hit.firstOrNull()?.getStringProperty("id")
-                if (id != null) click.value(id) else mapClick.value()
+                // Motorway picture: a sign (hectometre, matrix, text) or a jam on the road.
+                val wegId = if (id == null && wegClick.value != null) (m.queryRenderedFeatures(android.graphics.RectF(p.x - 16, p.y - 16, p.x + 16, p.y + 16), "a-weg").firstOrNull()
+                    ?: m.queryRenderedFeatures(android.graphics.RectF(p.x - 12, p.y - 12, p.x + 12, p.y + 12), "a-wegfile").firstOrNull())?.getStringProperty("id") else null
+                val keuze = wegId?.let { wegKeuzes.value[it] }
+                if (id != null) click.value(id) else if (keuze != null) wegClick.value?.invoke(keuze) else mapClick.value()
                 true
             }
             m.addOnMapLongClickListener { ll -> longPress.value?.let { it(ll.latitude, ll.longitude); true } ?: false }
-            m.addOnCameraIdleListener { m.cameraPosition.target?.let { t -> idle.value?.invoke(t.latitude, t.longitude) } }
+            m.addOnCameraIdleListener {
+                m.cameraPosition.target?.let { t -> idle.value?.invoke(t.latitude, t.longitude) }
+                viewport.value?.let { v -> runCatching { m.projection.visibleRegion.latLngBounds }.getOrNull()?.let { b -> v(m.cameraPosition.zoom, b.longitudeWest, b.latitudeSouth, b.longitudeEast, b.latitudeNorth) } }
+            }
             m.addOnCameraMoveListener { val z = (m.cameraPosition.zoom * 20).toInt(); if (z != zoomStap) zoomStap = z }
             style = null
             m.setStyle(Style.Builder().fromUri(if (dark) STYLE_DARK else if (muted) STYLE_MUTED else STYLE_LIGHT)) { s ->
@@ -191,6 +208,19 @@ fun AMap(
                 s.addLayer(LineLayer("a-routes", "a-lines").withProperties(
                     lineColor(Expression.toColor(Expression.get("color"))), lineWidth(Expression.get("width")), lineDasharray(arrayOf(1.5f, 1.2f)),
                     lineCap(Property.LINE_CAP_ROUND)).withFilter(Expression.eq(Expression.get("dashed"), true)))
+                // Motorway picture: the jam as a coloured line on the road, then the signs turned with the road.
+                s.addSource(GeoJsonSource("a-wegfile"))
+                s.addSource(GeoJsonSource("a-weg"))
+                s.addLayer(LineLayer("a-wegfile", "a-wegfile").withProperties(
+                    lineColor(Expression.toColor(Expression.get("color"))), lineOpacity(0.95f),
+                    lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(11, 3f), Expression.stop(15, 5f))),
+                    lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)))
+                s.addLayer(SymbolLayer("a-weg", "a-weg").withProperties(
+                    iconImage(Expression.get("icon")), iconRotate(Expression.get("rot")),
+                    iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP), iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
+                    iconAnchor(Expression.get("anchor")), iconAllowOverlap(true), iconIgnorePlacement(true),
+                    iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(11, 0.45f), Expression.stop(13.5, 0.75f), Expression.stop(15.5, 1f))),
+                    symbolSortKey(Expression.get("sort"))))
                 s.addLayer(SymbolLayer("a-points", "a-points").withProperties(
                     iconImage(Expression.get("icon")),
                     iconAllowOverlap(true), iconIgnorePlacement(true),
@@ -250,6 +280,25 @@ fun AMap(
         s.getSourceAs<GeoJsonSource>("a-lines")?.setGeoJson(FeatureCollection.fromFeatures(lines.filter { it.points.size >= 2 }.map { l ->
             Feature.fromGeometry(LineString.fromLngLats(l.points.map { Point.fromLngLat(it.second, it.first) })).apply {
                 addStringProperty("color", hex(l.color)); addBooleanProperty("dashed", l.dashed); addNumberProperty("width", l.width)
+            }
+        }))
+    }
+
+    // Motorway picture → its sources (also after a style change).
+    LaunchedEffect(style, wegItems) {
+        val s = style ?: return@LaunchedEffect
+        val density = ctx.resources.displayMetrics.density
+        val symbolen = wegItems.filter { it.bitmap != null }
+        symbolen.forEach { o -> val name = "weg-${o.sleutel}"; if (s.getImage(name) == null) s.addImage(name, o.bitmap!!(density)) }
+        s.getSourceAs<GeoJsonSource>("a-weg")?.setGeoJson(FeatureCollection.fromFeatures(symbolen.mapIndexed { i, o ->
+            Feature.fromGeometry(Point.fromLngLat(o.lon, o.lat)).apply {
+                addStringProperty("id", o.id); addStringProperty("icon", "weg-${o.sleutel}")
+                addNumberProperty("rot", o.rotatie); addStringProperty("anchor", if (o.links) "bottom" else "top"); addNumberProperty("sort", i)
+            }
+        }))
+        s.getSourceAs<GeoJsonSource>("a-wegfile")?.setGeoJson(FeatureCollection.fromFeatures(wegItems.filter { it.lijn.size >= 2 }.map { o ->
+            Feature.fromGeometry(LineString.fromLngLats(o.lijn.map { Point.fromLngLat(it.second, it.first) })).apply {
+                addStringProperty("id", o.id); addStringProperty("color", hex(o.kleur))
             }
         }))
     }
@@ -394,4 +443,33 @@ private fun bitmap(ctx: Context, res: Int, widthPx: Int, flip: Boolean): Bitmap?
     if (flip) b = Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply { preScale(-1f, 1f) }, true)
     cache[key] = b
     return b
+}
+
+/** One part of the motorway picture on the map: a sign (bitmap, turned with the road) or a jam (line). */
+private class WegOnderdeel(
+    val id: String, val keuze: nl.lrvdlinden.aalerts.data.WegKeuze, val lat: Double = 0.0, val lon: Double = 0.0,
+    val rotatie: Float = 0f, val links: Boolean = false, val sleutel: String = "", val bitmap: ((Float) -> Bitmap)? = null,
+    val lijn: List<Pair<Double, Double>> = emptyList(), val kleur: Long = 0,
+)
+
+private fun wegOnderdelen(w: nl.lrvdlinden.aalerts.data.WegBeeld): List<WegOnderdeel> {
+    val uit = mutableListOf<WegOnderdeel>()
+    val tijd = w.tijd
+    w.file.forEachIndexed { i, f -> if (f.punten.size >= 2) uit += WegOnderdeel("wf:$i", nl.lrvdlinden.aalerts.data.WegKeuze.File(f), lijn = f.punten, kleur = f.kleur) }
+    val (bij, los) = w.koppel()
+    w.palen.forEachIndexed { i, p ->
+        val m = bij[i]
+        val keuze = if (m != null) nl.lrvdlinden.aalerts.data.WegKeuze.Matrix(m, tijd) else nl.lrvdlinden.aalerts.data.WegKeuze.Paal(p)
+        uit += WegOnderdeel("wp:$i", keuze, p.lat, p.lon, wegRotatie(p.richting), p.isLinks,
+            "p${p.weg}${p.km}${p.zijde}${m?.rijstroken?.joinToString("") { "${it.nr}${it.beeld}${it.waarde}${it.rood}${it.pijl}" } ?: ""}", bitmap = { d: Float -> paalBitmap(p, m, p.isLinks, d) })
+    }
+    los.forEachIndexed { i, m ->
+        uit += WegOnderdeel("wm:$i", nl.lrvdlinden.aalerts.data.WegKeuze.Matrix(m, tijd), m.lat, m.lon, wegRotatie(m.richting), m.isLinks,
+            "m${m.id}${m.rijstroken.joinToString("") { "${it.nr}${it.beeld}${it.waarde}${it.rood}${it.pijl}" }}", bitmap = { d: Float -> paalBitmap(null, m, m.isLinks, d) })
+    }
+    w.tekstborden.filter { it.regels.isNotEmpty() }.forEachIndexed { i, t ->
+        uit += WegOnderdeel("wt:$i", nl.lrvdlinden.aalerts.data.WegKeuze.Tekst(t, tijd), t.lat, t.lon, wegRotatie(t.richting), t.isLinks,
+            "t${t.regels.joinToString("|")}${t.isLinks}", bitmap = { d: Float -> dripBitmap(t, t.isLinks, d) })
+    }
+    return uit
 }

@@ -341,18 +341,23 @@ data class Helikopter(
     val hoogteTweede: String? get() = if (opGrond) null else hoogteFt?.let { if (Settings.eenheden == "luchtvaart") "${Math.round(it * 0.3048 / 10) * 10} m" else "${Math.round(it / 25) * 25} ft" }
     val snelheidTweede: String? get() = snelheidKt?.let { if (Settings.eenheden == "luchtvaart") tr("${Math.round(it * 1.852)} km/u", "${Math.round(it * 1.852)} km/h") else "${Math.round(it)} kn" }
     val isTrauma get() = soort == "trauma"
-    val isLucht get() = icoon != null
+    /** Foreign trauma helicopter (ADAC, DRF, Belgian MUG helicopter) above or near the Netherlands. */
+    val isBuitenland get() = soort == "buitenland"
+    val isLucht get() = icoon != null && !isBuitenland
     val luchtSoort: String get() = when (soort) {
         "kustwacht" -> tr("Kustwacht", "Coastguard"); "kmar" -> "Koninklijke Marechaussee"; "regering" -> tr("Regering", "Government"); "navo" -> tr("NAVO", "NATO")
         else -> tr("Defensie", "Defence")
     }
     val afbeelding: Int get() = when {
+        // Foreign trauma helicopter: only the two known drawings, the yellow one for anything else.
+        isBuitenland -> if (icoon == "trauma_rood") R.drawable.lucht_trauma_rood else R.drawable.lucht_trauma_geel
         icoon != null -> when (icoon) {
             "chinook" -> R.drawable.lucht_chinook; "apache" -> R.drawable.lucht_apache; "cougar" -> R.drawable.lucht_cougar
             "nh90" -> R.drawable.lucht_nh90; "f35" -> R.drawable.lucht_f35; "hercules" -> R.drawable.lucht_hercules
             "les" -> R.drawable.lucht_les; "vliegtuig" -> R.drawable.lucht_vliegtuig; "kustwacht_dash8" -> R.drawable.lucht_kustwacht_dash8
             "kustwacht_aw189" -> R.drawable.lucht_kustwacht_aw189; "kustwacht_heli" -> R.drawable.lucht_kustwacht_heli
             "kmar" -> R.drawable.lucht_kmar; "phgov" -> R.drawable.lucht_phgov; "awacs" -> R.drawable.lucht_awacs; "reaper" -> R.drawable.lucht_reaper; "caracal" -> R.drawable.lucht_caracal; "c390" -> R.drawable.lucht_c390; "gulfstream" -> R.drawable.lucht_gulfstream; "tanker" -> R.drawable.lucht_tanker; "c17" -> R.drawable.lucht_c17; "rq4" -> R.drawable.lucht_rq4
+            "trauma_geel" -> R.drawable.lucht_trauma_geel; "trauma_rood" -> R.drawable.lucht_trauma_rood
             else -> R.drawable.lucht_heli
         }
         isTrauma -> R.drawable.heli_lifeliner
@@ -366,7 +371,7 @@ data class Helikopter(
         return h > 180 && h < 360
     }
     /** Route colour: purple for the Lifeliners, police blue for Zulu (same as iOS and the website). */
-    val kleur: Long get() = if (isLucht) 0xFF586A33 else if (Settings.heliKleurPerToestel) eigenKleur else if (isTrauma) 0xFF9333EA else 0xFF15428B
+    val kleur: Long get() = if (isBuitenland) 0xFF9333EA else if (isLucht) 0xFF586A33 else if (Settings.heliKleurPerToestel) eigenKleur else if (isTrauma) 0xFF9333EA else 0xFF15428B
     /** Fixed colour per helicopter ("Eigen kleur per helikopter"; same as iOS and the website). */
     val eigenKleur: Long get() = when (id) {
         "lifeliner1" -> 0xFFE11D48; "lifeliner2" -> 0xFFF59E0B; "lifeliner3" -> 0xFF16A34A; "lifeliner4" -> 0xFF7C3AED; "lifeliner5" -> 0xFF0891B2
@@ -380,9 +385,9 @@ data class Helikopter(
         else -> "$hoogteMeter m"
     }
     val snelheidTekst: String get() = snelheidKt?.let { if (Settings.eenheden == "luchtvaart") "${Math.round(it)} kn" else tr("${Math.round(it * 1.852)} km/u", "${Math.round(it * 1.852)} km/h") } ?: "–"
-    val soortLabel get() = if (medic) tr("Ambulancehelikopter", "Ambulance helicopter") else if (isLucht) luchtSoort else if (isTrauma) tr("Traumahelikopter", "Air ambulance") else tr("Politiehelikopter", "Police helicopter")
+    val soortLabel get() = if (medic) tr("Ambulancehelikopter", "Ambulance helicopter") else if (isBuitenland) tr("Buitenlandse traumaheli", "Foreign air ambulance") else if (isLucht) luchtSoort else if (isTrauma) tr("Traumahelikopter", "Air ambulance") else tr("Politiehelikopter", "Police helicopter")
     /** The kind this aircraft counts as in the list of choices of the layer Luchtvaart. */
-    val keuzeSoort: String get() = icoon ?: soort
+    val keuzeSoort: String get() = if (isBuitenland) "buitenland" else icoon ?: soort
     val hoogteMeter: Int? get() = if (opGrond) 0 else hoogteFt?.let { Math.round(it * 0.3048 / 10).toInt() * 10 }
     val snelheidKmh: Int? get() = snelheidKt?.let { Math.round(it * 1.852).toInt() }
     val koersTekst: String? get() {
@@ -413,6 +418,7 @@ data class LuchtResponse(val toestellen: List<Helikopter> = emptyList())
 /** The kinds of aircraft someone can choose to see in the layer Luchtvaart: key, name, drawing. */
 val LUCHT_SOORTEN: List<Triple<String, String, Int>> get() = listOf(
     Triple("trauma", "Lifeliner", R.drawable.heli_lifeliner), Triple("politie", tr("Zulu (politie)", "Zulu (police)"), R.drawable.heli_politie),
+    Triple("buitenland", tr("Buitenlandse traumaheli", "Foreign air ambulance"), R.drawable.lucht_trauma_geel),
     Triple("chinook", "Chinook", R.drawable.lucht_chinook), Triple("apache", "Apache", R.drawable.lucht_apache), Triple("cougar", "Cougar", R.drawable.lucht_cougar),
     Triple("nh90", "NH90", R.drawable.lucht_nh90), Triple("heli", tr("Overige helikopter (Defensie)", "Other helicopter (defence)"), R.drawable.lucht_heli),
     Triple("f35", tr("Straaljager", "Fighter jet"), R.drawable.lucht_f35), Triple("hercules", tr("Transportvliegtuig", "Transport aircraft"), R.drawable.lucht_hercules),

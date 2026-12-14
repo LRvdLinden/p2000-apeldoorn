@@ -5,11 +5,12 @@ import {
   API, loadMapKit, mapsAllowed, markerAnnotation, rondSrc, spread, layout, clusterAnnotation, clusterEl, spiderAnnotation, metWaarschuwingen, CONDITIONS, compass, demoMode, countUp,
 } from "./core.js?v=68";
 import {
-  BRONNEN, fetchWaarschuwingen, fetchHelikopters, fetchLuchtvaart, LUCHT_SOORT, LUCHT_SOORTEN, luchtSoort, luchtKeuze, zetLuchtKeuze, wKop, wTijd, wKleur, wOpKleur, wStatus, wIcon, wStart, isActief, isBeeindigd,
+  BRONNEN, fetchWaarschuwingen, fetchHelikopters, fetchLuchtvaart, LUCHT_SOORT, LUCHT_SOORTEN, luchtSoort, isBuitenland, luchtKeuze, zetLuchtKeuze, wKop, wTijd, wKleur, wOpKleur, wStatus, wIcon, wStart, isActief, isBeeindigd,
   wRings, kazerneRoutes, routeFase, geschattePositie, verband, heliAnnotation, heliInfo, warnAnnotation, warnOverlays, kazerneAnnotation, kazernes,
   heliGenoemd, heliNaam, heliRelevant, heliVoor, heliImg, vliegtWest, fetchSpoor, fetchSpoorVol, inzetVoor, inzetVan, inzetTekst, fetchVerloop, fetchPost, fetchApp, fetchPand, pandTekst, inDeLucht, inzetEenheden, fetchVluchten, fetchHeliStatus, meldToestel, spoorOverlay, vluchtTekst, heliLaag, geschat, fetchLocaties, locatieAnnotation, locatieSoort, locatieIcon, voorspellingTekst, voorspellingOverlay, afspeelPunt,
   fetchVerkeer, fetchWeerNL, weerNLOverlays, weerNLLabel, verkeerOverlay, verkeerAnnotation, flitserAnnotation, verkeerHTML,
-  CODES, isOpgeheven, isKind, isVnog, wShareUrl, mShareUrl, routeLinks, weergave, zetWeergave, kaartKleur, volgKaartKleur, isGrootIncident, radarLaag, meldingFeedback, reistijdenHTML } from "./aalerts.js?v=90";
+  CODES, isOpgeheven, isKind, isVnog, wShareUrl, mShareUrl, routeLinks, weergave, zetWeergave, kaartKleur, volgKaartKleur, isGrootIncident, radarLaag, meldingFeedback, reistijdenHTML,
+  fetchWegBeeld, wegBeeldLaag, wegLeeg, wegDichtBij, toonWegInfo, wegKijkvak, wegInfoHTML, wegInfoTitel } from "./aalerts.js?v=91";
 
 const $ = (id) => document.getElementById(id);
 trackVisit();
@@ -889,6 +890,7 @@ async function drawDetailMap(m) {
     colorScheme: kaartKleur(mk),
   });
   detailMap.addAnnotation(markerAnnotation(mk, m));
+  detailWeg(mk, m, detailMap, host);
   // Look Around preview (MapKit JS 5.78+), only when imagery exists at this spot.
   const la = $("lookAround");
   try {
@@ -897,6 +899,25 @@ async function drawDetailMap(m) {
       preview.addEventListener?.("error", () => { la.innerHTML = ""; });
     }
   } catch { la.innerHTML = ""; }
+}
+
+/**
+ * Motorway picture on the detail map (alert with a hectometre post or within 300 m of a motorway): posts, matrix and
+ * text signs, jam; every 60 s while this alert is open, gone when nothing is active any more.
+ */
+async function detailWeg(mk, m, dm, host) {
+  const laag = wegBeeldLaag(mk, dm, { onSelect: (k) => toonWegInfo(host, k) });
+  const metPaal = Boolean(m.hm?.weg || hmPaal(m.title));
+  const ververs = async () => {
+    if (detailMap !== dm || state.selected !== m.guid) { clearInterval(t); return; }
+    const w = await fetchWegBeeld({ lat: m.lat, lon: m.lon, r: 3000 });
+    if (detailMap !== dm || !w) return;
+    const tonen = !wegLeeg(w) && (metPaal || wegDichtBij(w, m.lat, m.lon, 0.3));
+    laag.update(tonen ? w : null);
+    if (!tonen) toonWegInfo(host, null);
+  };
+  const t = setInterval(ververs, 60_000);
+  ververs();
 }
 
 let weerTimer = null;
@@ -983,28 +1004,30 @@ function renderMapChips() {
     if (!n) return ""; // a pill with 0 is hidden; it comes back as soon as there is one
     return `<button class="chip${on ? "" : " off"}" data-bron="${b}" style="--c:${c}" aria-pressed="${on}" title="${label}"><img src="${asset(`assets/img/icon_${b}.png`)}" alt="${label}">${n}</button>`;
   };
+  // Lifeliner, Zulu and the foreign trauma helicopters (these come with /v1/lucht).
   const heliChip = (soort, label) => {
-    const list = state.helis.filter((h) => h.soort === soort);
+    const list = vliegend().filter((h) => luchtSoort(h) === soort);
     if (!list.length) return "";
-    return `<button class="chip heli-chip${state.lagen.has("helikopters") ? "" : " off"}" data-heli="${soort}" style="--c:${soort === "trauma" ? "#9333EA" : "#15428B"}" title="${label}"><img src="${heliImg(list[0])}" alt="${label}">${list.length}</button>`;
+    return `<button class="chip heli-chip${state.lagen.has("helikopters") ? "" : " off"}" data-heli="${soort}" style="--c:${soort === "politie" ? "#15428B" : "#9333EA"}" title="${label}"><img src="${heliImg(list[0])}" alt="${label}">${list.length}</button>`;
   };
   // Pill for the layer Defensie en overheid: only while the layer is on and something is flying.
-  const luchtChip = () => (state.lagen.has("helikopters") && state.lucht.length
-    ? `<button class="chip heli-chip" data-lucht style="--c:#586A33" title="Defensie en overheid"><img src="${heliImg(state.lucht[0])}" alt="Defensie">${state.lucht.length}</button>` : "");
+  const defensie = state.lucht.filter((h) => !isBuitenland(h));
+  const luchtChip = () => (state.lagen.has("helikopters") && defensie.length
+    ? `<button class="chip heli-chip" data-lucht style="--c:#586A33" title="Defensie en overheid"><img src="${heliImg(defensie[0])}" alt="Defensie">${defensie.length}</button>` : "");
   $("mapChips").innerHTML = SELECTABLE.map((d) => {
     const n = recent.filter((m) => m.dienst === d).length;
     if (!n) return "";
     return `<button class="chip${state.mapDiensten.has(d) ? "" : " off"}" data-d="${d}" style="--c:${DIENSTEN[d].color}"><img src="${icon({ dienst: d })}" alt="">${n}</button>`;
   }).join("") + bronChip("burgernet", "Burgernet", "#0067B1") + bronChip("nlalert", "NL-Alert", "#E3001B")
     + bronChip("amber", "AMBER Alert", "#EC6E24") + bronChip("vermistkind", "Vermist Kind Alert", "#1B265E") + bronChip("vnog", "VNOG", "#48277F")
-    + heliChip("trauma", "Lifeliner") + heliChip("politie", "Zulu") + luchtChip()
+    + heliChip("trauma", "Lifeliner") + heliChip("politie", "Zulu") + heliChip("buitenland", "Buitenlandse traumaheli") + luchtChip()
     + `<button class="chip pijl" data-lagen-pijl style="--c:#64748B" aria-expanded="${state.lagenOpen}" aria-controls="mapLagen" title="${state.lagenOpen ? "Kaartlagen verbergen" : "Kaartlagen tonen"}">Lagen <span aria-hidden="true">${state.lagenOpen ? "▴" : "▾"}</span></button>`;
   $("mapLagen").hidden = !state.lagenOpen;
   // One row per category: the label in front, its layers behind it.
   const laagChip = ([k, label, img, c]) => {
     const n = k === "helikopters" ? state.helis.length + state.lucht.length : k === "waarschuwingen" ? mapWarnings().length
       : k === "knmi" ? state.warnings.filter((w) => w.bron === "knmi" && isActief(w)).length : "";
-    return `<button class="chip${state.lagen.has(k) ? "" : " off"}" data-laag="${k}" title="${({ waarschuwingen: "NL-Alert en Burgernet", knmi: "KNMI-weerwaarschuwingen", helikopters: "Luchtvaart: Lifeliners, politiehelikopters en de toestellen die je kiest bij Weergave (Defensie, Kustwacht, Marechaussee, regering)", regio: "De grens van de veiligheidsregio Noord- en Oost-Gelderland", kazernes: "Brandweerkazernes, ambulanceposten en politiebureaus; tik op een post voor zijn cijfers", ziekenhuizen: "Ziekenhuizen en helikopterbases", verkeer: "Verkeer (NDW): afsluitingen, werk, ongevallen, pech en files", verkeerNL: "Verkeer in heel Nederland (met de laag Verkeer aan)", knmiNL: "Weercodes van het KNMI in heel Nederland", flitsers: "Vaste flitsers en trajectcontroles (OpenStreetMap)", werkgebied: "Grens van het werkgebied (gemeente Apeldoorn en Teuge)", buienradar: "Buienradar (KNMI), elke 5 minuten nieuw" })[k]}" aria-pressed="${state.lagen.has(k)}" style="--c:${c}"><img src="${asset(`assets/img/${img}.png${img.startsWith("verkeer_") ? "?v=2" : ""}`)}" alt="">${label}${n ? ` <small>${n}</small>` : ""}</button>`;
+    return `<button class="chip${state.lagen.has(k) ? "" : " off"}" data-laag="${k}" title="${({ waarschuwingen: "NL-Alert en Burgernet", knmi: "KNMI-weerwaarschuwingen", helikopters: "Luchtvaart: Lifeliners, politiehelikopters, buitenlandse traumaheli's en de toestellen die je kiest bij Weergave (Defensie, Kustwacht, Marechaussee, regering)", regio: "De grens van de veiligheidsregio Noord- en Oost-Gelderland", kazernes: "Brandweerkazernes, ambulanceposten en politiebureaus; tik op een post voor zijn cijfers", ziekenhuizen: "Ziekenhuizen en helikopterbases", verkeer: "Verkeer (NDW): afsluitingen, werk, ongevallen, pech en files", verkeerNL: "Verkeer in heel Nederland (met de laag Verkeer aan)", knmiNL: "Weercodes van het KNMI in heel Nederland", flitsers: "Vaste flitsers en trajectcontroles (OpenStreetMap)", werkgebied: "Grens van het werkgebied (gemeente Apeldoorn en Teuge)", buienradar: "Buienradar (KNMI), elke 5 minuten nieuw" })[k]}" aria-pressed="${state.lagen.has(k)}" style="--c:${c}"><img src="${asset(`assets/img/${img}.png${img.startsWith("verkeer_") ? "?v=2" : ""}`)}" alt="">${label}${n ? ` <small>${n}</small>` : ""}</button>`;
   };
   const cats = [...new Set(LAGEN.map((l) => l[4]))];
   $("mapLagen").innerHTML = `<div class="lg-paneel">` + cats.map((cat) => `<div class="lg-rij"><span class="lg-kop">${cat}</span><div class="lg-chips">${LAGEN.filter((l) => l[4] === cat).map(laagChip).join("")}${cat === "Kaart" ? `<button class="chip" data-weergave title="Kaart en helikopters" style="--c:#64748B">⚙︎ Weergave</button>` : ""}</div></div>`).join("") + `</div>`;
@@ -1078,16 +1101,17 @@ $("mapChips").addEventListener("click", async (e) => {
   }
   if (chip.dataset.lucht !== undefined) {
     const mk = await bigMapReady;
-    if (!mk || !bigMap || !state.lucht.length) return;
-    if (state.lucht.length === 1) { bigMap.setCenterAnimated(new mk.Coordinate(state.lucht[0].lat, state.lucht[0].lon)); openHeli(state.lucht[0]); }
+    const defensie = state.lucht.filter((h) => !isBuitenland(h));
+    if (!mk || !bigMap || !defensie.length) return;
+    if (defensie.length === 1) { bigMap.setCenterAnimated(new mk.Coordinate(defensie[0].lat, defensie[0].lon)); openHeli(defensie[0]); }
     else {
-      const la = state.lucht.map((t) => t.lat), lo = state.lucht.map((t) => t.lon);
+      const la = defensie.map((t) => t.lat), lo = defensie.map((t) => t.lon);
       bigMap.setRegionAnimated(new mk.BoundingRegion(Math.max(...la) + 0.15, Math.max(...lo) + 0.25, Math.min(...la) - 0.15, Math.min(...lo) - 0.25).toCoordinateRegion());
     }
     return;
   }
   if (chip.dataset.heli) {
-    const list = state.helis.filter((h) => h.soort === chip.dataset.heli);
+    const list = vliegend().filter((h) => luchtSoort(h) === chip.dataset.heli);
     if (!state.lagen.has("helikopters")) { state.lagen.add("helikopters"); prefs.set("p2000.lagen", [...state.lagen]); }
     await renderMap();
     const mk = await bigMapReady;
@@ -1142,6 +1166,10 @@ async function renderMap() {
         padding: new mk.Padding(70, 20, 20, 20),
       });
       volgKaartKleur(mk, bigMap);
+      // Motorway picture when zoomed in far (latitudeDelta < 0.03) with the traffic layer on: after every move and every 60 s.
+      bigWeg = wegBeeldLaag(mk, bigMap, { onSelect: openWeg });
+      bigMap.addEventListener("region-change-end", () => { clearTimeout(bigWegTimer); bigWegTimer = setTimeout(vernieuwBigWeg, 400); });
+      setInterval(() => { if (state.tab === "kaart" && !document.hidden) vernieuwBigWeg(); }, 60_000);
       // A tap on the map outside a fanned-out group closes it.
       bigMap.addEventListener("single-tap", () => { if (state.openGroep) { state.openGroep = null; renderMap(); } });
       return mk;
@@ -1149,8 +1177,9 @@ async function renderMap() {
   }
   const mk = await bigMapReady;
   if (!mk) { renderStaticMarkers(pins, clusters); return; }
-  bigMap.removeAnnotations(bigMap.annotations.filter((a) => !a._heli));
-  bigMap.removeOverlays(bigMap.overlays);
+  bigMap.removeAnnotations(bigMap.annotations.filter((a) => !a._heli && !a._weg));
+  bigMap.removeOverlays(bigMap.overlays.filter((o) => !o._weg));
+  vernieuwBigWeg();
   // Keep the stable aircraft markers alive independently from NDW and radar.
   await updateAircraftMap();
   const actief = state.warnings.filter((w) => isActief(w));
@@ -1221,6 +1250,15 @@ async function renderMap() {
       openHeli(h);
     }
   }
+}
+
+let bigWeg = null, bigWegTimer = null;
+async function vernieuwBigWeg() {
+  if (!bigMap || !bigWeg) return;
+  const vak = state.lagen.has("verkeer") ? wegKijkvak(bigMap) : null;
+  if (!vak) { bigWeg.clear(); return; }
+  const w = await fetchWegBeeld({ bbox: vak });
+  if (w) bigWeg.update(w);
 }
 
 /** Fan-out of a group on the map: open (with the spring animation), close, or redraw it with the chosen marker. */
@@ -1341,6 +1379,12 @@ async function openVerkeerLink(id) {
   }
   v ? openVerkeer(v) : openFlitser(f);
 }
+/** Sign or jam of the motorway picture tapped: what it says. */
+function openWeg(k) {
+  const box = $("clusterPanel");
+  box.innerHTML = `<header><b>${wegInfoTitel(k)}</b><button class="icon-btn" data-close aria-label="Sluit">✕</button></header>${wegInfoHTML(k)}`;
+  box.hidden = false;
+}
 function openFlitser(f) {
   const box = $("clusterPanel");
   box.innerHTML = `<header><b>${f.soort === "trajectcontrole" ? "Trajectcontrole" : "Flitser"}</b><button class="icon-btn" data-close aria-label="Sluit">✕</button></header>
@@ -1454,7 +1498,7 @@ function openHeli(h) {
   const afstand = state.here ? ` · ${distanceKm(state.here, h).toFixed(1).replace(".", ",")} km van je af` : "";
   box.innerHTML = `<header><b>${esc(h.naam)}</b><button class="icon-btn" data-close aria-label="Sluit">✕</button></header>
     <div class="heli-body">
-    <p>${esc([h.icoon ? (LUCHT_SOORT[h.soort] || "Defensie") : h.medic ? "Ambulancehelikopter" : h.soort === "trauma" ? "Traumahelikopter" : "Politiehelikopter", h.icoon ? h.type : h.registratie, h.basis ? `basis ${h.basis}` : null].filter(Boolean).join(" · "))}</p>
+    <p>${esc([isBuitenland(h) ? "Buitenlandse traumaheli" : h.icoon ? (LUCHT_SOORT[h.soort] || "Defensie") : h.medic ? "Ambulancehelikopter" : h.soort === "trauma" ? "Traumahelikopter" : "Politiehelikopter", h.icoon && !isBuitenland(h) ? h.type : h.registratie, h.basis ? `basis ${h.basis}` : null].filter(Boolean).join(" · "))}</p>
     ${!h.op_grond ? `<p class="heli-boven">${h.boven ? `Nu boven <b>${esc(h.boven)}</b>` : "Nu boven zee of over de grens"}<span id="heliDuur" hidden></span></p>` : ""}
     ${h.op_grond && h.plek ? `<p class="heli-boven">${h.plek_soort === "basis" ? "Op de basis: " : "Op de grond bij "}<b>${esc(h.plek)}</b></p>` : ""}
     ${h.samen ? `<p class="heli-samen"><b>Samen met ${esc(h.samen.met.join(", "))}</b> op één plek${h.samen.plaats ? ` in ${esc(h.samen.plaats)}` : ""}. Mogelijk een groot incident.</p>` : ""}

@@ -124,6 +124,12 @@ object Api {
     suspend fun status(): AppStatus? = runCatching { AppJson.decodeFromString<AppStatus>(getText("${base}v1/status")) }.getOrNull()
     /** landelijk: all of the Netherlands (layer "Verkeer in heel Nederland"); otherwise the region of A-Alerts. */
     suspend fun verkeer(landelijk: Boolean = false): VerkeerResponse? = runCatching { AppJson.decodeFromString<VerkeerResponse>(getText("${base}v1/verkeer" + if (landelijk) "?landelijk=1" else "")) }.getOrNull()
+    /** Motorway picture around a spot (alert detail): hectometre posts, matrix and text signs, jams. r in metres (max 6000). */
+    suspend fun verkeerWeg(lat: Double, lon: Double, r: Int = 3000): WegBeeld? =
+        runCatching { AppJson.decodeFromString<WegBeeld>(getText("${base}v1/verkeer/weg?lat=${"%.5f".format(java.util.Locale.US, lat)}&lon=${"%.5f".format(java.util.Locale.US, lon)}&r=$r")) }.getOrNull()
+    /** The same for the visible part of the big map (only when zoomed in far, bbox at most ~15×15 km). */
+    suspend fun verkeerWeg(minLon: Double, minLat: Double, maxLon: Double, maxLat: Double): WegBeeld? =
+        runCatching { AppJson.decodeFromString<WegBeeld>(getText("${base}v1/verkeer/weg?bbox=" + listOf(minLon, minLat, maxLon, maxLat).joinToString(",") { "%.5f".format(java.util.Locale.US, it) })) }.getOrNull()
     /** KNMI warning areas of all of the Netherlands (map layer only, never a push). */
     suspend fun weerLandelijk(): List<WeerCodeGebied>? = runCatching { AppJson.decodeFromString<WeerLandelijk>(getText("${base}v1/weer/landelijk")).items }.getOrNull()
     suspend fun locaties(): List<Locatie> = runCatching { AppJson.decodeFromString<Locaties>(getText("${base}v1/locaties")).let { it.bases + it.ziekenhuizen } }.getOrDefault(emptyList())

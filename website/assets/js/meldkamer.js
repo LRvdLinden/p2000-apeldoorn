@@ -9,8 +9,8 @@ import {
   BRONNEN, fetchWaarschuwingen, fetchHelikopters, fetchLuchtvaart, wKop, wTijd, wKleur, wOpKleur, wIcon, wStart, isActief, isBeeindigd, warnAnnotation, warnOverlays,
   heliLaag, fetchSpoor, spoorOverlay, geschat, fetchLocaties, locatieAnnotation, voorspellingOverlay, voorspellingTekst, heliImg, heliInfo, vliegtWest, heliVoor, heliRelevant, kazernes, kazerneAnnotation, kazerneRoutes, werkgebiedLijnen, radarLaag,
   kaartKleur, volgKaartKleur, fetchVerkeer, verkeerOverlay, verkeerAnnotation, flitserAnnotation,
-  reistijdenHTML,
-} from "./aalerts.js?v=90";
+  reistijdenHTML, isBuitenland, luchtSoort, fetchWegBeeld, wegBeeldLaag, toonWegInfo, wegKijkvak,
+} from "./aalerts.js?v=91";
 
 const $ = (id) => document.getElementById(id);
 trackVisit();
@@ -65,8 +65,23 @@ const mapReady = loadMapKit().then((kit) => {
     padding: new mk.Padding(70, 30, 150, 30),
   });
   volgKaartKleur(mk, map);
+  // Motorway picture (hectometre posts, matrix and text signs, jam) when zoomed in far: at a focused alert or with
+  // the traffic layer on; after every move and every 60 s.
+  const host = $("map").closest(".map-wrap") || $("map").parentElement;
+  wegLaag = wegBeeldLaag(mk, map, { onSelect: (k) => toonWegInfo(host, k) });
+  let t = null;
+  map.addEventListener("region-change-end", () => { clearTimeout(t); t = setTimeout(vernieuwWeg, 400); });
+  setInterval(() => { if (!document.hidden) vernieuwWeg(); }, 60_000);
   return mk;
 });
+let wegLaag = null;
+async function vernieuwWeg() {
+  if (!map || !wegLaag) return;
+  const vak = state.lagen.has("verkeer") || state.focus ? wegKijkvak(map) : null;
+  if (!vak) { wegLaag.clear(); toonWegInfo($("map").closest(".map-wrap"), null); return; }
+  const w = await fetchWegBeeld({ bbox: vak });
+  if (w) wegLaag.update(w);
+}
 
 function region({ lat, lon, dLat, dLon }) {
   return new mk.CoordinateRegion(new mk.Coordinate(lat, lon), new mk.CoordinateSpan(dLat, dLon));
@@ -132,7 +147,7 @@ async function renderExtra(kit) {
     ...(L.has("knmi") ? actief.filter((w) => w.bron === "knmi").flatMap((w) => warnOverlays(kit, w)) : []),
     ...(L.has("waarschuwingen") ? dag.flatMap((w) => warnOverlays(kit, w)) : []),
     ...(L.has("werkgebied") ? await werkgebiedLijnen(kit) : []),
-    ...(L.has("helikopters") ? state.helis.map((h) => spoorOverlay(kit, state.sporen.get(h.id) || [], h)).filter(Boolean) : []),
+    ...(L.has("helikopters") ? [...state.helis, ...state.lucht.filter(isBuitenland)].map((h) => spoorOverlay(kit, state.sporen.get(h.id) || [], h)).filter(Boolean) : []),
     ...(L.has("helikopters") ? state.helis.map((h) => voorspellingOverlay(kit, h)).filter(Boolean) : []),
     ...(L.has("verkeer") ? (vk.items || []).map((v) => verkeerOverlay(kit, v)).filter(Boolean) : []),
   ];
@@ -176,7 +191,7 @@ async function renderExtra(kit) {
 async function refreshHelis() {
   ({ helis: state.helis, lucht: state.lucht } = await fetchLuchtvaart());
   // Route of the last 30 minutes for every helicopter in the air (at most 6).
-  const lucht = state.helis.filter((h) => !h.op_grond).slice(0, 6);
+  const lucht = [...state.helis, ...state.lucht.filter(isBuitenland)].filter((h) => !h.op_grond).slice(0, 6);
   const sporen = await Promise.all(lucht.map((h) => fetchSpoor(h.id, "kort")));
   state.sporen = new Map(lucht.map((h, i) => [h.id, sporen[i]]));
   renderExtra(await mapReady);
@@ -186,7 +201,7 @@ async function refreshHelis() {
 function renderHeliList() {
   const box = $("helis");
   if (!box) return;
-  const list = state.lagen.has("helikopters") ? state.helis : [];
+  const list = state.lagen.has("helikopters") ? [...state.helis, ...state.lucht.filter(isBuitenland)] : [];
   box.innerHTML = list.slice(0, 4).map((h) => `<div class="heli-row">
     <img src="${heliImg(h)}" alt="" style="${vliegtWest(h) ? "transform:scaleX(-1)" : ""}">
     <span><b>${esc(h.naam)}</b><small>${esc(heliInfo(h))}</small>${h.voorspelling ? `<small class="dest">${esc(voorspellingTekst(h.voorspelling))}</small>` : ""}</span></div>`).join("");
@@ -282,10 +297,12 @@ setInterval(() => {
 
 function renderChips() {
   const items = mapped();
+  const defensie = state.lucht.filter((h) => !isBuitenland(h));
   const dag = Date.now() - WINDOW_MS;
   const n = (b) => state.warnings.filter((w) => w.bron === b && (isActief(w) || new Date(w.einde || w.start).getTime() >= dag)).length;
+  // Lifeliner, Zulu and the foreign trauma helicopters (these come with /v1/lucht); then Defensie and the rest.
   const heli = (soort, label) => {
-    const list = state.helis.filter((h) => h.soort === soort);
+    const list = [...state.helis, ...state.lucht].filter((h) => luchtSoort(h) === soort);
     return list.length ? `<span class="chip heli-chip"><img src="${heliImg(list[0])}" alt="${label}">${list.length}</span>` : "";
   };
   // A pill with 0 is hidden; it comes back as soon as there is one.
@@ -296,8 +313,8 @@ function renderChips() {
     + (n("amber") ? `<span class="chip"><img src="${asset("assets/img/icon_amber.png")}" alt="AMBER Alert">${n("amber")}</span>` : "")
     + (n("vermistkind") ? `<span class="chip"><img src="${asset("assets/img/icon_vermistkind.png")}" alt="Vermist Kind Alert">${n("vermistkind")}</span>` : "")
     + pill(asset("assets/img/icon_vnog.png"), "VNOG", n("vnog"))
-    + heli("trauma", "Lifeliner") + heli("politie", "Zulu")
-    + (state.lagen.has("helikopters") && state.lucht.length ? `<span class="chip heli-chip"><img src="${heliImg(state.lucht[0])}" alt="Defensie">${state.lucht.length}</span>` : "")
+    + heli("trauma", "Lifeliner") + heli("politie", "Zulu") + heli("buitenland", "Buitenlandse traumaheli")
+    + (state.lagen.has("helikopters") && defensie.length ? `<span class="chip heli-chip"><img src="${heliImg(defensie[0])}" alt="Defensie">${defensie.length}</span>` : "")
     + `<button class="chip pijl" id="lagenPijl" aria-expanded="${lagenOpen}" aria-controls="lagen" title="${lagenOpen ? "Kaartlagen verbergen" : "Kaartlagen tonen"}">Lagen ${lagenOpen ? "▴" : "▾"}</button>`;
   $("lagen").hidden = !lagenOpen;
 }

@@ -58,7 +58,7 @@ export async function fetchLucht() {
 }
 /** One map layer "Luchtvaart": the kinds of aircraft someone can choose to see, [key, label, drawing]. */
 export const LUCHT_SOORTEN = [
-  ["trauma", "Lifeliner", "heli_lifeliner"], ["politie", "Zulu (politie)", "heli_politie"],
+  ["trauma", "Lifeliner", "heli_lifeliner"], ["politie", "Zulu (politie)", "heli_politie"], ["buitenland", "Buitenlandse traumaheli", "lucht_trauma_geel"],
   ["chinook", "Chinook", "lucht_chinook"], ["apache", "Apache", "lucht_apache"], ["cougar", "Cougar", "lucht_cougar"], ["nh90", "NH90", "lucht_nh90"],
   ["heli", "Overige helikopter (Defensie)", "lucht_heli"], ["f35", "Straaljager", "lucht_f35"], ["hercules", "Transportvliegtuig", "lucht_hercules2"],
   ["les", "Lesvliegtuig", "lucht_les2"], ["caracal", "Caracal", "lucht_caracal"], ["c390", "Transportvliegtuig C-390", "lucht_c390"], ["gulfstream", "Gulfstream (Defensie)", "lucht_gulfstream"], ["tanker", "Tanker A330 MRTT (NAVO)", "lucht_tanker"], ["c17", "C-17 Globemaster (NAVO)", "lucht_c17"], ["rq4", "RQ-4D Phoenix (NAVO)", "lucht_rq4"],
@@ -66,13 +66,25 @@ export const LUCHT_SOORTEN = [
   ["kustwacht_dash8", "Kustwacht vliegtuig", "lucht_kustwacht_dash82"], ["kustwacht_aw189", "Kustwacht helikopter", "lucht_kustwacht_aw189"],
   ["kmar", "Koninklijke Marechaussee", "lucht_kmar"], ["phgov", "Regeringsvliegtuig PH-GOV", "lucht_phgov2"],
 ];
-export const luchtSoort = (h) => h.icoon || h.soort;
+/** Foreign trauma helicopter (ADAC, DRF, Belgian MUG helicopter) above or near the Netherlands; comes with /v1/lucht. */
+export const isBuitenland = (h) => h?.soort === "buitenland";
+export const luchtSoort = (h) => (isBuitenland(h) ? "buitenland" : h.icoon || h.soort);
 const NIEUWE_TEKENING = new Set(["phgov", "kustwacht_dash8", "les", "hercules"]);
 const LUCHT_KEY = "p2000.luchtSoorten";
 /** Existing custom choices stay intact; new installations also show coastguard SAR helicopters. */
 export function luchtKeuze() {
-  try { const v = JSON.parse(localStorage.getItem(LUCHT_KEY)); if (Array.isArray(v)) return new Set(v); } catch {}
-  return new Set(["trauma", "politie", "kustwacht_aw189"]);
+  try {
+    const v = JSON.parse(localStorage.getItem(LUCHT_KEY));
+    if (Array.isArray(v)) {
+      // New kind "buitenland" (2.1.0, foreign trauma helicopters): on once for everyone who already chose kinds (as in the apps).
+      if (!localStorage.getItem("p2000.lucht.buitenland.v1")) {
+        localStorage.setItem("p2000.lucht.buitenland.v1", "1");
+        if (!v.includes("buitenland")) { v.push("buitenland"); localStorage.setItem(LUCHT_KEY, JSON.stringify(v)); }
+      }
+      return new Set(v);
+    }
+  } catch {}
+  return new Set(["trauma", "politie", "buitenland", "kustwacht_aw189"]);
 }
 export function zetLuchtKeuze(set) { try { localStorage.setItem(LUCHT_KEY, JSON.stringify([...set])); } catch {} }
 /** Everything that flies, limited to the chosen kinds; `alle` is unfiltered (for the numbers in the list of choices). */
@@ -101,7 +113,7 @@ export async function fetchLuchtvaart({ alles = false } = {}) {
   const [h, l] = await Promise.all([fetchHelikopters(), metLucht ? fetchLucht() : Promise.resolve([])]);
   luchtLast.helis = behoudLuchtvaart(h, luchtLast.helis);
   if (metLucht) luchtLast.lucht = behoudLuchtvaart(l, luchtLast.lucht);
-  return { helis: luchtLast.helis.filter((x) => keuze.has(x.soort)), lucht: luchtLast.lucht.filter((x) => keuze.has(x.icoon)), alle: [...luchtLast.helis, ...luchtLast.lucht] };
+  return { helis: luchtLast.helis.filter((x) => keuze.has(luchtSoort(x))), lucht: luchtLast.lucht.filter((x) => keuze.has(luchtSoort(x))), alle: [...luchtLast.helis, ...luchtLast.lucht] };
 }
 export const LUCHT_SOORT = { defensie: "Defensie", kustwacht: "Kustwacht", kmar: "Koninklijke Marechaussee", regering: "Regering", navo: "NAVO" };
 
@@ -305,6 +317,8 @@ export function inzetEenheden(m, list) {
 // ------------------------------------------------------------------ helicopters
 
 export function heliImg(h) {
+  // Foreign trauma helicopter: only the two known drawings, the yellow one for anything else.
+  if (isBuitenland(h)) return asset(`assets/img/lucht_trauma_${h.icoon === "trauma_rood" ? "rood" : "geel"}.png`);
   // A new drawing gets a new file name ("…2"), because images stay cached for 30 days.
   if (h.icoon) return asset(`assets/img/lucht_${h.icoon}${NIEUWE_TEKENING.has(h.icoon) ? "2" : ""}.png`);
   if (h.soort === "trauma") return asset("assets/img/heli_lifeliner.png?v=3");
@@ -372,7 +386,7 @@ export async function meldingFeedback(guid, body) {
 export function heliInfo(h) {
   const hoogte = hoogteTekst(h);
   const snelheid = snelheidTekst(h);
-  const soort = h.medic ? "Ambulancehelikopter" : h.soort === "trauma" ? "Traumahelikopter"
+  const soort = h.medic ? "Ambulancehelikopter" : isBuitenland(h) ? "Buitenlandse traumaheli" : h.soort === "trauma" ? "Traumahelikopter"
     : h.soort === "politie" ? "Politiehelikopter" : h.soort === "kustwacht" ? "Kustwacht"
     : h.soort === "defensie" ? "Defensie" : h.soort === "navo" ? "NAVO" : h.soort === "kmar" ? "Marechaussee" : "Overheidsluchtvaart";
   const stale = h.verouderd || Date.now() - new Date(h.gezien).getTime() > 90_000;
@@ -536,7 +550,7 @@ const BLAUW = ["#1D4ED8", "#0EA5E9", "#4F46E5", "#0284C7", "#2563EB", "#6366F1"]
 /** Route colour: purple (Lifeliner) and police blue, or a colour per helicopter ("Eigen kleur per helikopter"). */
 export const heliKleur = (h) => weergave().kleurPerToestel
   ? PALET[h.id] || BLAUW[(Number(String(h.id).replace(/\D/g, "")) || 0) % BLAUW.length]
-  : (h.soort === "trauma" ? "#9333EA" : "#15428B");
+  : (h.soort === "trauma" || isBuitenland(h) ? "#9333EA" : "#15428B");
 
 /** MapKit JS line for a trail (thinned out to ~400 points), ending at the live position. */
 export function spoorOverlay(mk, punten, h, now = Date.now(), { kleur, live = true, breedte = 4, opacity = 0.9 } = {}) {
@@ -776,4 +790,224 @@ export function afspeelPunt(punten, f) {
   const k = tb > ta ? (t - ta) / (tb - ta) : 1;
   const p = { lat: a.lat + (b.lat - a.lat) * k, lon: a.lon + (b.lon - a.lon) * k, hoogte_ft: a.hoogte_ft ?? b.hoogte_ft };
   return { ...p, t: new Date(t), gespeeld: [...punten.slice(0, i), p] };
+}
+
+// ------------------------------------------------------------------ motorway picture (GET /v1/verkeer/weg)
+// Hectometre posts, matrix signs (MSI), text signs (DRIP) and traffic jams along a motorway: same drawing as the
+// apps (approved example v6). Signs are MapKit JS annotations with their own element, turned with the road (CSS
+// rotate = direction − 90 − map rotation); a jam is a coloured line on the road.
+
+const wegCache = new Map();
+/** { bijgewerkt, palen, matrix, tekstborden, file } around a spot ({ lat, lon, r }) or in a box ({ bbox: [minLon, minLat, maxLon, maxLat] }). */
+export async function fetchWegBeeld(q) {
+  const qs = q.bbox ? `bbox=${q.bbox.map((x) => x.toFixed(4)).join(",")}` : `lat=${q.lat.toFixed(5)}&lon=${q.lon.toFixed(5)}&r=${Math.min(6000, q.r || 3000)}`;
+  const c = wegCache.get(qs);
+  if (c && Date.now() - c.at < 55_000) return c.data;
+  try {
+    const r = await fetch(`${API}/v1/verkeer/weg?${qs}`, { signal: AbortSignal.timeout(12_000) });
+    if (!r.ok) return null;
+    const data = await r.json();
+    if (wegCache.size > 40) wegCache.clear();
+    wegCache.set(qs, { at: Date.now(), data });
+    return data;
+  } catch { return null; }
+}
+const wegKm = (km) => (Number(km) || 0).toFixed(1).replace(".", ",");
+const isLi = (z) => String(z || "").toLowerCase().startsWith("l");
+/** Nothing active (any more): no posts, no matrix sign with a picture, no text, no jam. */
+export const wegLeeg = (w) => !w || (!(w.palen || []).length && !(w.matrix || []).some((m) => (m.rijstroken || []).some((r) => r.beeld !== "leeg"))
+  && !(w.tekstborden || []).some((t) => (t.regels || []).length) && !(w.file || []).some((f) => (f.lijn || []).length > 1));
+/** Is something of the motorway within [km] of this spot (alert within 300 m of a motorway)? */
+export function wegDichtBij(w, lat, lon, km = 0.3) {
+  if (!w) return false;
+  const bij = (a, b) => distanceKm({ lat: a, lon: b }, { lat, lon }) < km;
+  return (w.palen || []).some((p) => bij(p.lat, p.lon)) || (w.matrix || []).some((p) => bij(p.lat, p.lon))
+    || (w.tekstborden || []).some((p) => bij(p.lat, p.lon)) || (w.file || []).some((f) => (f.lijn || []).some(([a, b]) => bij(a, b)));
+}
+
+/** The green hectometre sign (85×115, on the map 34×46): red label with the road, km in a white box, Li/Re; text turned 90°. */
+function hectoSVG(weg, km, zijde, b = 34) {
+  const kmT = wegKm(km), wegT = esc(weg || "");
+  const kmSize = Math.min(30, 87 / (kmT.length * 0.6)), wegSize = Math.min(17, 42 / (Math.max(1, wegT.length) * 0.66));
+  const t = (x, y, s, tekst) => `<text x="${x}" y="${y}" transform="rotate(90 ${x} ${y})" font-size="${s.toFixed(1)}" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">${tekst}</text>`;
+  return `<svg class="hm-bord" width="${b}" height="${Math.round(b * 115 / 85)}" viewBox="0 0 85 115" aria-hidden="true">
+<rect width="85" height="115" rx="9" fill="#1F6E3B"/><rect x="3.5" y="3.5" width="78" height="108" rx="6.5" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.5"/>
+<rect x="53" y="8" width="25" height="48" rx="3.5" fill="#C8102E"/>${t(65.5, 32, wegSize, wegT)}
+<rect x="9" y="9" width="37" height="97" rx="6" fill="none" stroke="#fff" stroke-width="2.5"/>${t(27.5, 57.5, kmSize, kmT)}
+${t(65.5, 86, 19, zijde)}</svg>`;
+}
+/** One lane of a matrix sign: a black square with its picture. */
+function strookSVG(r, x, c = 15) {
+  const cx = x + c / 2, cy = 2.5 + c / 2, ln = (x1, y1, x2, y2, k, w) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${k}" stroke-width="${w}" stroke-linecap="round"/>`;
+  let s = `<rect x="${x}" y="2.5" width="${c}" height="${c}" rx="${c * 0.12}" fill="#000"/>`;
+  if (r.beeld === "snelheid") {
+    if (r.rood) s += `<circle cx="${cx}" cy="${cy}" r="${c * 0.38}" fill="none" stroke="#E5383B" stroke-width="${c * 0.1}"/>`;
+    s += `<text x="${cx}" y="${cy}" font-size="${c * ((r.waarde || 0) >= 100 ? 0.34 : 0.42)}" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif">${esc(r.waarde ?? "")}</text>`;
+  } else if (r.beeld === "kruis") {
+    const d = c * 0.27;
+    s += ln(cx - d, cy - d, cx + d, cy + d, "#E5383B", c * 0.13) + ln(cx + d, cy - d, cx - d, cy + d, "#E5383B", c * 0.13);
+  } else if (r.beeld === "pijl") {
+    const sx = r.pijl === "rechts" ? 1 : -1, d = c * 0.25, bx = cx + sx * d, by = cy + d;
+    s += ln(cx - sx * d, cy - d, bx, by, "#fff", c * 0.1) + ln(bx, by, bx - sx * c * 0.2, by, "#fff", c * 0.1) + ln(bx, by, bx, by - c * 0.2, "#fff", c * 0.1);
+  } else if (r.beeld === "einde") {
+    const d = c * 0.24;
+    s += `<circle cx="${cx}" cy="${cy}" r="${c * 0.34}" fill="none" stroke="#fff" stroke-width="${c * 0.06}"/>` + ln(cx + d, cy - d, cx - d, cy + d, "#fff", c * 0.08);
+  } else if (r.beeld === "open") {
+    const d = c * 0.27;
+    s += ln(cx, cy - d, cx, cy + d, "#34C759", c * 0.1) + ln(cx, cy + d, cx - c * 0.17, cy + d - c * 0.17, "#34C759", c * 0.1) + ln(cx, cy + d, cx + c * 0.17, cy + d - c * 0.17, "#34C759", c * 0.1);
+  }
+  return s;
+}
+/** Matrix sign (MSI): dark panel, one black square per lane. */
+function matrixSVG(m) {
+  const st = [...(m.rijstroken || [])].sort((a, b) => a.nr - b.nr), c = 15, g = 2, pad = 2.5;
+  const w = pad * 2 + st.length * c + Math.max(0, st.length - 1) * g, h = pad * 2 + c;
+  return `<svg class="msi-bord" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><rect width="${w}" height="${h}" rx="3" fill="#1C1C1E"/>${st.map((r, i) => strookSVG(r, pad + i * (c + g), c)).join("")}</svg>`;
+}
+
+/** Ties every matrix sign to the nearest post of the same road and side (within 350 m); the rest stands on its own. */
+function koppelMatrix(w) {
+  const palen = w.palen || [], bij = new Map(), los = [];
+  for (const m of (w.matrix || []).filter((x) => (x.rijstroken || []).some((r) => r.beeld !== "leeg"))) {
+    let best = -1, bd = Infinity;
+    palen.forEach((p, i) => {
+      if (bij.has(i) || isLi(p.zijde) !== isLi(m.zijde) || (m.weg && p.weg && p.weg.toUpperCase() !== m.weg.toUpperCase())) return;
+      const d = distanceKm(p, m);
+      if (d < bd) { bd = d; best = i; }
+    });
+    if (best >= 0 && bd < 0.35) bij.set(best, m); else los.push(m);
+  }
+  return { bij, los };
+}
+
+const wegTijd = (w) => (w?.bijgewerkt ? fmtTime(new Date(w.bijgewerkt)) : "");
+/** The text of a tapped sign or jam: "Matrixbord A31 Re 31,5 · rijstrook 1 t/m 3 · 20:01" … */
+export function wegKeuzeTekst(k) {
+  if (k.soort === "matrix") {
+    const m = k.item, nrs = (m.rijstroken || []).map((r) => r.nr).filter((n) => n > 0);
+    const stroken = !nrs.length ? "" : nrs.length === 1 ? `rijstrook ${nrs[0]}` : `rijstrook ${Math.min(...nrs)} t/m ${Math.max(...nrs)}`;
+    const beeld = (r) => r.beeld === "snelheid" ? `${r.waarde ?? ""} km/u${r.rood ? " (verplicht)" : " (advies)"}` : r.beeld === "kruis" ? "dicht"
+      : r.beeld === "pijl" ? `dicht verderop, uitwijken naar ${r.pijl === "rechts" ? "rechts" : "links"}` : r.beeld === "einde" ? "einde beperking" : r.beeld === "open" ? "open" : "leeg";
+    return { titel: [`Matrixbord ${[m.weg, m.zijde, wegKm(m.km)].filter(Boolean).join(" ")}`, stroken, k.tijd].filter(Boolean).join(" · "),
+      regels: [...(m.rijstroken || [])].sort((a, b) => a.nr - b.nr).map((r) => `Rijstrook ${r.nr}: ${beeld(r)}`) };
+  }
+  if (k.soort === "tekst") {
+    const t = k.item;
+    return { titel: `Tekstbord${t.weg ? ` ${t.weg}` : ""}${t.zijde ? ` ${t.zijde}` : ""}${t.km != null ? ` ${wegKm(t.km)}` : ""}`, drip: t.regels || [], regels: [k.tijd].filter(Boolean), afbeelding: t.afbeelding };
+  }
+  if (k.soort === "file") {
+    const f = k.item;
+    return { titel: [`File ${f.weg} ${f.zijde}`, f.niveau === "stilstaand" ? "stilstaand verkeer" : "langzaam rijdend verkeer",
+      f.snelheid != null ? `gem. ${f.snelheid} km/u` : "", f.lengte != null ? `${Number.isInteger(f.lengte) ? f.lengte : wegKm(f.lengte)} km` : ""].filter(Boolean).join(" · "),
+      kleur: f.niveau === "stilstaand" ? "#E5383B" : "#FF9500", regels: [] };
+  }
+  const p = k.item;
+  return { titel: `Hectometerpaal ${p.weg} ${p.zijde} ${wegKm(p.km)}`, regels: [] };
+}
+/** Body of the info about a tapped sign or jam (without the title). */
+export function wegInfoHTML(k) {
+  const t = wegKeuzeTekst(k);
+  return `${t.drip ? `<div class="weg-drip">${t.drip.map((r) => `<span>${esc(r)}</span>`).join("")}</div>` : ""}
+    ${t.regels.map((r) => `<small>${esc(r)}</small>`).join("")}
+    <small class="weg-bron">Bron: Rijkswaterstaat via NDW</small>`;
+}
+/** Title of the info, with the colour of the jam in front of it. */
+export const wegInfoTitel = (k) => { const t = wegKeuzeTekst(k); return `${t.kleur ? `<i class="weg-kleur" style="background:${t.kleur}"></i>` : ""}${esc(t.titel)}`; };
+/** The info box on a map: what the tapped sign or jam says. [host] is the element around the map. */
+export function toonWegInfo(host, k) {
+  if (!host) return;
+  host.querySelector(".weg-info")?.remove();
+  if (!k) return;
+  const el = document.createElement("div");
+  el.className = "weg-info";
+  el.innerHTML = `<button type="button" class="weg-info-x" aria-label="Sluit">✕</button><b>${wegInfoTitel(k)}</b>${wegInfoHTML(k)}`;
+  el.querySelector(".weg-info-x").addEventListener("click", (e) => { e.stopPropagation(); el.remove(); });
+  for (const ev of ["click", "pointerdown", "mousedown", "touchstart"]) el.addEventListener(ev, (e) => e.stopPropagation());
+  host.appendChild(el);
+}
+
+/**
+ * Layer of the motorway picture on a MapKit JS map. update(data) after every fetch (null/empty = everything gone);
+ * the signs turn along with the map. onSelect({ soort, item, tijd }) on a tap.
+ */
+export function wegBeeldLaag(mk, map, { onSelect } = {}) {
+  let anns = [], ovs = [];
+  const rotatie = () => Number(map.rotation) || 0;
+  const draai = () => { for (const a of anns) if (a._rotor) a._rotor.style.transform = `rotate(${a._rot - rotatie()}deg)`; };
+  map.addEventListener("rotation-end", draai);
+  map.addEventListener("region-change-end", draai);
+  // A tap reaches both the element and MapKit's "select": only once.
+  let laatste = 0;
+  const kies = (k) => { if (Date.now() - laatste < 400) return; laatste = Date.now(); if (onSelect) onSelect(k); };
+  function bord(lat, lon, richting, links, html, keuze) {
+    const rot = (((richting || 0) - 90) % 360 + 360) % 360;
+    // A zero-size anchor on the spot (= the road); the turning part has its pivot there, the stack of signs stands on
+    // the road with its bottom edge (Li, left of the direction of travel) or its top edge (Re).
+    const a = new mk.Annotation(new mk.Coordinate(lat, lon), () => {
+      const el = document.createElement("div");
+      el.className = "weg-anker";
+      const rotor = document.createElement("div");
+      rotor.className = "weg-rotor";
+      rotor.style.transform = `rotate(${rot - rotatie()}deg)`;
+      const s = document.createElement("div");
+      s.className = `weg-stapel ${links ? "li" : "re"}`;
+      s.innerHTML = html;
+      s.addEventListener("click", (e) => { e.stopPropagation(); kies(keuze); });
+      rotor.appendChild(s);
+      el.appendChild(rotor);
+      a._rotor = rotor;
+      return el;
+    }, { calloutEnabled: false, anchorOffset: new DOMPoint(0, 0), title: "" });
+    a.addEventListener("select", () => { kies(keuze); try { map.selectedAnnotation = null; } catch {} });
+    a._rot = rot;
+    a._weg = true;
+    return a;
+  }
+  return {
+    update(w) {
+      this.clear();
+      if (wegLeeg(w)) return;
+      const tijd = wegTijd(w);
+      for (const f of w.file || []) {
+        if (!(f.lijn || []).length || f.lijn.length < 2) continue;
+        const o = new mk.PolylineOverlay(f.lijn.map(([la, lo]) => new mk.Coordinate(la, lo)), {
+          style: new mk.Style({ strokeColor: f.niveau === "stilstaand" ? "#E5383B" : "#FF9500", strokeOpacity: 0.95, lineWidth: 5, lineCap: "round", lineJoin: "round" }),
+        });
+        o._weg = true;
+        o.addEventListener?.("select", () => kies({ soort: "file", item: f, tijd }));
+        ovs.push(o);
+      }
+      const { bij, los } = koppelMatrix(w);
+      (w.palen || []).forEach((p, i) => {
+        const m = bij.get(i), links = isLi(p.zijde);
+        const hecto = hectoSVG(p.weg, p.km, links ? "Li" : "Re");
+        const html = m ? (links ? matrixSVG(m) + hecto : hecto + matrixSVG(m)) : hecto;
+        anns.push(bord(p.lat, p.lon, p.richting, links, html, m ? { soort: "matrix", item: m, tijd } : { soort: "paal", item: p, tijd }));
+      });
+      for (const m of los) {
+        const links = isLi(m.zijde);
+        anns.push(bord(m.lat, m.lon, m.richting, links, links ? matrixSVG(m) + `<i class="weg-paaltje"></i>` : `<i class="weg-paaltje"></i>` + matrixSVG(m), { soort: "matrix", item: m, tijd }));
+      }
+      for (const t of (w.tekstborden || []).filter((x) => (x.regels || []).length)) {
+        const links = isLi(t.zijde);
+        const drip = `<div class="weg-drip">${t.regels.slice(0, 4).map((r) => `<span>${esc(r)}</span>`).join("")}</div>`;
+        anns.push(bord(t.lat, t.lon, t.richting, links, links ? drip + `<i class="weg-paaltje"></i>` : `<i class="weg-paaltje"></i>` + drip, { soort: "tekst", item: t, tijd }));
+      }
+      if (ovs.length) map.addOverlays(ovs);
+      if (anns.length) map.addAnnotations(anns);
+    },
+    clear() {
+      if (anns.length) { try { map.removeAnnotations(anns); } catch {} }
+      if (ovs.length) { try { map.removeOverlays(ovs); } catch {} }
+      anns = []; ovs = [];
+    },
+    stop() { this.clear(); map.removeEventListener("rotation-end", draai); map.removeEventListener("region-change-end", draai); },
+  };
+}
+/** Visible box of a MapKit map as [minLon, minLat, maxLon, maxLat] when zoomed in far enough (latitudeDelta < 0.03, at most ~15×15 km); else null. */
+export function wegKijkvak(map) {
+  const r = map?.region;
+  if (!r || r.span.latitudeDelta >= 0.03) return null;
+  const c = r.center, dLat = Math.min(r.span.latitudeDelta, 0.135) / 2, dLon = Math.min(r.span.longitudeDelta, 0.22) / 2;
+  return [c.longitude - dLon, c.latitude - dLat, c.longitude + dLon, c.latitude + dLat];
 }

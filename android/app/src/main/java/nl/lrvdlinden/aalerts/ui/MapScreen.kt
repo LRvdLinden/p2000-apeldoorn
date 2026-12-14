@@ -131,6 +131,23 @@ fun MapScreen(nav: Nav) {
     LaunchedEffect(verkeerAan, verkeerNL) {
         while (verkeerAan) { Store.refreshVerkeer(verkeerNL); delay(60_000) }
     }
+    // Motorway picture (hectometre posts, matrix and text signs, jams): only when zoomed in far (zoom 13.5+, at most
+    // about 15×15 km), with the traffic layer on; every 60 s and after every move of the map.
+    var kijkvak by remember { mutableStateOf<List<Double>?>(null) }
+    var wegBeeld by remember { mutableStateOf<WegBeeld?>(null) }
+    var wegKeuze by remember { mutableStateOf<WegKeuze?>(null) }
+    val wegVak = kijkvak?.takeIf { v ->
+        KaartLaag.VERKEER.key in lagen && v[0] >= 13.5 &&
+            Geo.distanceKm(v[2], v[1], v[2], v[3]) <= 16 && Geo.distanceKm(v[2], v[1], v[4], v[1]) <= 16
+    }
+    LaunchedEffect(wegVak) {
+        val v = wegVak ?: run { wegBeeld = null; wegKeuze = null; return@LaunchedEffect }
+        delay(400)
+        while (true) {
+            Api.verkeerWeg(v[1], v[2], v[3], v[4])?.let { wegBeeld = it.takeIf { b -> !b.isLeeg } }
+            delay(60_000)
+        }
+    }
     // KNMI codes in all of the Netherlands: every 5 minutes while that layer is on.
     val weerNLAan = KaartLaag.KNMI_NL.key in lagen
     LaunchedEffect(weerNLAan) {
@@ -319,10 +336,12 @@ fun MapScreen(nav: Nav) {
                 when {
                     id.startsWith("sluit:") -> { openGroep = null; selected = null }
                     id.startsWith("a:") -> { openGroep = id.removePrefix("a:"); selected = null }
-                    else -> selected = id
+                    else -> { selected = id; wegKeuze = null }
                 }
-            }, onMapClick = { selected = null; heliFit = null; if (nav.kaartFocus?.startsWith("h:") == true) nav.kaartFocus = null },
+            }, onMapClick = { selected = null; wegKeuze = null; heliFit = null; if (nav.kaartFocus?.startsWith("h:") == true) nav.kaartFocus = null },
             onLongPress = { la, lo -> langGedrukt = la to lo },
+            weg = wegBeeld, onWegClick = { selected = null; wegKeuze = it },
+            onViewport = { z, w, so, e, n -> kijkvak = listOf(z, w, so, e, n) },
             radarTiles = radar?.takeIf { it.beschikbaar && KaartLaag.BUIENRADAR.key in lagen }?.tiles)
 
         // Period and layers
@@ -343,8 +362,9 @@ fun MapScreen(nav: Nav) {
             // you can find on the map; a switched-off service keeps its pill so it can be switched on again.
             val alleMeldingen = Store.meldingen.filter { it.millis >= cutoff && it.hasCoordinate && it.hasStreet && Settings.matchesList(it) }
             val aantalBron = { b: String -> Store.waarschuwingen.count { it.bron == b && (it.startAt.toEpochMilli() >= cutoff || it.isActief) } }
-            val heliGroepen = listOf("trauma" to "Lifeliner", "politie" to "Zulu").mapNotNull { (soort, naam) ->
-                heliLijst.filter { it.soort == soort }.takeIf { it.isNotEmpty() }?.let { Triple(soort, naam, it) }
+            // Lifeliner, Zulu and the foreign trauma helicopters (these come with the layer "Defensie en overheid").
+            val heliGroepen = listOf("trauma" to "Lifeliner", "politie" to "Zulu", "buitenland" to tr("Buitenlandse traumaheli", "Foreign air ambulance")).mapNotNull { (soort, naam) ->
+                vliegend.filter { it.keuzeSoort == soort }.takeIf { it.isNotEmpty() }?.let { Triple(soort, naam, it) }
             }
             LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 // A pill with 0 is hidden and comes back as soon as there is one.
@@ -373,8 +393,8 @@ fun MapScreen(nav: Nav) {
                     }
                 }
                 // Pill for the layer Defensie en overheid: only while the layer is on and something is flying.
-                if (KaartLaag.HELIKOPTERS.key in lagen && luchtLijst.isNotEmpty()) item(key = "defensie") {
-                    val list = luchtLijst
+                if (KaartLaag.HELIKOPTERS.key in lagen && luchtLijst.any { !it.isBuitenland }) item(key = "defensie") {
+                    val list = luchtLijst.filter { !it.isBuitenland }
                     KaartChip(true, Color(0xFF586A33), tr("Defensie", "Defence") + ": ${list.size}", {
                         if (list.size == 1) { heliFit = null; selected = "h:${list[0].id}" }
                         else { selected = null; heliFit = MapCamera(list[0].lat, list[0].lon, 8.0, fit = list.map { it.lat to it.lon }, key = "fit-defensie-${System.nanoTime()}") }
@@ -398,8 +418,10 @@ fun MapScreen(nav: Nav) {
 
         // Preview of the selection
         val sel = selected
+        val wk = wegKeuze
         Box(Modifier.align(Alignment.BottomCenter).padding(12.dp)) {
             when {
+                sel == null && wk != null && wegBeeld != null -> WegInfoKaart(wk) { wegKeuze = null }
                 sel == null -> {
                     // Travel times on the A1 and A50 (traffic layer on): one chip per direction, tap for the list.
                     val rt = Reistijd.gesorteerd(Store.verkeer?.reistijden.orEmpty())
