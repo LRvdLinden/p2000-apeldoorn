@@ -279,8 +279,8 @@ struct LuchtSoort: Identifiable, Hashable {
 
     /// On by default: Lifeliner, Zulu and the foreign trauma helicopters.
     static let standaard: Set<String> = ["trauma", "politie", "buitenland"]
-    /// The kinds that come with /v1/helikopters; everything else needs /v1/lucht.
-    static let helis: Set<String> = ["trauma", "politie"]
+    /// The kinds that come with /v1/helikopters (the foreign trauma helicopters too); everything else needs /v1/lucht.
+    static let helis: Set<String> = ["trauma", "politie", "buitenland"]
     static var alle: [LuchtSoort] {
         [LuchtSoort(id: "trauma", titel: "Lifeliner", afbeelding: "heli_lifeliner_ec135"),
          LuchtSoort(id: "politie", titel: L("Zulu (politie)"), afbeelding: "heli_politie_ec135"),
@@ -307,8 +307,8 @@ struct LuchtSoort: Identifiable, Hashable {
          LuchtSoort(id: "kmar", titel: L("Koninklijke Marechaussee"), afbeelding: "lucht_kmar"),
          LuchtSoort(id: "phgov", titel: L("Regeringsvliegtuig PH-GOV"), afbeelding: "lucht_phgov")]
     }
-    /// True when something other than Lifeliner and Zulu is chosen (then /v1/lucht is fetched: defence, government
-    /// and the foreign trauma helicopters).
+    /// True when something other than Lifeliner, Zulu and the foreign trauma helicopters is chosen (then /v1/lucht is
+    /// fetched: defence, NAVO, coastguard, Marechaussee and government).
     static func meerDanHelis(_ keuze: Set<String>) -> Bool { !keuze.subtracting(helis).isEmpty }
 }
 

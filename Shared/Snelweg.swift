@@ -266,7 +266,7 @@ struct WegBeeld: Decodable, Equatable {
         bijgewerkt = ((try? c.decodeIfPresent(String.self, forKey: .bijgewerkt)) ?? nil).flatMap { Fmt.parseISO($0) }
         palen = c.lossy(WegPaal.self, .palen)
         matrix = c.lossy(Matrixbord.self, .matrix).filter { b in b.rijstroken.contains { $0.beeld != .leeg && $0.beeld != .onbekend } }
-        tekstborden = c.lossy(Tekstbord.self, .tekstborden).filter { !$0.regels.isEmpty }
+        tekstborden = c.lossy(Tekstbord.self, .tekstborden).filter { !$0.regels.isEmpty || $0.afbeelding != nil }
         file = c.lossy(WegFile.self, .file).filter { $0.coordinates.count >= 2 }
     }
 
@@ -500,6 +500,30 @@ struct TekstbordView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            paneel
+            .padding(.horizontal, grootte * 0.6)
+            .padding(.vertical, grootte * 0.45)
+            .background(Color.black, in: RoundedRectangle(cornerRadius: grootte * 0.3, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: grootte * 0.3, style: .continuous).strokeBorder(Color(white: 0.4), lineWidth: 1))
+            Rectangle().fill(Color(white: 0.45)).frame(width: max(grootte * 0.28, 1.5), height: grootte * 1.4)
+        }
+        .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L("Tekstbord") + (bord.regels.isEmpty ? "" : ": " + bord.regels.joined(separator: ", ")))
+    }
+
+    /// The text in amber, or (most signs only send a picture) the picture of the sign (192 × 128) in the black panel.
+    @ViewBuilder private var paneel: some View {
+        if bord.regels.isEmpty, let u = bord.afbeelding {
+            AsyncImage(url: u) { fase in
+                if let img = fase.image {
+                    img.resizable().interpolation(.none).scaledToFit()
+                } else {
+                    Color.black
+                }
+            }
+            .frame(width: grootte * 9, height: grootte * 6)
+        } else {
             VStack(spacing: grootte * 0.15) {
                 ForEach(Array(bord.regels.prefix(4).enumerated()), id: \.offset) { _, r in
                     Text(verbatim: r)
@@ -509,15 +533,7 @@ struct TekstbordView: View {
                         .fixedSize()
                 }
             }
-            .padding(.horizontal, grootte * 0.6)
-            .padding(.vertical, grootte * 0.45)
-            .background(Color.black, in: RoundedRectangle(cornerRadius: grootte * 0.3, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: grootte * 0.3, style: .continuous).strokeBorder(Color(white: 0.4), lineWidth: 1))
-            Rectangle().fill(Color(white: 0.45)).frame(width: max(grootte * 0.28, 1.5), height: grootte * 1.4)
         }
-        .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L("Tekstbord") + ": " + bord.regels.joined(separator: ", "))
     }
 }
 
@@ -652,7 +668,7 @@ struct WegInfoView: View {
                 Text([L("Tekstbord"), t.plekTekst].compactMap { $0 }.joined(separator: " ")).font(AppFont.heading(20))
                 if let tijd { Text(tijd).font(AppFont.body(14)).foregroundStyle(.secondary) }
                 TekstbordView(bord: t, grootte: 18)
-                if let u = t.afbeelding {
+                if !t.regels.isEmpty, let u = t.afbeelding {
                     AsyncImage(url: u) { fase in
                         if let img = fase.image { img.resizable().scaledToFit().frame(maxWidth: 320) }
                     }
