@@ -86,18 +86,20 @@ jobs:
             ( cd website && ls data/*.json 2>/dev/null; ls downloads/android.json android/index.html 2>/dev/null; ls _private/sleutel.php 2>/dev/null ) >> /tmp/lijst.txt
             sort -u /tmp/lijst.txt | grep -v '^$' > /tmp/lijst2.txt || true
             echo "::notice::Vorige upload $vorige: $(wc -l < /tmp/lijst2.txt) bestanden uploaden."
-            cmds=""
+            # Per bestand uploaden, elk met eigen herkansingen: een haperende verbinding kost dan één bestand, niet alles.
+            fout=0; n=0
             while IFS= read -r f; do
               [ -f "website/$f" ] || continue
-              d=$(dirname "$f")
-              [ "$d" != "." ] && cmds="$cmds mkdir -p -f \"$T/$d\";"
-              cmds="$cmds put \"website/$f\" -o \"$T/$f\";"
-            done < /tmp/lijst2.txt
-            if [ -n "$cmds" ]; then
+              d=$(dirname "$f"); mk=""; [ "$d" != "." ] && mk="mkdir -p -f \"$T/$d\"; "
               ok=""
-              for poging in 1 2 3; do ftp_run "$cmds" >/dev/null 2>&1 && { ok=1; break; }; echo "::warning::Upload poging $poging mislukt, opnieuw."; sleep 10; done
-              [ -n "$ok" ] || { echo "::error::Uploaden naar de FTP-server mislukt."; exit 1; }
-            fi
+              for poging in 1 2 3 4; do
+                if ftp_run "${mk}put \"website/$f\" -o \"$T/$f\"" >/dev/null 2>/tmp/ftp-err.txt; then ok=1; break; fi
+                echo "::warning::$f: poging $poging mislukt ($(tail -c 160 /tmp/ftp-err.txt | tr -d '\n' | sed -E 's/[A-Za-z0-9._-]+@[^ ]+//g'))"; sleep $((poging*5))
+              done
+              if [ -n "$ok" ]; then n=$((n+1)); else fout=$((fout+1)); echo "::error::Niet geüpload: $f"; fi
+            done < /tmp/lijst2.txt
+            echo "::notice::$n bestanden geüpload, $fout mislukt."
+            [ "$fout" -eq 0 ] || exit 1
             # APK alleen als de grootte anders is.
             ftp_run "mirror -R --ignore-time --only-newer --include-glob A-Alerts.apk ./website/downloads/ \"$T/downloads\"" >/dev/null 2>&1 || echo "::warning::APK niet bijgewerkt"
           else
