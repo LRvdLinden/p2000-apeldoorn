@@ -68,47 +68,35 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          source tools/ftp.sh
-          ftp_connect
-          T="$FTP_TARGET"
-          [ "$T" != "." ] && { ftp_run "mkdir -p -f \"$T\"" >/dev/null 2>&1 || true; }
-          # Alleen wat veranderd is sinds de vorige geslaagde upload (markering .deploy-sha op de server): de hosting
-          # is traag, een volledige mirror (alle bestanden opnieuw) haalt de tijdslimiet niet meer.
+          # FTPS met gecontroleerd certificaat: de gewone FTP-dataverbinding brak vanaf GitHub halverwege af
+          # (half geschreven bestanden). Eén sessie voor alle bestanden, zo min mogelijk logins (de hosting blokkeert anders).
+          source tools/ftps.sh
+          ftps_connect
+          T="$FTPS_TARGET"
           vorige=""
-          ftp_run "get \"$T/.deploy-sha\" -o /tmp/deploy-sha" >/dev/null 2>&1 && vorige=$(tr -cd '0-9a-f' < /tmp/deploy-sha) || true
+          ftps_try "get \"$T/.deploy-sha\" -o /tmp/deploy-sha" >/dev/null 2>&1 && vorige=$(tr -cd '0-9a-f' < /tmp/deploy-sha 2>/dev/null) || true
           if [ -z "$vorige" ]; then
-            # Nog geen markering: de commit van de laatste geslaagde run van deze workflow.
             vorige=$(GH_TOKEN="$GH_TOKEN" gh api "repos/$GITHUB_REPOSITORY/actions/workflows/website-deploy.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].head_sha' 2>/dev/null || true)
           fi
-          if [ -n "$vorige" ] && git cat-file -e "$vorige^{commit}" 2>/dev/null; then
-            git diff --name-only --diff-filter=AMR "$vorige" HEAD -- website/ | sed 's#^website/##' > /tmp/lijst.txt
-            # Gegenereerde bestanden altijd mee (klein): teksten, Android-pagina, sleutel.
-            ( cd website && ls data/*.json 2>/dev/null; ls downloads/android.json android/index.html 2>/dev/null; ls _private/sleutel.php 2>/dev/null ) >> /tmp/lijst.txt
-            sort -u /tmp/lijst.txt | grep -v '^$' > /tmp/lijst2.txt || true
-            echo "::notice::Vorige upload $vorige: $(wc -l < /tmp/lijst2.txt) bestanden uploaden."
-            # Per bestand uploaden, elk met eigen herkansingen: een haperende verbinding kost dan één bestand, niet alles.
-            fout=0; n=0
-            while IFS= read -r f; do
-              [ -f "website/$f" ] || continue
-              d=$(dirname "$f"); mk=""; [ "$d" != "." ] && mk="mkdir -p -f \"$T/$d\"; "
-              ok=""
-              for poging in 1 2 3 4; do
-                if ftp_run "${mk}put \"website/$f\" -o \"$T/$f\"" >/dev/null 2>/tmp/ftp-err.txt; then ok=1; break; fi
-                echo "::warning::$f: poging $poging mislukt ($(tail -c 160 /tmp/ftp-err.txt | tr -d '\n' | sed -E 's/[A-Za-z0-9._-]+@[^ ]+//g'))"; sleep $((poging*5))
-              done
-              if [ -n "$ok" ]; then n=$((n+1)); else fout=$((fout+1)); echo "::error::Niet geüpload: $f"; fi
-            done < /tmp/lijst2.txt
-            echo "::notice::$n bestanden geüpload, $fout mislukt."
-            [ "$fout" -eq 0 ] || exit 1
-            # APK alleen als de grootte anders is.
-            ftp_run "mirror -R --ignore-time --only-newer --include-glob A-Alerts.apk ./website/downloads/ \"$T/downloads\"" >/dev/null 2>&1 || echo "::warning::APK niet bijgewerkt"
-          else
-            echo "::notice::Geen bruikbare vorige upload: alles uploaden."
-            ftp_run "mirror -R --parallel=2 --exclude-glob .DS_Store --exclude-glob .git* ./website/ \"$T\"" >/dev/null 2>&1 \
-              || { echo "::error::Uploaden naar de FTP-server mislukt."; exit 1; }
-          fi
+          git cat-file -e "$vorige^{commit}" 2>/dev/null || { echo "::error::Geen bruikbare vorige upload gevonden."; exit 1; }
+          git diff --name-only --diff-filter=AMR "$vorige" HEAD -- website/ | sed 's#^website/##' > /tmp/lijst.txt
+          ( cd website && ls data/*.json 2>/dev/null; ls downloads/android.json downloads/A-Alerts.apk android/index.html _private/sleutel.php 2>/dev/null ) >> /tmp/lijst.txt
+          sort -u /tmp/lijst.txt | grep -v '^$' > /tmp/lijst2.txt || true
+          echo "::notice::Vorige upload $vorige: $(wc -l < /tmp/lijst2.txt) bestanden uploaden (FTPS)."
+          cmds="set net:max-retries 6; set xfer:clobber on;"
+          while IFS= read -r f; do
+            [ -f "website/$f" ] || continue
+            d=$(dirname "$f"); [ "$d" != "." ] && cmds="$cmds mkdir -p -f \"$T/$d\";"
+            cmds="$cmds put \"website/$f\" -o \"$T/$f\";"
+          done < /tmp/lijst2.txt
+          ok=""
+          for poging in 1 2; do
+            if ftps_run "$cmds" >/dev/null 2>/tmp/ftps-err.txt; then ok=1; break; fi
+            echo "::warning::Upload poging $poging mislukt ($(grep -oE 'Fatal error[^.]*|Login[^.]*|Access[^.]*' /tmp/ftps-err.txt | tail -1))"; sleep 60
+          done
+          [ -n "$ok" ] || { echo "::error::Uploaden via FTPS mislukt."; exit 1; }
           echo "$GITHUB_SHA" > /tmp/deploy-sha-nieuw
-          ftp_run "put /tmp/deploy-sha-nieuw -o \"$T/.deploy-sha\"" >/dev/null 2>&1 || echo "::warning::Markering niet geschreven"
+          ftps_try "put /tmp/deploy-sha-nieuw -o \"$T/.deploy-sha\"" >/dev/null 2>&1 || echo "::warning::Markering niet geschreven"
           echo "::notice::Website geüpload."
       - name: Controleren of a-alerts.nl de nieuwe versie toont
         if: steps.check.outputs.skip != '1' && success()
