@@ -1,13 +1,18 @@
 import SwiftUI
 import UIKit
 
-/// P2000 Apeldoorn for Apple TV: a big-screen "meldkamer" display with the live map,
+/// A-Alerts for Apple TV: a big-screen "meldkamer" display with the live map,
 /// the latest alerts, a full-screen alarm for new alerts and today vs yesterday.
 @main
 struct P2000ApeldoornTVApp: App {
     @State private var store = MeldingStore.shared
     @State private var settings = AppSettings.shared
     @State private var tv = TVSettings.shared
+
+    init() {
+        AppFont.register()
+        AppFont.applyAppearance()
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -61,6 +66,8 @@ struct TVRootView: View {
         ZStack {
             TabView(selection: $tab) {
                 MeldkamerView().tabItem { Label(L("Meldkamer"), systemImage: "light.beacon.max") }.tag(0)
+                TVWaarschuwingenView().tabItem { Label(L("Waarschuwingen"), systemImage: "exclamationmark.triangle") }.tag(3)
+                TVNieuwsView().tabItem { Label(L("Nieuws"), systemImage: "newspaper") }.tag(4)
                 TVStatsView().tabItem { Label(L("Statistieken"), systemImage: "chart.bar.xaxis") }.tag(1)
                 TVSettingsView().tabItem { Label(L("Instellingen"), systemImage: "gearshape") }.tag(2)
             }
@@ -76,6 +83,17 @@ struct TVRootView: View {
             }
         }
         .animation(.easeInOut(duration: 0.35), value: alarm?.guid)
+        #if DEBUG
+        // Screenshots (CI): open a tab directly, no alarm screen.
+        .onAppear {
+            let args = ProcessInfo.processInfo.arguments
+            guard args.contains("-AAlertsScreenshots") else { return }
+            tv.alarmScreen = false
+            if let i = args.firstIndex(of: "-AAlertsTab"), i + 1 < args.count {
+                tab = ["meldkamer": 0, "waarschuwingen": 3, "nieuws": 4, "statistieken": 1, "instellingen": 2][args[i + 1]] ?? 0
+            }
+        }
+        #endif
         .task {
             UIApplication.shared.isIdleTimerDisabled = tv.keepAwake
             store.onNew = { list in
@@ -87,14 +105,17 @@ struct TVRootView: View {
                 if alarm == nil { nextAlarm() }
             }
             store.startPolling()
+            WaarschuwingStore.shared.startPolling()
             InstallPing.send()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 store.startPolling()
+                WaarschuwingStore.shared.startPolling()
                 InstallPing.send()
             } else if phase == .background {
                 store.stopPolling()
+                WaarschuwingStore.shared.stopPolling()
             }
         }
     }
@@ -112,11 +133,11 @@ struct TVClock: View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
             VStack(alignment: .trailing, spacing: 0) {
                 Text(ctx.date, format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).second(.twoDigits))
-                    .font(.system(size: size, weight: .black, design: .rounded).monospacedDigit())
+                    .font(AppFont.heading(size).monospacedDigit())
                     .lineLimit(1)
                     .fixedSize()
                 Text(ctx.date, format: .dateTime.weekday(.wide).day().month(.wide))
-                    .font(.system(size: max(size * 0.38, 15), weight: .semibold))
+                    .font(AppFont.body(max(size * 0.38, 15), .semibold))
                     .lineLimit(1)
                     .fixedSize()
                     .foregroundStyle(.secondary)

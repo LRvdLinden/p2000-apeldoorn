@@ -6,6 +6,7 @@ struct P2000WidgetBundle: WidgetBundle {
     var body: some Widget {
         LatestMeldingWidget()
         TodayWidget()
+        ReistijdenWidget()
         #if !os(watchOS)
         MeldingenListWidget()
         #endif
@@ -63,6 +64,28 @@ struct TodayWidget: Widget {
         return [.systemSmall]
         #else
         return [.systemSmall, .accessoryCircular, .accessoryInline]
+        #endif
+    }
+}
+
+/// Travel times on the A1 and A50 through the region, with the delay ("+4 min").
+struct ReistijdenWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "Reistijden", provider: ReistijdenProvider()) { entry in
+            ReistijdenView(entry: entry)
+        }
+        .configurationDisplayName("Reistijden A1 en A50")
+        .description("De actuele reistijd en vertraging op de A1 en A50 rond Apeldoorn.")
+        .supportedFamilies(Self.families)
+    }
+
+    static var families: [WidgetFamily] {
+        #if os(watchOS)
+        return [.accessoryRectangular, .accessoryInline]
+        #elseif os(macOS)
+        return [.systemSmall, .systemMedium]
+        #else
+        return [.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline]
         #endif
     }
 }

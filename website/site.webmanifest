@@ -1,6 +1,6 @@
 {
-  "name": "P2000 Apeldoorn",
-  "short_name": "P2000",
+  "name": "A-Alerts",
+  "short_name": "A-Alerts",
   "start_url": "/pager/",
   "display": "standalone",
   "background_color": "#0a0a0d",
@@ -8,14 +8,15 @@
   "lang": "nl",
   "icons": [
     {
-      "src": "/assets/img/appicon-180.png",
+      "src": "/assets/img/aalerts-icon-180.png",
       "sizes": "180x180",
       "type": "image/png"
     },
     {
-      "src": "/assets/img/appicon-512.png",
+      "src": "/assets/img/aalerts-icon-512.png",
       "sizes": "512x512",
       "type": "image/png"
     }
-  ]
+  ],
+  "description": "P2000-meldingen, NL-Alert, Burgernet en KNMI-waarschuwingen in de gemeente Apeldoorn, live."
 }

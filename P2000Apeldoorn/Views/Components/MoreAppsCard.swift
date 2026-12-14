@@ -63,26 +63,20 @@ struct MoreAppsCard: View {
                         .strokeBorder(Brand.line, lineWidth: 1))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(text.title)
-                        .font(.headline)
+                        .font(AppFont.heading(18, relativeTo: .headline))
                         .foregroundStyle(Brand.accent)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(text.subtitle)
-                        .font(.subheadline)
+                        .font(AppFont.body(15, .regular, relativeTo: .subheadline))
                         .foregroundStyle(Brand.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)
-                VStack(spacing: 4) {
-                    Text(text.action)
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(Brand.onAccent)
-                        .padding(.horizontal, 14).padding(.vertical, 6)
-                        .background(Brand.accent, in: Capsule())
-                    Text("lrvdlinden.app")
-                        .font(.caption2)
-                        .foregroundStyle(Brand.muted)
-                        .lineLimit(1)
-                }
+                Text(text.action)
+                    .font(AppFont.body(15, .bold, relativeTo: .subheadline))
+                    .foregroundStyle(Brand.onAccent)
+                    .padding(.horizontal, 14).padding(.vertical, 6)
+                    .background(Brand.accent, in: Capsule())
             }
             .padding(16)
             .background(Brand.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -98,7 +92,7 @@ struct MoreAppsCard: View {
 }
 
 /// Card texts per language; picks the app's language, English when unknown.
-/// Covers every language P2000 Apeldoorn ships (nl, en) plus the rest of the LRvdLinden set.
+/// Covers every language A-Alerts ships (nl, en) plus the rest of the LRvdLinden set.
 struct MoreAppsText {
     let section: String
     let title: String

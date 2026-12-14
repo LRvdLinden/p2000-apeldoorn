@@ -1,5 +1,8 @@
 import SwiftUI
 import StoreKit
+#if os(macOS)
+import AppKit
+#endif
 
 struct RootView: View {
     @Environment(MeldingStore.self) private var store
@@ -18,12 +21,29 @@ struct RootView: View {
         @Bindable var router = router
         ZStack {
             MainTabs()
+                // Prestatiemodus: no animations (older devices).
+                .transaction { if settings.prestatieModus { $0.disablesAnimations = true } }
+                .task { await MeldingToestemming.shared.controleer() }
+                .onChange(of: scenePhase) { _, p in if p == .active { Task { await MeldingToestemming.shared.controleer() } } }
                 .sheet(item: $router.presented) { melding in
                     NavigationStack {
                         MeldingDetailView(melding: melding)
                             .toolbar {
                                 ToolbarItem(placement: .cancellationAction) {
                                     Button(L("Sluit")) { router.presented = nil }
+                                }
+                            }
+                    }
+                    #if os(macOS)
+                    .frame(minWidth: 520, minHeight: 640)
+                    #endif
+                }
+                .sheet(item: $router.presentedWaarschuwing) { ref in
+                    NavigationStack {
+                        WaarschuwingDetailView(id: ref.id)
+                            .toolbar {
+                                ToolbarItem(placement: .cancellationAction) {
+                                    Button(L("Sluit")) { router.presentedWaarschuwing = nil }
                                 }
                             }
                     }
@@ -62,6 +82,7 @@ struct RootView: View {
             switch phase {
             case .active:
                 store.startPolling()
+                WaarschuwingStore.shared.startPolling()
                 location.start()
                 Task { await account.verifyCredential() }
                 InstallPing.send()
@@ -72,6 +93,7 @@ struct RootView: View {
                 lock.lockIfNeeded()
                 #if !os(macOS)
                 store.stopPolling()
+                WaarschuwingStore.shared.stopPolling()
                 #endif
             default:
                 reviewTask?.cancel()
@@ -85,11 +107,49 @@ struct RootView: View {
         .onChange(of: settings.onboardingDone) { _, done in
             if done { scheduleReview() }
         }
+        #if DEBUG
+        // Screenshots for the website and App Store (CI): skip the welcome screen.
+        .onAppear {
+            let args = ProcessInfo.processInfo.arguments
+            guard args.contains("-AAlertsScreenshots") else { return }
+            settings.onboardingDone = true
+            #if os(macOS)
+            // Fixed window at the top left of the screen, so CI can capture it.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                for w in NSApp.windows where w.isVisible {
+                    let top = (w.screen ?? NSScreen.main)?.visibleFrame.maxY ?? 900
+                    w.setFrame(NSRect(x: 0, y: top - 900, width: 1440, height: 900), display: true)
+                }
+            }
+            #endif
+            func value(_ key: String) -> String? { args.firstIndex(of: key).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
+            if let tab = value("-AAlertsTab").flatMap(Router.Destination.init(rawValue:)) { router.tab = tab }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(4))
+                if let guid = value("-AAlertsMelding") { router.open(guid: guid) }
+                if let id = value("-AAlertsWaarschuwing") { router.openWaarschuwing(id: id) }
+                if let id = value("-AAlertsNieuws") { router.openNieuws(id: id) }
+                if let id = value("-AAlertsHeli") { router.volg(heli: id) }
+            }
+        }
+        #endif
         .onOpenURL { url in
-            if let guid = AppGroup.guid(from: url) {
+            if let doel = DeelLink(url: url) {
+                switch doel {
+                case .melding(let guid): router.open(guid: guid)
+                case .waarschuwing(let id): router.openWaarschuwing(id: id)
+                case .nieuws(let id): router.openNieuws(id: id)
+                }
+            } else if url.host == "nieuws", url.lastPathComponent.count > 3 {
+                router.openNieuws(id: url.lastPathComponent)
+            } else if url.host == "waarschuwing", url.lastPathComponent.count > 3 {
+                router.openWaarschuwing(id: url.lastPathComponent)
+            } else if let guid = AppGroup.guid(from: url) {
                 router.open(guid: guid)
-            } else if url.host == "statistieken" {
-                router.tab = .statistieken
+            } else if let host = url.host, let tab = Router.Destination(rawValue: host) {
+                router.tab = tab
+                // Widget "Reistijden": the map with the traffic layer on.
+                if tab == .kaart, url.query?.contains("verkeer=1") == true { AppSettings.shared.setLaag(.verkeer, true) }
             }
         }
     }
@@ -124,6 +184,9 @@ struct MainTabs: View {
             Tab(L("Kaart"), systemImage: "map", value: Router.Destination.kaart) {
                 MapScreen()
             }
+            Tab(L("Nieuws"), systemImage: "newspaper", value: Router.Destination.nieuws) {
+                NieuwsView()
+            }
             Tab(L("Statistieken"), systemImage: "chart.bar.xaxis", value: Router.Destination.statistieken) {
                 StatsView()
             }
@@ -147,17 +210,17 @@ struct LockView: View {
             VStack(spacing: 22) {
                 AppMark(size: 96, showsTile: false)
                     .scaleEffect(1.4)
-                Text("P2000 Apeldoorn")
-                    .font(.title.weight(.black))
+                Text(verbatim: "A-Alerts")
+                    .font(AppFont.heading(28, relativeTo: .title))
                     .foregroundStyle(.white)
                 Text(Lf("Vergrendeld – ontgrendel met %@", lock.biometryName))
-                    .font(.callout)
+                    .font(AppFont.body(16, .light, relativeTo: .callout))
                     .foregroundStyle(.white.opacity(0.85))
                 Button {
                     Task { await lock.unlock() }
                 } label: {
                     Label(L("Ontgrendel"), systemImage: "faceid")
-                        .font(.headline)
+                        .font(AppFont.heading(18, relativeTo: .headline))
                         .padding(.horizontal, 22).padding(.vertical, 12)
                         .background(.white, in: Capsule())
                         .foregroundStyle(Theme.iconRed)

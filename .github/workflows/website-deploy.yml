@@ -1,0 +1,122 @@
+name: Website live (a-alerts.nl)
+
+# Zet website/ via gewone passieve FTP (poort 21, zonder TLS) live op a-alerts.nl, met de nieuwste APK uit de branch android-build.
+# Secrets: AALERTS_FTP_SERVER, AALERTS_FTP_USERNAME, AALERTS_FTP_PASSWORD, optioneel AALERTS_FTP_DIR
+# (anders FTP_SERVER, FTP_USERNAME of FTP_USER, FTP_PASSWORD, FTP_PORT, FTP_DIR). Ontbreekt er een, dan alleen een waarschuwing.
+# Nooit --delete: bestanden die alleen op de server staan blijven staan.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [a-alerts]
+    paths: ['.github/workflows/website-deploy.yml', 'website/**', 'worker/content/**', 'tools/ftp.sh', 'tools/ftps.sh']
+
+concurrency:
+  # Shared with the aircraft FTP hotfix: hosting may reject parallel FTP sessions.
+  group: a-alerts-ftp-upload
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Teksten en APK
+        run: |
+          mkdir -p website/data && cp worker/content/*.json website/data/
+          git fetch --depth 1 origin android-build && git show origin/android-build:A-Alerts.apk > website/downloads/A-Alerts.apk \
+            && git show origin/android-build:android.json > website/downloads/android.json && python3 tools/android_pagina.py && echo "APK: $(stat -c %s website/downloads/A-Alerts.apk) bytes" \
+            || echo "::warning::Geen APK in android-build"
+          rm -f website/.deploy
+      - name: API-sleutel klaarzetten (alleen op de server, nooit in de repo)
+        env:
+          AALERTS_KEY: ${{ secrets.AALERTS_KEY }}
+        run: |
+          if [ -n "${AALERTS_KEY:-}" ]; then
+            mkdir -p website/_private
+            printf '<?php\nreturn %s;\n' "$(php -r 'echo var_export(getenv("AALERTS_KEY"), true);')" > website/_private/sleutel.php
+            echo "AALERTS_KEY gezet"
+          else echo "::notice::AALERTS_KEY ontbreekt: token.php geeft een leeg token (API-toegangspoort staat dan nog uit)"; fi
+      - name: Controleren
+        id: check
+        env:
+          FTP_SERVER: ${{ secrets.AALERTS_FTP_SERVER || secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.AALERTS_FTP_USERNAME || secrets.FTP_USERNAME || secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.AALERTS_FTP_PASSWORD || secrets.FTP_PASSWORD }}
+        run: |
+          missing=""
+          for k in FTP_SERVER FTP_USERNAME FTP_PASSWORD; do [ -n "${!k:-}" ] || missing="$missing $k"; done
+          if [ -n "$missing" ]; then echo "::warning::Secrets ontbreken:$missing — website niet geüpload."; echo "skip=1" >> "$GITHUB_OUTPUT"; fi
+      - name: lftp installeren
+        if: steps.check.outputs.skip != '1'
+        run: (sudo apt-get update -qq && sudo apt-get install -y -qq lftp) >/dev/null 2>&1 || { echo "lftp via apt mislukt, nu via Homebrew"; B=/home/linuxbrew/.linuxbrew/bin/brew; [ -x "$B" ] && HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 "$B" install lftp >/dev/null 2>&1 && echo "$($B --prefix)/bin" >> "$GITHUB_PATH" && export PATH="$($B --prefix)/bin:$PATH"; }; command -v lftp >/dev/null
+      - name: Uploaden via FTP
+        if: steps.check.outputs.skip != '1'
+        env:
+          FTP_SERVER: ${{ secrets.AALERTS_FTP_SERVER || secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.AALERTS_FTP_USERNAME || secrets.FTP_USERNAME || secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.AALERTS_FTP_PASSWORD || secrets.FTP_PASSWORD }}
+          FTP_DIR: ${{ secrets.AALERTS_FTP_DIR || secrets.FTP_DIR }}
+          FTP_PORT: ${{ secrets.AALERTS_FTP_PORT || secrets.FTP_PORT }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          source tools/ftp.sh
+          ftp_connect
+          T="$FTP_TARGET"
+          [ "$T" != "." ] && { ftp_run "mkdir -p -f \"$T\"" >/dev/null 2>&1 || true; }
+          # Alleen wat veranderd is sinds de vorige geslaagde upload (markering .deploy-sha op de server): de hosting
+          # is traag, een volledige mirror (alle bestanden opnieuw) haalt de tijdslimiet niet meer.
+          vorige=""
+          ftp_run "get \"$T/.deploy-sha\" -o /tmp/deploy-sha" >/dev/null 2>&1 && vorige=$(tr -cd '0-9a-f' < /tmp/deploy-sha) || true
+          if [ -z "$vorige" ]; then
+            # Nog geen markering: de commit van de laatste geslaagde run van deze workflow.
+            vorige=$(GH_TOKEN="$GH_TOKEN" gh api "repos/$GITHUB_REPOSITORY/actions/workflows/website-deploy.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].head_sha' 2>/dev/null || true)
+          fi
+          if [ -n "$vorige" ] && git cat-file -e "$vorige^{commit}" 2>/dev/null; then
+            git diff --name-only --diff-filter=AMR "$vorige" HEAD -- website/ | sed 's#^website/##' > /tmp/lijst.txt
+            # Gegenereerde bestanden altijd mee (klein): teksten, Android-pagina, sleutel.
+            ( cd website && ls data/*.json 2>/dev/null; ls downloads/android.json android/index.html 2>/dev/null; ls _private/sleutel.php 2>/dev/null ) >> /tmp/lijst.txt
+            sort -u /tmp/lijst.txt | grep -v '^$' > /tmp/lijst2.txt || true
+            echo "::notice::Vorige upload $vorige: $(wc -l < /tmp/lijst2.txt) bestanden uploaden."
+            cmds=""
+            while IFS= read -r f; do
+              [ -f "website/$f" ] || continue
+              d=$(dirname "$f")
+              [ "$d" != "." ] && cmds="$cmds mkdir -p -f \"$T/$d\";"
+              cmds="$cmds put \"website/$f\" -o \"$T/$f\";"
+            done < /tmp/lijst2.txt
+            if [ -n "$cmds" ]; then
+              ok=""
+              for poging in 1 2 3; do ftp_run "$cmds" >/dev/null 2>&1 && { ok=1; break; }; echo "::warning::Upload poging $poging mislukt, opnieuw."; sleep 10; done
+              [ -n "$ok" ] || { echo "::error::Uploaden naar de FTP-server mislukt."; exit 1; }
+            fi
+            # APK alleen als de grootte anders is.
+            ftp_run "mirror -R --ignore-time --only-newer --include-glob A-Alerts.apk ./website/downloads/ \"$T/downloads\"" >/dev/null 2>&1 || echo "::warning::APK niet bijgewerkt"
+          else
+            echo "::notice::Geen bruikbare vorige upload: alles uploaden."
+            ftp_run "mirror -R --parallel=2 --exclude-glob .DS_Store --exclude-glob .git* ./website/ \"$T\"" >/dev/null 2>&1 \
+              || { echo "::error::Uploaden naar de FTP-server mislukt."; exit 1; }
+          fi
+          echo "$GITHUB_SHA" > /tmp/deploy-sha-nieuw
+          ftp_run "put /tmp/deploy-sha-nieuw -o \"$T/.deploy-sha\"" >/dev/null 2>&1 || echo "::warning::Markering niet geschreven"
+          echo "::notice::Website geüpload."
+      - name: Controleren of a-alerts.nl de nieuwe versie toont
+        if: steps.check.outputs.skip != '1' && success()
+        run: |
+          sleep 5
+          expected=$(grep -o 'pager.js?v=[0-9]*' website/pager/index.html | head -1)
+          curl -fsSL --max-time 25 "https://a-alerts.nl/pager/?deploy=${GITHUB_SHA}" | grep -Fq "$expected" \
+            || { echo "::error::Website levert nog niet de nieuwe kaartversie ($expected)."; exit 1; }
+          curl -fsSL --max-time 25 "https://a-alerts.nl/assets/js/pager.js?deploy=${GITHUB_SHA}" | grep -Fq 'async function updateAircraftMap()' \
+            || { echo "::error::Vlieglaag-update ontbreekt op de live website."; exit 1; }
+          echo "::notice::a-alerts.nl/pager levert $expected en de onafhankelijke luchtvaartlaag"
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -I https://a-alerts.nl/downloads/A-Alerts.apk || true)
+          echo "::notice::APK: HTTP $code"

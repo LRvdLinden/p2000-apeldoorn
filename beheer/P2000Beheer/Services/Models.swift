@@ -8,6 +8,8 @@ struct Overview: Decodable {
         let feed: Feed
         let cron: String?
         let apns: Bool
+        /// Android-push via Firebase (nieuwere server).
+        let fcm: Bool?
         let weatherkit: Bool
         let mapkit: Bool
         let mapsServer: Bool
@@ -63,6 +65,23 @@ struct Overview: Decodable {
     let app: App
     let website: Website
     let topBekeken: [Top]
+    /// A-Alerts: bronnen, helikopters, waarschuwingen en profielen (nieuwere server).
+    let aAlerts: AAlertsOverview?
+    /// A-Alerts voor Android: APK-downloads van a-alerts.nl, installaties en push-toestellen (nieuwere server).
+    let android: AndroidStats?
+}
+
+/// GET /v1/beheer/downloads (ook als veld android in het overzicht).
+struct AndroidStats: Decodable {
+    struct Versie: Decodable, Identifiable { let version: String; let n: Int; let laatst: String?; var id: String { version } }
+    let totaal: Int
+    let dagen30: Int
+    let vandaag: Int
+    let perDag: [Overview.DayCount]
+    let perVersie: [Versie]
+    let installaties: Int
+    let actief: Int
+    let pushToestellen: Int
 }
 
 // MARK: - Alerts
@@ -144,11 +163,31 @@ enum Dienst {
         case "brandweer": return "Brandweer"
         case "ambulance": return "Ambulance"
         case "politie": return "Politie"
-        case "traumaheli": return "Lifeliner"
+        case "traumaheli": return "Traumaheli"
         default: return "Overig"
         }
     }
     static let all = ["brandweer", "ambulance", "politie", "traumaheli"]
+}
+
+/// Het pager-icoon van de A-Alerts-app (zelfde artwork als in de app); SF Symbol voor onbekende soorten.
+struct DienstIcoon: View {
+    let dienst: String?
+    var size: CGFloat = 24
+
+    var body: some View {
+        if let d = dienst, Dienst.all.contains(d) {
+            Image("aalerts_icon_\(d)")
+                .resizable()
+                .scaledToFit()
+                .frame(width: size, height: size)
+                .accessibilityLabel(Dienst.label(d))
+        } else {
+            Image(systemName: Dienst.symbol(dienst))
+                .foregroundStyle(Dienst.color(dienst))
+                .frame(width: size, height: size)
+        }
+    }
 }
 
 enum Fmt {
@@ -186,6 +225,7 @@ enum PlatformName {
         case "watchos": return "Apple Watch"
         case "tvos": return "Apple TV"
         case "visionos": return "Vision Pro"
+        case "android": return "Android"
         default: return p
         }
     }
@@ -196,6 +236,7 @@ enum PlatformName {
         case "macos": return .blue
         case "watchos": return .green
         case "tvos": return .purple
+        case "android": return .teal
         default: return .gray
         }
     }

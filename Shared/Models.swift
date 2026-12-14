@@ -31,7 +31,7 @@ enum Dienst: String, CaseIterable, Codable, Identifiable, Hashable {
         }
     }
 
-    /// The map pin artwork from p2000-apeldoorn.nl.
+    /// The map pin artwork from a-alerts.nl.
     var markerImage: String? {
         switch self {
         case .brandweer, .ambulance, .politie, .traumaheli: return "marker_\(rawValue)"
@@ -39,7 +39,7 @@ enum Dienst: String, CaseIterable, Codable, Identifiable, Hashable {
         }
     }
 
-    /// The list icon artwork from p2000-apeldoorn.nl.
+    /// The list icon artwork from a-alerts.nl.
     var iconImage: String? {
         switch self {
         case .brandweer, .ambulance, .politie, .traumaheli: return "icon_\(rawValue)"
@@ -52,7 +52,7 @@ enum Dienst: String, CaseIterable, Codable, Identifiable, Hashable {
         case .brandweer: return "flame.fill"
         case .ambulance: return "cross.case.fill"
         case .politie: return "shield.lefthalf.filled"
-        case .traumaheli: return "helicopter"
+        case .traumaheli: return "airplane"
         case .kustwacht: return "water.waves"
         case .onbekend: return "questionmark.circle.fill"
         }
@@ -125,6 +125,10 @@ struct Melding: Identifiable, Hashable, Codable {
     var voertuigen: [Voertuig]
     var views: Int
     var weather: Weer?
+    /// The incident this alert belongs to: the guid of its first alert, worked out by the server. Nil for older alerts.
+    var incident: String?
+    /// The hectometre post the server found and placed on the map ("A50 Re hm 123,4"), also from the full text.
+    var hm: HmInfo?
 
     var id: String { guid }
     var dienst: Dienst { Dienst(raw: dienstRaw) }
@@ -133,6 +137,9 @@ struct Melding: Identifiable, Hashable, Codable {
         guard let lat, let lon else { return false }
         return lat != 0 && lon != 0
     }
+
+    /// A hectometre post in the title ("A50 Re 211,2"): the road, the side and the number on the sign.
+    var hectometerpaal: Hectometerpaal? { hm.flatMap(Hectometerpaal.init(server:)) ?? Hectometerpaal(titel: title) }
 
     /// The dispatcher sent a street name. Without one the coordinate is only the town centre.
     var hasStreet: Bool {
@@ -158,6 +165,21 @@ struct Melding: Identifiable, Hashable, Codable {
     /// Less than 10 minutes old ("LIVE" badge).
     var isRecent: Bool { Date.now.timeIntervalSince(datum) < 10 * 60 }
 
+    /// "Graag contact OC/meldkamer": a unit is asked to call the control room; no incident of its own.
+    var isContactMeldkamer: Bool { Self.isContactMeldkamer(fullMelding ?? title, categorie: categorie) }
+    /// A test call of the P2000 network ("TESTOPROEP", "proefalarm"); no real incident.
+    var isTestOproep: Bool { Self.isTestOproep(fullMelding ?? title) }
+
+    nonisolated static func isContactMeldkamer(_ text: String, categorie: String? = nil) -> Bool {
+        if categorie == "Graag contact meldkamer" { return true }
+        return text.range(of: #"\bcontact\b.{0,25}\b(oc|meldkamer|mka|mkb|mkp|mk|gms|mka\s*nog)\b|\b(graag|svp|s\.v\.p\.?|verzoeke?)\b.{0,12}\b(opnieuw\s+)?contact\b"#,
+                          options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    nonisolated static func isTestOproep(_ text: String) -> Bool {
+        text.range(of: #"\btest(oproep|bericht|melding|alarm|page|paging)?\b|\bproef(alarm|oproep)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
     var isUrgent: Bool {
         guard let p = prioriteit?.uppercased() else { return false }
         return ["A0", "A1", "P1"].contains(p)
@@ -173,13 +195,13 @@ struct Melding: Identifiable, Hashable, Codable {
     }
 
     var shareText: String {
-        "\(title)\n\(plaatsText) · \(Fmt.dayTime(datum))\n\(prioriteitText)\n\nP2000 Apeldoorn – https://p2000-apeldoorn.nl"
+        "\(title)\n\(plaatsText) · \(Fmt.dayTime(datum))\n\(prioriteitText)\n\nA-Alerts – \(Config.website.appendingPathComponent("melding").appendingPathComponent(dienst.rawValue).appendingPathComponent(guid).absoluteString)"
     }
 
     enum CodingKeys: String, CodingKey {
         case recordID = "id", guid, title, fullMelding = "full_melding", dienstRaw = "dienst", prioriteit
         case datum = "datum_tijd", locatie, lat, lon, link, stad, regio, provincie, capcode, categorie, grip, opschaling
-        case eenheden, voertuigen, views, weather
+        case eenheden, voertuigen, views, weather, incident, hm
     }
 
     init(from decoder: Decoder) throws {
@@ -212,6 +234,8 @@ struct Melding: Identifiable, Hashable, Codable {
         voertuigen = (try? c.decodeIfPresent([Voertuig].self, forKey: .voertuigen)) ?? []
         views = Int(c.flexibleDouble(.views) ?? 0)
         weather = try? c.decodeIfPresent(Weer.self, forKey: .weather)
+        incident = try? c.decodeIfPresent(String.self, forKey: .incident)
+        hm = try? c.decodeIfPresent(HmInfo.self, forKey: .hm)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -238,6 +262,8 @@ struct Melding: Identifiable, Hashable, Codable {
         try c.encode(voertuigen, forKey: .voertuigen)
         try c.encode(views, forKey: .views)
         try c.encodeIfPresent(weather, forKey: .weather)
+        try c.encodeIfPresent(incident, forKey: .incident)
+        try c.encodeIfPresent(hm, forKey: .hm)
     }
 }
 
@@ -320,5 +346,35 @@ extension String {
     /// Normalised for comparing places ("Beemte-broekland" == "Beemte broekland").
     var plaatsKey: String {
         lowercased().replacingOccurrences(of: "-", with: " ").trimmingCharacters(in: .whitespaces)
+    }
+}
+
+/// The sign along a motorway or provincial road: "A50 Re 211,2".
+struct Hectometerpaal: Equatable {
+    let weg: String      // A50, N345
+    let zijde: String    // Re, Li or empty
+    let km: String       // 211,2
+
+    var isSnelweg: Bool { weg.hasPrefix("A") }
+    var tekst: String { [weg, zijde, km].filter { !$0.isEmpty }.joined(separator: " ") }
+
+    /// From the post the server found: hm 1234 on the A50, right side → "A50 Re 123,4".
+    init?(server h: HmInfo) {
+        guard let weg = h.weg?.uppercased(), !weg.isEmpty, let n = h.hm, n >= 0 else { return nil }
+        self.weg = weg
+        let z = (h.zijde ?? "").lowercased()
+        zijde = z.hasPrefix("r") ? "Re" : z.hasPrefix("l") ? "Li" : ""
+        km = "\(n / 10),\(n % 10)"
+    }
+
+    init?(titel: String) {
+        let patroon = #"(?<![\p{L}\d])([ANan])\s?(\d{1,3})\s+(?:([Rr][Ee]?|[Ll][Ii]?)\s+)?(\d{1,3})[,.](\d)(?!\d)"#
+        guard let re = try? NSRegularExpression(pattern: patroon),
+              let m = re.firstMatch(in: titel, range: NSRange(titel.startIndex..., in: titel)) else { return nil }
+        func deel(_ i: Int) -> String { Range(m.range(at: i), in: titel).map { String(titel[$0]) } ?? "" }
+        let z = deel(3).lowercased()
+        weg = deel(1).uppercased() + deel(2)
+        zijde = z.hasPrefix("r") ? "Re" : z.hasPrefix("l") ? "Li" : ""
+        km = "\(Int(deel(4)) ?? 0),\(deel(5))"
     }
 }

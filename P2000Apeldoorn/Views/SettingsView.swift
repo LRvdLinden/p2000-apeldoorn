@@ -25,6 +25,13 @@ struct SettingsView: View {
                     SettingsRow(icon: "bell.badge.fill", color: .red, title: L("Notificaties"),
                                 value: settings.notificationsEnabled ? L("Aan") : L("Uit"))
                 }
+                NavigationLink {
+                    WaarschuwingenOverzichtView()
+                } label: {
+                    SettingsRow(icon: "exclamationmark.triangle.fill", color: .orange, title: L("Waarschuwingen"),
+                                value: [settings.pushAan(.nlalert) ? "NL-Alert" : nil, settings.pushAan(.burgernet) ? "Burgernet" : nil,
+                                        settings.pushAan(.knmi) ? "KNMI" : nil, settings.pushAan(.amber) ? "AMBER" : nil, settings.pushAan(.vnog) ? "VNOG" : nil].compactMap { $0 }.joined(separator: ", "))
+                }
                 Toggle(isOn: Bindable(InAppAlarm.shared).soundOn) {
                     SettingsRow(icon: "speaker.wave.2.fill", color: .pink, title: L("Alarmgeluid in de app"))
                 }
@@ -62,6 +69,12 @@ struct SettingsView: View {
                 } label: {
                     SettingsRow(icon: "line.3.horizontal.decrease", color: .blue, title: L("Filteren"),
                                 value: settings.listFilterActive ? L("Aan") : L("Uit"))
+                }
+                NavigationLink {
+                    VolgCapcodesView()
+                } label: {
+                    SettingsRow(icon: "star.fill", color: .yellow, title: L("Gevolgde capcodes"),
+                                value: settings.volgCapcodes.isEmpty ? L("Geen") : "\(settings.volgCapcodes.count)")
                 }
             } header: {
                 Text(L("Disciplines"))
@@ -103,6 +116,18 @@ struct SettingsView: View {
                 } label: {
                     SettingsRow(icon: "map.fill", color: .green, title: L("Kaarttype"))
                 }
+                Picker(selection: $settings.kaartThema) {
+                    Text(L("Licht")).tag("licht")
+                    Text(L("Donker")).tag("donker")
+                    Text(L("Automatisch")).tag("auto")
+                } label: {
+                    SettingsRow(icon: "circle.lefthalf.filled", color: .teal, title: L("Kaartkleuren"))
+                }
+                NavigationLink {
+                    KaartWeergaveView()
+                } label: {
+                    SettingsRow(icon: "slider.horizontal.3", color: .orange, title: L("Kaart en helikopters"))
+                }
                 Toggle(isOn: $settings.groupByDay) {
                     SettingsRow(icon: "calendar", color: .red, title: L("Meldingen groeperen per dag"))
                 }
@@ -111,6 +136,19 @@ struct SettingsView: View {
                 }
             } header: {
                 Text(L("Uiterlijk"))
+            }
+
+            Section {
+                Toggle(isOn: $settings.verbergContact) {
+                    SettingsRow(icon: "phone.down.fill", color: .indigo, title: L("Verberg \"Graag contact meldkamer\""))
+                }
+                Toggle(isOn: $settings.verbergTest) {
+                    SettingsRow(icon: "testtube.2", color: .gray, title: L("Verberg testoproepen"))
+                }
+            } header: {
+                Text(L("Meldingen filteren"))
+            } footer: {
+                Text(L("Geldt overal: in de lijst, op de kaart, in widgets, op Apple Watch, Apple TV en CarPlay, en voor je pushmeldingen. Ook bij capcodes die je volgt."))
             }
 
             if lock.isAvailable {
@@ -133,8 +171,25 @@ struct SettingsView: View {
                 } label: {
                     SettingsRow(icon: "star.fill", color: .red, title: L("Schrijf een recensie"), chevron: true)
                 }
-                Link(destination: Config.feedbackMail) {
-                    SettingsRow(icon: "envelope.fill", color: .blue, title: L("Verstuur feedback"), chevron: true)
+                StatusRij()
+                #if os(iOS)
+                if UIApplication.shared.supportsAlternateIcons {
+                    NavigationLink {
+                        AppIcoonKeuze()
+                    } label: {
+                        SettingsRow(icon: "app.badge.fill", color: .red, title: L("App-icoon"))
+                    }
+                }
+                #endif
+                NavigationLink {
+                    ContentPageView(name: "hulp", title: L("Hulp en veelgestelde vragen"))
+                } label: {
+                    SettingsRow(icon: "questionmark.circle.fill", color: .teal, title: L("Hulp en veelgestelde vragen"))
+                }
+                NavigationLink {
+                    AfkortingenView()
+                } label: {
+                    SettingsRow(icon: "character.book.closed.fill", color: .indigo, title: L("Afkortingen"))
                 }
                 NavigationLink {
                     ChangelogView()
@@ -156,13 +211,16 @@ struct SettingsView: View {
                 } label: {
                     SettingsRow(icon: "exclamationmark.shield.fill", color: .orange, title: L("Disclaimer"))
                 }
+                ToestelIDRow()
             } header: {
                 Text(L("Over deze app"))
+            } footer: {
+                Text(L("Heb je een vraag of werkt iets niet? Geef dit toestel-ID door, dan kunnen we jouw toestel terugvinden. Er staat geen naam of telefoonnummer in."))
             }
 
             Section {
                 Link(destination: Config.website) {
-                    SettingsRow(icon: "globe", color: .red, title: "p2000-apeldoorn.nl", chevron: true)
+                    SettingsRow(icon: "globe", color: .red, title: "a-alerts.nl", chevron: true)
                 }
                 Link(destination: Config.whatsapp) {
                     SettingsRow(icon: "message.fill", color: Color(hex: 0x25D366), title: L("WhatsApp-groep"), chevron: true)
@@ -205,12 +263,12 @@ struct SettingsView: View {
                         .font(.system(size: 40))
                         .foregroundStyle(Theme.red)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(account.displayName).font(.headline)
+                        Text(account.displayName).font(AppFont.heading(18, relativeTo: .headline))
                         if let email = account.email, email != account.displayName {
-                            Text(email).font(.caption).foregroundStyle(.secondary)
+                            Text(email).font(AppFont.body(12, .regular, relativeTo: .caption)).foregroundStyle(.secondary)
                         }
                         Label(L("Gesynchroniseerd via iCloud"), systemImage: "icloud.fill")
-                            .font(.caption)
+                            .font(AppFont.body(12, .regular, relativeTo: .caption))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -220,7 +278,7 @@ struct SettingsView: View {
             } else {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(L("Log in met Apple om je instellingen en bewaarde meldingen op al je apparaten gelijk te houden."))
-                        .font(.callout)
+                        .font(AppFont.body(16, .light, relativeTo: .callout))
                         .foregroundStyle(.secondary)
                     SignInWithAppleButton(.signIn) { request in
                         account.configure(request)
@@ -230,7 +288,7 @@ struct SettingsView: View {
                     .frame(height: 46)
                     .signInWithAppleButtonStyle(.black)
                     if let signInError {
-                        Text(signInError).font(.caption).foregroundStyle(.red)
+                        Text(signInError).font(AppFont.body(12, .regular, relativeTo: .caption)).foregroundStyle(.red)
                     }
                 }
                 .padding(.vertical, 4)
@@ -249,7 +307,7 @@ struct SettingsView: View {
 
     private func writeReview() {
         if !Config.appStoreID.isEmpty,
-           let url = URL(string: "https://apps.apple.com/app/id\(Config.appStoreID)?action=write-review") {
+           let url = URL(string: "https://apps.apple.com/nl/app/id\(Config.appStoreID)?action=write-review") {
             openURL(url)
         } else {
             requestReview()
@@ -259,15 +317,14 @@ struct SettingsView: View {
     private var footer: some View {
         VStack(spacing: 6) {
             AppMark(size: 40)
-            Text("© 2026 P2000 Apeldoorn. All rights reserved.")
+            Text(verbatim: "© \(Calendar.current.component(.year, from: .now)) A-Alerts. All rights reserved.")
             HStack(spacing: 4) {
                 Text(L("Made & Powered by"))
                 Link("PixelForges", destination: Config.pixelForges)
             }
             Text(Lf("Versie %@ (%@)", Config.version, Config.build))
-            Link(L("Bron: p2000.page"), destination: Config.source)
         }
-        .font(.caption)
+        .font(AppFont.body(12, .regular, relativeTo: .caption))
         .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity)
         .multilineTextAlignment(.center)
@@ -310,28 +367,27 @@ struct MultiSelectView: View {
     @Binding var selection: Set<String>
     var icon: ((String) -> Dienst?)? = nil
     var footer: String = L("Tip: niets geselecteerd = alles tonen")
+    /// Optional grouping (e.g. "Plaatsen en dorpen" and "Buurtschappen"); the footer goes under the last group.
+    var groups: [(titel: String, opties: [String])]? = nil
 
     var body: some View {
         List {
-            Section {
-                ForEach(options, id: \.self) { option in
-                    Button {
-                        if selection.contains(option) { selection.remove(option) } else { selection.insert(option) }
-                    } label: {
-                        HStack(spacing: 12) {
-                            if let d = icon?(option) { DienstIcon(dienst: d, size: 26) }
-                            Text(label(option)).foregroundStyle(.primary)
-                            Spacer()
-                            if selection.contains(option) {
-                                Image(systemName: "checkmark").foregroundStyle(Theme.red).fontWeight(.semibold)
-                            }
-                        }
-                        .contentShape(Rectangle())
+            if let groups {
+                ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
+                    Section {
+                        rows(group.opties)
+                    } header: {
+                        Text(group.titel)
+                    } footer: {
+                        if index == groups.count - 1 { Text(footer) }
                     }
-                    .buttonStyle(.plain)
                 }
-            } footer: {
-                Text(footer)
+            } else {
+                Section {
+                    rows(options)
+                } footer: {
+                    Text(footer)
+                }
             }
         }
         .navigationTitle(title)
@@ -341,6 +397,28 @@ struct MultiSelectView: View {
                     selection = selection.count == options.count ? [] : Set(options)
                 }
             }
+        }
+    }
+}
+
+extension MultiSelectView {
+    @ViewBuilder
+    fileprivate func rows(_ list: [String]) -> some View {
+        ForEach(list, id: \.self) { option in
+            Button {
+                if selection.contains(option) { selection.remove(option) } else { selection.insert(option) }
+            } label: {
+                HStack(spacing: 12) {
+                    if let d = icon?(option) { DienstIcon(dienst: d, size: 26) }
+                    Text(label(option)).foregroundStyle(.primary)
+                    Spacer()
+                    if selection.contains(option) {
+                        Image(systemName: "checkmark").foregroundStyle(Theme.red).fontWeight(.semibold)
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
     }
 }
@@ -370,7 +448,9 @@ struct FilterSettingsView: View {
             }
             Section {
                 NavigationLink {
-                    MultiSelectView(title: L("Plaatsen"), options: Config.plaatsen, selection: $settings.plaatsen)
+                    MultiSelectView(title: L("Plaatsen"), options: Config.plaatsen, selection: $settings.plaatsen,
+                                    footer: L("Niets geselecteerd = alle plaatsen. Buurtschappen herken je aan de straat van de melding; meldingen zonder straat staan onder de plaats zelf."),
+                                    groups: Config.plaatsGroepen)
                 } label: {
                     LabeledContent(L("Plaatsen"), value: AppSettings.summary(settings.plaatsen) { $0 })
                 }
@@ -389,6 +469,7 @@ struct FilterSettingsView: View {
                     LabeledContent(L("Mijn buurt"), value: settings.radiusEnabled ? Lf("%@ km", settings.radiusKm.formatted(.number.precision(.fractionLength(0...1)))) : L("Uit"))
                 }
             }
+            WaarschuwingFilterSection()
             if settings.listFilterActive {
                 Section {
                     Button(L("Wis alle filters"), role: .destructive) {
@@ -396,6 +477,7 @@ struct FilterSettingsView: View {
                         settings.plaatsen = []
                         settings.prioriteiten = []
                         settings.radiusEnabled = false
+                        settings.waarschuwingFilter = []
                     }
                 }
             }
@@ -416,8 +498,18 @@ struct FilterSettingsView: View {
 
 struct NotificationSettingsView: View {
     @Environment(AppSettings.self) private var settings
+
+    private var waarschuwingSummary: String {
+        var parts: [String] = []
+        if settings.pushNLAlert { parts.append("NL-Alert") }
+        if settings.pushBurgernet { parts.append("Burgernet") }
+        if !settings.pushKnmi.isEmpty { parts.append("KNMI") }
+        return parts.isEmpty ? L("Uit") : parts.joined(separator: ", ")
+    }
     @State private var denied = false
     @State private var testState: TestState = .idle
+    @State private var testFout: String?
+    @State private var diagnose: String?
 
     enum TestState { case idle, sending, sent, failed }
 
@@ -436,7 +528,7 @@ struct NotificationSettingsView: View {
                 }
             } footer: {
                 if denied {
-                    Text(L("Notificaties zijn geweigerd. Zet ze aan via Instellingen › Notificaties › P2000 Apeldoorn."))
+                    Text(L("Notificaties zijn geweigerd. Zet ze aan via Instellingen › Notificaties › A-Alerts."))
                         .foregroundStyle(.red)
                 } else {
                     Text(L("Je krijgt een pushmelding zodra er een nieuwe melding is die bij je keuzes past."))
@@ -444,32 +536,37 @@ struct NotificationSettingsView: View {
             }
 
             if settings.notificationsEnabled {
+                MeldingenUitBanner()
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                ProfielenSection()
+                GrootIncidentSection()
+
+                // Tab Nieuws: liveblog messages from A-Alerts (on) and new police news (off).
                 Section {
-                    NavigationLink {
-                        MultiSelectView(title: L("Plaatsen"), options: Config.plaatsen, selection: $settings.notifPlaatsen,
-                                        footer: L("Kies je plaatsen voor notificaties. Niets geselecteerd = alle plaatsen."))
-                    } label: {
-                        LabeledContent(L("Plaatsen"), value: AppSettings.summary(settings.notifPlaatsen) { $0 })
+                    Toggle(isOn: $settings.pushNieuwsLiveblog) {
+                        SettingsRow(icon: "dot.radiowaves.left.and.right", color: .red, title: L("Liveblogs"))
                     }
-                    NavigationLink {
-                        MultiSelectView(title: L("Disciplines"), options: Dienst.selectable.map(\.rawValue),
-                                        label: { Dienst(rawValue: $0)?.label ?? $0 }, selection: $settings.notifDiensten,
-                                        icon: { Dienst(rawValue: $0) })
-                    } label: {
-                        LabeledContent(L("Disciplines"), value: AppSettings.summary(settings.notifDiensten) { Dienst(rawValue: $0)?.label ?? $0 })
+                    Toggle(isOn: $settings.pushNieuwsPolitie) {
+                        SettingsRow(icon: "newspaper.fill", color: .blue, title: L("Politienieuws"))
                     }
-                    NavigationLink {
-                        MultiSelectView(title: L("Prioriteit"), options: Config.prioriteiten, selection: $settings.notifPrioriteiten)
-                    } label: {
-                        LabeledContent(L("Prioriteit"), value: AppSettings.summary(settings.notifPrioriteiten) { $0 })
+                    Toggle(isOn: $settings.pushNieuwsRegio) {
+                        SettingsRow(icon: "light.beacon.max.fill", color: .red, title: "112 Nieuws")
                     }
+                } header: {
+                    Text(L("Nieuws"))
+                } footer: {
+                    Text(L("Liveblogs: een pushmelding als A-Alerts een bericht toevoegt aan een liveblog van een melding die je volgt. Politienieuws: nieuwe berichten van de politie over je plaatsen. 112 Nieuws: nieuwe artikelen van 112nieuws.net over je plaatsen."))
+                }
+
+                Section {
                     NavigationLink {
                         RadiusSettingsView()
                     } label: {
                         LabeledContent(L("Mijn buurt"), value: settings.radiusEnabled ? Lf("%@ km", settings.radiusKm.formatted(.number.precision(.fractionLength(0...1)))) : L("Uit"))
                     }
-                } header: {
-                    Text(L("Waarvoor"))
+                } footer: {
+                    Text(L("Met Mijn buurt krijg je voor alle profielen alleen meldingen binnen de gekozen afstand."))
                 }
 
                 Section {
@@ -493,7 +590,9 @@ struct NotificationSettingsView: View {
                     Button {
                         Task {
                             testState = .sending
-                            testState = await PushManager.sendTest() ? .sent : .failed
+                            testFout = await PushManager.sendTest()
+                            diagnose = await PushManager.diagnose()
+                            testState = testFout == nil ? .sent : .failed
                         }
                     } label: {
                         HStack {
@@ -506,9 +605,16 @@ struct NotificationSettingsView: View {
                     .buttonStyle(.plain)
                     .disabled(testState == .sending)
                 } footer: {
-                    if testState == .failed {
-                        Text(L("De testmelding kon niet worden verstuurd. Controleer je internetverbinding en probeer het later opnieuw."))
+                  VStack(alignment: .leading, spacing: 4) {
+                    if let diagnose, testState != .idle, testState != .sending {
+                        Text(diagnose).font(.caption.monospaced())
                     }
+                    if testState == .failed {
+                        Text(testFout ?? L("De testmelding kon niet worden verstuurd. Controleer je internetverbinding en probeer het later opnieuw."))
+                    } else if testState == .sent {
+                        Text(L("Verstuurd. Zie je niets binnen een halve minuut? Kijk dan bij Instellingen › Meldingen › A-Alerts of meldingen en banners aanstaan, en of een focus aanstaat."))
+                    }
+                  }
                 }
             }
         }
@@ -523,5 +629,36 @@ struct NotificationSettingsView: View {
             let c = Calendar.current.dateComponents([.hour, .minute], from: date)
             minutes.wrappedValue = (c.hour ?? 0) * 60 + (c.minute ?? 0)
         }
+    }
+}
+
+
+/// Followed capcodes (star in an alert): push and list also outside places, radius and profiles.
+struct VolgCapcodesView: View {
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        List {
+            if settings.volgCapcodes.isEmpty {
+                ContentUnavailableView(L("Nog geen capcodes gevolgd"), systemImage: "star",
+                                       description: Text(L("Open een melding en tik bij Capcodes op de ster van een eenheid, bijvoorbeeld je eigen kazerne.")))
+                    .listRowBackground(Color.clear)
+            } else {
+                Section {
+                    ForEach(settings.volgCapcodes.sorted { $0.value < $1.value }, id: \.key) { code, naam in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(naam).font(AppFont.body(15, .medium))
+                            Text(code).font(.system(size: 13, weight: .semibold, design: .monospaced)).foregroundStyle(.secondary)
+                        }
+                        .swipeActions {
+                            Button(L("Niet meer volgen"), role: .destructive) { settings.volgCapcodes[code] = nil }
+                        }
+                    }
+                } footer: {
+                    Text(L("Je krijgt een melding en ziet de melding in de lijst als een van deze capcodes wordt opgeroepen, ook buiten je plaatsen, straal en profielen. De stille modus geldt wel."))
+                }
+            }
+        }
+        .navigationTitle(L("Gevolgde capcodes"))
     }
 }

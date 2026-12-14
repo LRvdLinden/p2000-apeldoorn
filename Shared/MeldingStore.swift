@@ -12,9 +12,24 @@ final class MeldingStore {
     static let shared = MeldingStore()
 
     private(set) var meldingen: [Melding] = []
+    /// Alerts of an opened incident that the server knows but the list does not hold (any more).
+    private(set) var incidentExtra: [Melding] = []
+    /// The list plus those extra alerts: what the timeline of an alert is built from.
+    var metVerloop: [Melding] {
+        incidentExtra.isEmpty ? meldingen : meldingen + incidentExtra.filter { e in !meldingen.contains { $0.guid == e.guid } }
+    }
+    /// Asks the server for every alert of the incident of this alert.
+    func laadVerloop(_ m: Melding) async {
+        guard m.incident != nil else { return }
+        let alle = await P2000API.shared.verloop(guid: m.guid)
+        let nieuw = alle.filter { a in !meldingen.contains { $0.guid == a.guid } && !incidentExtra.contains { $0.guid == a.guid } }
+        if !nieuw.isEmpty { incidentExtra = Array((incidentExtra + nieuw).suffix(80)) }
+    }
     private(set) var lastUpdated: Date?
     private(set) var isLoading = false
     private(set) var isOnline = true
+    /// One failed poll is not "offline" yet (a short network blip); two in a row are.
+    @ObservationIgnored private var mislukt = 0
     private(set) var errorMessage: String?
 
     /// Called with alerts that arrived since the previous refresh (used for local notifications on macOS).
@@ -32,9 +47,27 @@ final class MeldingStore {
 
     // MARK: - Loading
 
-    /// Fetches the latest alerts from the app's own API.
-    func refresh() async {
-        guard !isLoading else { return }
+    @ObservationIgnored private var bezig: Task<Void, Never>?
+
+    /// Fetches the latest alerts from the app's own API. A refresh that is already running is awaited instead of
+    /// skipped; with `opnieuw` it is cancelled and a new one starts. That matters when the app comes back: a request
+    /// from before the app went to the background can still hang there (dead connection, up to the 20 s timeout),
+    /// and the timeline then stayed on the old list until a pull to refresh.
+    func refresh(opnieuw: Bool = false) async {
+        if let bezig {
+            if !opnieuw { await bezig.value; return }
+            bezig.cancel()
+        }
+        let taak: Task<Void, Never> = Task { @MainActor [weak self] in
+            guard let self else { return }
+            await self.haal()
+        }
+        bezig = taak
+        await taak.value
+        if bezig == taak { bezig = nil }
+    }
+
+    private func haal() async {
         isLoading = true
         defer { isLoading = false }
         do {
@@ -44,6 +77,7 @@ final class MeldingStore {
             knownIDs.formUnion(fresh.map(\.guid))
             lastUpdated = .now
             isOnline = true
+            mislukt = 0
             errorMessage = nil
             saveCache()
             if !newOnes.isEmpty { onNew?(newOnes) }
@@ -54,7 +88,10 @@ final class MeldingStore {
             }
             #endif
         } catch {
-            isOnline = false
+            // Cancelled because a new refresh took over (app back in the foreground): not a failure.
+            if Task.isCancelled || (error as? URLError)?.code == .cancelled { return }
+            mislukt += 1
+            if mislukt >= 2 || meldingen.isEmpty { isOnline = false }
             errorMessage = error.localizedDescription
         }
     }
@@ -63,8 +100,11 @@ final class MeldingStore {
     func startPolling() {
         pollTask?.cancel()
         pollTask = Task { [weak self] in
+            // First round right away and fresh: never wait for a request left over from the background.
+            var eerste = true
             while !Task.isCancelled {
-                await self?.refresh()
+                await self?.refresh(opnieuw: eerste)
+                eerste = false
                 try? await Task.sleep(for: .seconds(15))
             }
         }
@@ -73,6 +113,8 @@ final class MeldingStore {
     func stopPolling() {
         pollTask?.cancel()
         pollTask = nil
+        bezig?.cancel()
+        bezig = nil
     }
 
     /// Finds an alert (e.g. from a push notification), fetching it if it is not in the list.
@@ -90,17 +132,20 @@ final class MeldingStore {
     /// Alerts stay on the timeline for 24 hours.
     nonisolated static let timelineWindow: TimeInterval = 24 * 60 * 60
 
-    func filtered(_ settings: AppSettings, search: String = "", onlyBewaard: Bool = false) -> [Melding] {
+    /// `buitenFilters`: while searching, also find alerts that the list filters would hide.
+    func filtered(_ settings: AppSettings, search: String = "", onlyBewaard: Bool = false, buitenFilters: Bool = false) -> [Melding] {
         let q = search.trimmingCharacters(in: .whitespaces).lowercased()
         let cutoff = Date.now.addingTimeInterval(-Self.timelineWindow)
         return meldingen.filter { m in
             if onlyBewaard { return settings.bewaard.contains(m.guid) }
             // The timeline only shows the last 24 hours.
             guard m.datum >= cutoff else { return false }
-            guard settings.matchesList(m) else { return false }
-            if settings.hideRead && settings.isRead(m) { return false }
+            // A followed capcode is always shown, also outside the list filters.
+            let alles = buitenFilters && !q.isEmpty
+            guard alles || ((settings.matchesList(m) || settings.volgtCapcode(m)) && !settings.isVerborgenSoort(m)) else { return false }
+            if !alles && settings.hideRead && settings.isRead(m) { return false }
             guard !q.isEmpty else { return true }
-            return [m.title, m.stad ?? "", m.locatie ?? "", m.categorie ?? "", m.capcode ?? "", m.fullMelding ?? ""]
+            return ([m.title, m.stad ?? "", m.locatie ?? "", m.categorie ?? "", m.capcode ?? "", m.fullMelding ?? ""] + m.eenheden.flatMap { [$0.code ?? "", $0.naam ?? ""] })
                 .contains { $0.lowercased().contains(q) }
         }
     }

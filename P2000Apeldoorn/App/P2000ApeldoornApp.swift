@@ -18,17 +18,20 @@ struct P2000ApeldoornApp: App {
 
     init() {
         AppFont.register()
+        AppFont.applyAppearance()
     }
 
     var body: some Scene {
         WindowGroup {
             RootView()
+                .modifier(MinVersieWacht())
                 .environment(store)
                 .environment(settings)
                 .environment(account)
                 .environment(lock)
                 .environment(location)
                 .environment(router)
+                .environment(WaarschuwingStore.shared)
                 .preferredColorScheme(colorScheme)
                 .tint(Theme.red)
         }
@@ -51,6 +54,7 @@ struct P2000ApeldoornApp: App {
                 .environment(lock)
                 .environment(location)
                 .environment(router)
+                .environment(WaarschuwingStore.shared)
                 .frame(width: 520, height: 640)
                 .preferredColorScheme(colorScheme)
                 .tint(Theme.red)
@@ -74,12 +78,37 @@ final class Router {
     static let shared = Router()
 
     enum Destination: String, Hashable, CaseIterable {
-        case pager, kaart, statistieken, instellingen
+        case pager, kaart, nieuws, statistieken, instellingen
     }
 
     var tab: Destination = .pager
     /// Alert opened from a push notification or the map.
     var presented: Melding?
+    /// NL-Alert, Burgernet or KNMI warning opened from a push notification or a link.
+    var presentedWaarschuwing: WaarschuwingRef?
+    /// Helicopter to follow on the map ("Volg Lifeliner 3 op de kaart" on an alert).
+    var volgHeli: String?
+
+    func volg(heli id: String) {
+        presented = nil
+        volgHeli = id
+        tab = .kaart
+    }
+
+    /// News item to open in the tab Nieuws (push, share link).
+    var nieuwsOpen: String?
+
+    func openNieuws(id: String) {
+        presented = nil
+        presentedWaarschuwing = nil
+        tab = .nieuws
+        nieuwsOpen = id
+    }
+
+    func openWaarschuwing(id: String) {
+        tab = .pager
+        presentedWaarschuwing = WaarschuwingRef(id: id)
+    }
 
     func open(guid: String) {
         Task {
@@ -97,6 +126,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         MainActor.assumeIsolated {
             PushManager.openMelding = { Router.shared.open(guid: $0) }
+            PushManager.openWaarschuwing = { Router.shared.openWaarschuwing(id: $0) }
+            PushManager.openNieuws = { Router.shared.openNieuws(id: $0) }
             PushManager.start()
             ReviewManager.registerLaunch()
         }
@@ -109,6 +140,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
         print("APNs registration failed:", error.localizedDescription)
+        let text = error.localizedDescription
+        MainActor.assumeIsolated { PushManager.registrationError = text; PushManager.didFail() }
     }
 }
 #elseif os(macOS)
@@ -116,6 +149,8 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         MainActor.assumeIsolated {
             PushManager.openMelding = { Router.shared.open(guid: $0) }
+            PushManager.openWaarschuwing = { Router.shared.openWaarschuwing(id: $0) }
+            PushManager.openNieuws = { Router.shared.openNieuws(id: $0) }
             PushManager.start()
             ReviewManager.registerLaunch()
         }
@@ -127,8 +162,15 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
 
     func application(_ application: NSApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
         print("APNs registration failed:", error.localizedDescription)
+        let text = error.localizedDescription
+        MainActor.assumeIsolated { PushManager.registrationError = text; PushManager.didFail() }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }
 #endif
+
+/// Identifiable wrapper so a warning id can drive a sheet.
+struct WaarschuwingRef: Identifiable, Hashable {
+    let id: String
+}

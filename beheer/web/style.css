@@ -71,7 +71,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .row .grow { flex: 1; min-width: 0; }
 .row small { color: var(--muted); }
 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-.ok { color: var(--green); } .warn { color: var(--orange); }
+.ok { color: var(--green); } .warn { color: var(--orange); } span.blue { color: var(--blue); }
 .bar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; margin-top: 4px; }
 .bar > div { height: 100%; background: var(--red); border-radius: 3px; }
 svg.chart { width: 100%; height: auto; display: block; }
@@ -95,6 +95,7 @@ svg.chart .grid { stroke: var(--line); }
 .tag { display: inline-block; font-size: .7rem; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: rgba(220,38,38,.12); color: var(--red); margin-right: 4px; }
 .tag.blue { background: rgba(59,130,246,.15); color: var(--blue); }
 .tag.orange { background: rgba(245,158,11,.15); color: var(--orange); }
+.tag.red { background: rgba(220,38,38,.15); color: #DC2626; }
 
 /* forms */
 .form { display: grid; gap: 12px; max-width: 720px; }
@@ -112,3 +113,14 @@ textarea.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; fon
 .modal-card h2 { margin-top: 0; }
 .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
 .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #111; color: #fff; padding: 10px 16px; border-radius: 12px; z-index: 60; }
+
+/* A-Alerts pager icons */
+.dicon { width: 22px; height: 22px; object-fit: contain; vertical-align: middle; flex: none; }
+.ico .dicon { width: 26px; height: 26px; }
+/* Widgets: code to copy and the list of sites. */
+pre.code { background: #111; color: #e6e6e6; border-radius: 12px; padding: 12px 14px; font: .82rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; word-break: break-all; margin: 0 0 8px; }
+table.tabel { width: 100%; border-collapse: collapse; font-size: .9rem; }
+table.tabel th, table.tabel td { text-align: left; padding: 8px 6px; border-top: 1px solid var(--line, rgba(0,0,0,.08)); }
+table.tabel th { color: var(--muted, #6b7280); font-weight: 600; font-size: .78rem; border-top: 0; }
+@media (max-width: 700px) { table.tabel th:nth-child(3), table.tabel td:nth-child(3) { display: none; } }
+.tag.green { background: rgba(22,163,74,.15); color: #16A34A; }

@@ -1,4 +1,4 @@
-/* P2000 Apeldoorn – meldkamer (control-room) view, built for a big screen */
+/* A-Alerts – meldkamer (control-room) view, built for a big screen */
 html, body.mk { height: 100%; }
 body.mk {
   --bg: #0b0b0f; --surface: rgba(28, 28, 36, .78); --surface-2: rgba(255,255,255,.06); --line: rgba(255,255,255,.09);
@@ -129,3 +129,54 @@ body.mk {
   .tile b { font-size: 1.5em; }
   .tile small { font-size: .7em; }
 }
+
+/* A-Alerts */
+.knmi-bar { display: grid; gap: 8px; margin-bottom: 12px; }
+.knmi-bar:empty { display: none; }
+.knmi { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 16px; background: var(--c); color: var(--on); text-decoration: none; }
+.knmi img { width: 30px; height: 30px; border-radius: 8px; }
+.knmi span { display: grid; min-width: 0; }
+.knmi small { opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row.warn > img { border-radius: 9px; }
+.row.warn.ended { opacity: .65; }
+.heli-marker { display: grid; justify-items: center; gap: 2px; transform: translateY(-50%); }
+.heli-marker img { width: 96px; height: auto; filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); }
+.heli-marker span { font-size: .75rem; font-weight: 700; padding: 1px 7px; border-radius: 8px; background: rgba(20,20,26,.85); color: #fff; }
+.warn-marker img { width: 40px; }
+.row.warn.ended > img { filter: grayscale(1); }
+
+/* Map layers and helicopters in the air (like Apple TV). */
+.lagen[hidden] { display: none; }
+.chips { pointer-events: auto; }
+.chip.pijl { font: inherit; font-weight: 700; color: #fff; border: 0; cursor: pointer; }
+.lagen { display: flex; gap: .4em; flex-wrap: wrap; margin-left: auto; pointer-events: auto; }
+.laag { font: inherit; font-size: .82em; font-weight: 700; color: var(--muted); padding: .35em .8em; border-radius: 999px; border: 1px solid rgba(255,255,255,.12);
+  background: rgba(20,20,26,.72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); cursor: pointer; }
+.laag.on { color: #fff; border-color: rgba(255,255,255,.4); }
+.helis { position: absolute; right: 1.1em; bottom: 1.1em; z-index: 5; display: grid; gap: .4em; min-width: 14em; }
+.helis[hidden] { display: none; }
+.heli-row { display: flex; align-items: center; gap: .6em; padding: .45em .8em; border-radius: .8em; background: rgba(20,20,26,.78); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.heli-row img { width: 2.6em; height: 1.6em; object-fit: contain; }
+.heli-row span { display: grid; line-height: 1.2; }
+.heli-row small { color: var(--muted); font-size: .8em; }
+@media (max-width: 700px) { .helis { display: none; } }
+.heli-row .dest { color: #fff; font-weight: 600; }
+.chip.heli-chip img { width: 44px; object-fit: contain; }
+
+/* KNMI weather codes on the map */
+.map-knmi { flex-basis: 100%; display: flex; gap: .5em; flex-wrap: wrap; }
+.map-knmi:empty { display: none; }
+.mk-code { pointer-events: auto; display: inline-flex; align-items: center; gap: .45em; padding: .45em .9em; border-radius: 999px; background: var(--c); color: var(--on); text-decoration: none; font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+.mk-code img { width: 1.4em; height: 1.4em; border-radius: 6px; }
+.mk-code small { font-weight: 600; opacity: .85; }
+
+/* travel times A1 / A50 on the map */
+.map-rt { flex-basis: 100%; display: flex; gap: .5em; flex-wrap: wrap; align-items: center; }
+.map-rt:empty { display: none; }
+.map-rt .rt-kop { font-size: 1.2em; }
+.map-rt .rt { pointer-events: auto; display: inline-flex; align-items: center; gap: .45em; padding: .45em .9em; border-radius: 999px; background: rgba(20,22,28,.78); backdrop-filter: blur(12px); font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+.map-rt .rt i { width: .7em; height: .7em; border-radius: 50%; background: var(--rc); }
+.map-rt .rt b { font-variant-numeric: tabular-nums; }
+.map-rt .rt em { font-style: normal; font-weight: 800; color: var(--rc); font-variant-numeric: tabular-nums; }
+
+.lg-kop { align-self: center; font-size: .62rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; opacity: .6; padding: 0 2px 0 8px; }

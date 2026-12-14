@@ -1,6 +1,6 @@
 import Foundation
 
-/// Client for the beheer part of the P2000 Apeldoorn API (/v1/beheer/…).
+/// Client for the beheer part of the A-Alerts API (/v1/beheer/…).
 struct BeheerAPI: Sendable {
     static let shared = BeheerAPI()
 
@@ -8,7 +8,7 @@ struct BeheerAPI: Sendable {
         if let s = Bundle.main.object(forInfoDictionaryKey: "P2000APIURL") as? String, let url = URL(string: s), url.host != nil {
             return url
         }
-        return URL(string: "https://p2000-apeldoorn-api.lrvdlinden.workers.dev")!
+        return URL(string: "https://api.a-alerts.nl")!
     }
 
     enum APIError: LocalizedError {
@@ -56,6 +56,16 @@ struct BeheerAPI: Sendable {
 
     private func get<T: Decodable>(_ path: String, query: [String: String] = [:], token: String) async throws -> T {
         try JSONDecoder().decode(T.self, from: try await request("GET", path, query: query, token: token))
+    }
+
+    /// GET and decode (used by the A-Alerts views).
+    func getJSON<T: Decodable>(_ path: String, query: [String: String] = [:], token: String) async throws -> T {
+        try await get(path, query: query, token: token)
+    }
+
+    /// PATCH/PUT/POST with a JSON body and decode the answer.
+    func sendJSON<T: Decodable>(_ method: String, _ path: String, body: Encodable, token: String) async throws -> T {
+        try JSONDecoder().decode(T.self, from: try await request(method, path, body: body, token: token))
     }
 
     // MARK: Session
@@ -113,7 +123,8 @@ struct BeheerAPI: Sendable {
         _ = try await request("PUT", "v1/beheer/content/changelog", body: entries, token: token)
     }
 
-    struct DeviceRequest: Encodable { let token: String; let environment: String; let platform: String }
+    /// `bronnen`: pushmeldingen bij een storing van NL-Alert, Burgernet of KNMI (A-Alerts).
+    struct DeviceRequest: Encodable { let token: String; let environment: String; let platform: String; var bronnen: Bool = true }
     func registerDevice(_ d: DeviceRequest, token: String) async throws {
         _ = try await request("POST", "v1/beheer/devices", body: d, token: token)
     }

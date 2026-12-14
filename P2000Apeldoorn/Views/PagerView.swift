@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// The "Pager" timeline, like the home screen of p2000-apeldoorn.nl.
+/// The "Pager" timeline, like the home screen of a-alerts.nl.
 struct PagerView: View {
     @Environment(MeldingStore.self) private var store
     @Environment(AppSettings.self) private var settings
     @Environment(LocationManager.self) private var location
+    @Environment(WaarschuwingStore.self) private var warnings
 
     enum Scope: String, CaseIterable, Identifiable {
         case alle, bewaard
@@ -13,26 +14,86 @@ struct PagerView: View {
     }
 
     @State private var search = ""
+    /// While searching: also find alerts outside the list filters.
+    @AppStorage("zoekBuitenFilters") private var zoekBuitenFilters = false
     @State private var scope: Scope = .alle
     @State private var selection: String?
     @State private var showFilters = false
 
     private var list: [Melding] {
-        store.filtered(settings, search: search, onlyBewaard: scope == .bewaard)
+        store.filtered(settings, search: search, onlyBewaard: scope == .bewaard, buitenFilters: zoekBuitenFilters)
     }
+
+    /// P2000 alerts with NL-Alert and Burgernet in between, newest first (bewaard: alerts only).
+    private var items: [PagerItem] {
+        var all = list.map(PagerItem.melding)
+        if scope == .alle { all += warnings.pager(settings, search: search).map(PagerItem.waarschuwing) }
+        return all.sorted { $0.date > $1.date }
+    }
+
+    /// Viewed alerts that are hidden now ("Verberg bekeken meldingen").
+    private var verborgen: Int { store.meldingen.filter { settings.isRead($0) }.count }
+
+    private var bijRij: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(L("Je bent helemaal bij")).font(AppFont.body(15, .semibold))
+                Text(Lf("%lld bekeken meldingen verborgen", verborgen)).font(AppFont.body(12)).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button(L("Toon")) { settings.hideRead = false }.font(AppFont.body(14, .semibold))
+        }
+        .listRowBackground(Color.clear)
+    }
+
+    private var knmi: [Waarschuwing] { scope == .alle ? warnings.knmiBanner(settings) : [] }
 
     var body: some View {
         NavigationSplitView {
             content
-                .navigationTitle("P2000 Apeldoorn")
+                .navigationTitle(scope == .bewaard ? Text(L("Bewaard")) : Text(verbatim: "A-Alerts"))
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
                 #endif
                 .searchable(text: $search, prompt: L("Zoek op plaats, straat of capcode"))
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if !search.isEmpty && scope == .alle {
+                        Toggle(L("Zoek ook buiten mijn filters"), isOn: $zoekBuitenFilters)
+                            .font(.footnote)
+                            .padding(.horizontal, 16).padding(.vertical, 6)
+                            .background(.bar)
+                    }
+                }
                 .refreshable {
-                    await store.refresh()
+                    await store.refresh(opnieuw: true)
                 }
                 .toolbar {
+                    // Saved alerts behind a button top left; from there back to all alerts.
+                    ToolbarItem(placement: .navigation) {
+                        if scope == .bewaard {
+                            Button {
+                                withAnimation { scope = .alle }
+                            } label: {
+                                Label(L("Pager"), systemImage: "chevron.left").labelStyle(.titleAndIcon)
+                            }
+                            .accessibilityLabel(L("Terug naar alle meldingen"))
+                        } else {
+                            Button {
+                                withAnimation { scope = .bewaard }
+                            } label: {
+                                Label(L("Bewaard"), systemImage: settings.bewaard.isEmpty ? "bookmark" : "bookmark.fill")
+                            }
+                            .accessibilityLabel(L("Bewaarde meldingen"))
+                        }
+                    }
+                    ToolbarItem(placement: .primaryAction) {
+                        // Quick switch: hide viewed alerts.
+                        Button { withAnimation { settings.hideRead.toggle() } } label: {
+                            Label(settings.hideRead ? L("Toon bekeken meldingen") : L("Verberg bekeken meldingen"),
+                                  systemImage: settings.hideRead ? "eye.slash.circle.fill" : "eye.circle")
+                        }
+                    }
                     ToolbarItem(placement: .primaryAction) {
                         Button {
                             showFilters = true
@@ -49,8 +110,26 @@ struct PagerView: View {
                         #endif
                 }
                 .navigationSplitViewColumnWidth(min: 340, ideal: 400, max: 520)
+                #if os(macOS)
+                // Where the list ends in the window: the detail page starts there (MacDetailRand).
+                .background(GeometryReader { g in
+                    Color.clear.onChange(of: g.frame(in: .global).maxX, initial: true) { _, x in MacIndeling.shared.lijstRand = x }
+                })
+                #endif
+                #if DEBUG
+                // Screenshots (CI): -AAlertsKies <guid> selects that alert, so the detail column is in the picture.
+                .onAppear {
+                    let args = ProcessInfo.processInfo.arguments
+                    if let i = args.firstIndex(of: "-AAlertsKies"), i + 1 < args.count { selection = args[i + 1] }
+                }
+                #endif
         } detail: {
-            if let selection, let melding = store.meldingen.first(where: { $0.guid == selection }) {
+            if let selection, selection.hasPrefix("w:") {
+                NavigationStack {
+                    WaarschuwingDetailView(id: String(selection.dropFirst(2)))
+                }
+                .id(selection)
+            } else if let selection, let melding = store.meldingen.first(where: { $0.guid == selection }) {
                 NavigationStack {
                     MeldingDetailView(melding: melding)
                 }
@@ -70,27 +149,25 @@ struct PagerView: View {
                 StatusHeader()
                     .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
                     .listRowBackground(Color.clear)
+                MeldingenUitBanner()
+                    .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
+                    .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
-                Picker(L("Weergave"), selection: $scope) {
-                    ForEach(Scope.allCases) { Text($0.label).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-                if settings.listFilterActive && scope == .alle {
-                    ActiveFilterBar(showFilters: $showFilters)
+                    .listRowSeparator(.hidden)
+                if !knmi.isEmpty {
+                    KnmiBanner(items: knmi) { selection = $0.selectionTag }
+                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                 }
             }
 
-            if list.isEmpty {
+            if items.isEmpty {
                 emptyState
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             } else if settings.groupByDay {
-                ForEach(MeldingStore.groupedByDay(list), id: \.day) { group in
+                ForEach(PagerItem.groupedByDay(items), id: \.day) { group in
                     Section {
                         rows(group.items)
                     } header: {
@@ -98,7 +175,12 @@ struct PagerView: View {
                     }
                 }
             } else {
-                Section { rows(list) }
+                Section { rows(items) }
+            }
+
+            // Viewed alerts hidden: "you are all caught up", with a way to show them again.
+            if settings.hideRead && scope == .alle && verborgen > 0 && !items.isEmpty {
+                Section { bijRij }
             }
 
             Section {
@@ -112,11 +194,27 @@ struct PagerView: View {
         #else
         .listStyle(.inset)
         #endif
-        .animation(.default, value: list.map(\.guid))
+        .animation(.default, value: items.map(\.id))
     }
 
-    private func rows(_ items: [Melding]) -> some View {
-        ForEach(items) { m in
+    private func rows(_ items: [PagerItem]) -> some View {
+        ForEach(items) { item in
+            switch item {
+            case .melding(let m): meldingRow(m)
+            case .waarschuwing(let w):
+                WaarschuwingRow(waarschuwing: w)
+                    .tag(w.selectionTag)
+                    .contextMenu {
+                        if let link = w.link, let url = URL(string: link) {
+                            Link(destination: url) { Label(L("Bekijk de officiële bron"), systemImage: "safari") }
+                        }
+                    }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func meldingRow(_ m: Melding) -> some View {
             MeldingRow(melding: m, distance: location.distance(to: m), bewaard: settings.bewaard.contains(m.guid),
                        gelezen: settings.isRead(m))
                 .tag(m.guid)
@@ -137,16 +235,20 @@ struct PagerView: View {
                               systemImage: "bookmark")
                     }
                     ShareLink(item: m.shareText) { Label(L("Deel"), systemImage: "square.and.arrow.up") }
-                    if let link = m.link, let url = URL(string: link) {
-                        Link(destination: url) { Label(L("Bekijk op p2000.page"), systemImage: "safari") }
-                    }
                 }
-        }
     }
 
     @ViewBuilder
     private var emptyState: some View {
-        if store.meldingen.isEmpty && store.isLoading {
+        if settings.hideRead && scope == .alle && search.isEmpty && verborgen > 0 {
+            ContentUnavailableView {
+                Label(L("Je bent helemaal bij"), systemImage: "checkmark.circle")
+            } description: {
+                Text(Lf("Je hebt alle %lld meldingen al bekeken. Nieuwe meldingen verschijnen hier vanzelf.", verborgen))
+            } actions: {
+                Button(L("Toon bekeken meldingen")) { settings.hideRead = false }
+            }
+        } else if store.meldingen.isEmpty && store.isLoading {
             HStack {
                 Spacer()
                 ProgressView(L("Meldingen laden..."))
@@ -168,11 +270,8 @@ struct PagerView: View {
         VStack(spacing: 6) {
             Text(L("Niet alle meldingen van politie en ambulance staan in de app, omdat deze niet altijd via het P2000-netwerk worden verstuurd."))
                 .multilineTextAlignment(.center)
-            Link(destination: Config.source) {
-                Text(L("Bron: p2000.page"))
-            }
         }
-        .font(.caption)
+        .font(AppFont.body(12, .regular, relativeTo: .caption))
         .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
@@ -190,17 +289,17 @@ struct StatusHeader: View {
             HStack(spacing: 12) {
                 AppMark(size: 46)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("P2000 Apeldoorn")
-                        .font(.headline.weight(.black))
+                    Text(verbatim: "A-Alerts")
+                        .font(AppFont.heading(18, relativeTo: .headline))
                     HStack(spacing: 6) {
                         LiveDot(online: store.isOnline)
                         Text(store.isOnline ? L("Online") : L("Offline"))
-                            .font(.caption.weight(.semibold))
+                            .font(AppFont.body(12, .semibold, relativeTo: .caption))
                             .foregroundStyle(store.isOnline ? Theme.online : Theme.red)
                         if let updated = store.lastUpdated {
                             TimelineView(.periodic(from: .now, by: 15)) { ctx in
                                 Text("· " + Lf("bijgewerkt %@", Fmt.agoShort(updated, now: ctx.date)))
-                                    .font(.caption)
+                                    .font(AppFont.body(12, .regular, relativeTo: .caption))
                                     .foregroundStyle(.secondary)
                             }
                         }
@@ -210,9 +309,9 @@ struct StatusHeader: View {
                 TimelineView(.periodic(from: .now, by: 1)) { ctx in
                     VStack(alignment: .trailing, spacing: 0) {
                         Text(ctx.date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).second(.twoDigits)))
-                            .font(.title3.weight(.bold).monospacedDigit())
+                            .font(AppFont.heading(20, relativeTo: .title3).monospacedDigit())
                         Text(ctx.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
-                            .font(.caption2)
+                            .font(AppFont.body(11, .regular, relativeTo: .caption2))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -247,10 +346,10 @@ struct TodayStrip: View {
                     .frame(height: 18)
             }
             Text("\(value)")
-                .font(.headline.monospacedDigit())
+                .font(AppFont.heading(18, relativeTo: .headline).monospacedDigit())
                 .contentTransition(.numericText())
             Text(label)
-                .font(.system(size: 9, weight: .semibold))
+                .font(AppFont.body(9, .semibold))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -262,40 +361,6 @@ struct TodayStrip: View {
     }
 }
 
-struct ActiveFilterBar: View {
-    @Environment(AppSettings.self) private var settings
-    @Binding var showFilters: Bool
-
-    var body: some View {
-        HStack {
-            Image(systemName: "line.3.horizontal.decrease")
-            Text(summary).lineLimit(1)
-            Spacer()
-            Button(L("Wis")) {
-                settings.diensten = []
-                settings.plaatsen = []
-                settings.prioriteiten = []
-                settings.radiusEnabled = false
-            }
-            .font(.callout.weight(.semibold))
-        }
-        .font(.callout)
-        .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(Theme.red.opacity(0.12), in: Capsule())
-        .contentShape(Capsule())
-        .onTapGesture { showFilters = true }
-    }
-
-    private var summary: String {
-        var parts: [String] = []
-        if !settings.diensten.isEmpty { parts.append(settings.diensten.compactMap { Dienst(rawValue: $0)?.label }.sorted().joined(separator: ", ")) }
-        if !settings.plaatsen.isEmpty { parts.append(Lf("%lld plaatsen", settings.plaatsen.count)) }
-        if !settings.prioriteiten.isEmpty { parts.append(settings.prioriteiten.sorted().joined(separator: ", ")) }
-        if settings.radiusActive { parts.append(Lf("binnen %@ km", settings.radiusKm.formatted(.number.precision(.fractionLength(0...1))))) }
-        return parts.joined(separator: " · ")
-    }
-}
-
 // MARK: - Row
 
 struct MeldingRow: View {
@@ -304,17 +369,24 @@ struct MeldingRow: View {
     var bewaard = false
     /// Opened before → shown greyed out (like the website).
     var gelezen = false
+    /// Round map marker instead of the square artwork (the card on the map).
+    var rond = false
+    /// Mac: the selected row has the accent colour behind it; then nothing is greyed out and the coloured line turns white.
+    @Environment(\.backgroundProminence) private var prominentie
+    private var gekozen: Bool { prominentie == .increased }
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            DienstIcon(dienst: melding.dienst, size: 38)
+            Group {
+                if rond { DienstMarker(dienst: melding.dienst, size: 46) } else { DienstIcon(dienst: melding.dienst, size: 38) }
+            }
                 .padding(.top, 2)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     TimelineView(.periodic(from: .now, by: 30)) { ctx in
                         Text("\(Fmt.ago(melding.datum, now: ctx.date)) - \(Fmt.time(melding.datum))")
                     }
-                    .font(.caption)
+                    .font(AppFont.body(12, .regular, relativeTo: .caption))
                     .foregroundStyle(.secondary)
                     Spacer(minLength: 4)
                     if bewaard {
@@ -323,12 +395,12 @@ struct MeldingRow: View {
                     if melding.views > 0 {
                         Label("\(melding.views)x", systemImage: "eye")
                             .labelStyle(.titleAndIcon)
-                            .font(.caption2.weight(.semibold))
+                            .font(AppFont.body(11, .semibold, relativeTo: .caption2))
                             .foregroundStyle(.secondary)
                     }
                 }
                 Text(melding.title)
-                    .font(.subheadline.weight(.bold))
+                    .font(AppFont.body(15, .bold, relativeTo: .subheadline))
                     .foregroundStyle(.primary)
                     .lineLimit(2)
                 HStack(spacing: 4) {
@@ -338,20 +410,51 @@ struct MeldingRow: View {
                         Text("· " + Fmt.distance(distance))
                     }
                 }
-                .font(.caption)
+                .font(AppFont.body(12, .regular, relativeTo: .caption))
                 .foregroundStyle(.secondary)
                 if !melding.prioriteitText.isEmpty {
                     Text(melding.prioriteitText)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(melding.isUrgent ? Theme.red : melding.dienst.textColor)
+                        .font(AppFont.body(12, .semibold, relativeTo: .caption))
+                        .foregroundStyle(gekozen ? Color.white : melding.isUrgent ? Theme.red : melding.dienst.textColor)
                         .lineLimit(1)
                 }
             }
         }
         .padding(.vertical, 4)
-        .saturation(gelezen ? 0 : 1)
-        .opacity(gelezen ? 0.5 : 1)
+        .saturation(gelezen && !gekozen ? 0 : 1)
+        .opacity(gelezen && !gekozen ? 0.5 : 1)
         .accessibilityElement(children: .combine)
         .accessibilityValue(gelezen ? L("Gelezen") : "")
+    }
+}
+
+// MARK: - Combined timeline
+
+/// One entry in the pager: a P2000 alert or an NL-Alert / Burgernet warning.
+enum PagerItem: Identifiable, Equatable {
+    case melding(Melding)
+    case waarschuwing(Waarschuwing)
+
+    var id: String {
+        switch self {
+        case .melding(let m): return m.guid
+        case .waarschuwing(let w): return w.selectionTag
+        }
+    }
+
+    var date: Date {
+        switch self {
+        case .melding(let m): return m.datum
+        case .waarschuwing(let w): return w.start
+        }
+    }
+
+    static func == (a: PagerItem, b: PagerItem) -> Bool { a.id == b.id }
+
+    /// Groups by calendar day, newest day first.
+    static func groupedByDay(_ list: [PagerItem]) -> [(day: Date, items: [PagerItem])] {
+        let cal = Calendar.current
+        let groups = Dictionary(grouping: list) { cal.startOfDay(for: $0.date) }
+        return groups.keys.sorted(by: >).map { ($0, groups[$0]!.sorted { $0.date > $1.date }) }
     }
 }

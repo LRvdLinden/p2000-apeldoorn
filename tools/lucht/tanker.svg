@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 320"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d6dade"/><stop offset=".55" stop-color="#b6bcc3"/><stop offset="1" stop-color="#868d96"/></linearGradient><linearGradient id="d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c4c9cf"/><stop offset="1" stop-color="#858c95"/></linearGradient><linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4d6072"/><stop offset=".5" stop-color="#121a22"/><stop offset="1" stop-color="#34475a"/></linearGradient></defs>
+<!-- far stabiliser and fin -->
+<path fill="url(#d)" stroke="#9aa3ac" stroke-width="1.5" d="M24 150 L120 146 L150 154 L120 160Z"/>
+<path fill="url(#g)" stroke="#9aa3ac" stroke-width="2" d="M240 140 L112 30 C108 26 102 24 96 24 L52 24 C46 24 44 30 46 36 L76 144Z"/>
+<!-- refuelling boom under the tail -->
+<path fill="url(#d)" stroke="#8a929c" stroke-width="2" d="M140 196 L60 280 L50 276 L124 190Z"/><path fill="#6f767f" d="M58 268 L44 290 L36 286 L48 264Z"/>
+<!-- fuselage: wide body -->
+<path fill="url(#g)" stroke="#9aa3ac" stroke-width="2" d="M30 166 C76 150 130 138 186 134 L760 132 C804 133 842 150 862 168 C878 182 876 198 858 204 C826 214 784 216 744 216 L320 216 C226 212 104 190 30 172Z"/>
+<!-- windows (few) and doors -->
+<g fill="#39465a"><rect x="660" y="160" width="7" height="10" rx="3"/><rect x="678" y="160" width="7" height="10" rx="3"/><rect x="696" y="160" width="7" height="10" rx="3"/><rect x="714" y="160" width="7" height="10" rx="3"/></g>
+<g fill="none" stroke="#8a929c" stroke-width="1.6"><rect x="770" y="148" width="20" height="50" rx="5"/><rect x="560" y="150" width="20" height="48" rx="5"/><rect x="200" y="152" width="18" height="44" rx="5"/></g>
+<path fill="url(#gl)" d="M806 148 L838 156 L852 168 L812 166Z"/>
+<circle cx="128" cy="92" r="17" fill="#1e3a6e"/><path fill="#ffffff" d="M128 77 L132 88 L143 92 L132 96 L128 107 L124 96 L113 92 L124 88Z"/>
+<!-- near stabiliser -->
+<path fill="url(#d)" stroke="#9aa3ac" stroke-width="2" d="M12 172 L130 164 L176 176 L130 186Z"/>
+<!-- wing with the refuelling pod under the tip -->
+<path fill="url(#d)" stroke="#9aa3ac" stroke-width="2" d="M612 210 L440 212 L270 262 L306 268 L510 244 Q594 232 612 210Z"/>
+<path fill="url(#g)" stroke="#8a929c" stroke-width="1.5" d="M268 270 L330 266 Q340 270 330 276 L272 280 Q260 276 268 270Z"/>
+<!-- big engine under the wing -->
+<path fill="#9aa1ab" d="M520 216 L566 216 L552 236 L510 236Z"/>
+<path fill="url(#g)" stroke="#9aa3ac" stroke-width="2" d="M448 238 Q448 228 462 228 L590 228 Q616 230 620 254 Q616 278 590 280 L462 280 Q448 280 448 270Z"/>
+<ellipse cx="617" cy="254" rx="7" ry="23" fill="#1b1f25"/>
+</svg>

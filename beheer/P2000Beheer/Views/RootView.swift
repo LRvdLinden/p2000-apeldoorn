@@ -35,10 +35,20 @@ struct MainTabs: View {
     var body: some View {
         TabView(selection: $tab) {
             Tab("Dashboard", systemImage: "chart.xyaxis.line", value: "dashboard") { DashboardView() }
+            Tab("Status", systemImage: "waveform.path.ecg", value: "status") { StatusBeheerView() }
+            Tab("Bronnen", systemImage: "antenna.radiowaves.left.and.right", value: "bronnen") { BronnenView() }
             Tab("Meldingen", systemImage: "list.bullet.rectangle", value: "meldingen") { MeldingenView() }
-            Tab("Push", systemImage: "paperplane.fill", value: "push") { PushView() }
-            Tab("Teksten", systemImage: "doc.text", value: "teksten") { TekstenView() }
-            Tab("Instellingen", systemImage: "gearshape", value: "instellingen") { SettingsView() }
+            Tab("Waarschuwingen", systemImage: "exclamationmark.triangle", value: "waarschuwingen") { WaarschuwingenView() }
+            Tab("Nieuws", systemImage: "newspaper", value: "nieuws") { NieuwsBeheerView() }
+            Tab("Widgets", systemImage: "puzzlepiece.extension", value: "widgets") { WidgetsBeheerView() }
+            // Grouped: a tab builder takes at most 10 items.
+            Group {
+                Tab("Gemelde fouten", systemImage: "exclamationmark.bubble", value: "fouten") { FoutenView() }
+                Tab("Toestel zoeken", systemImage: "magnifyingglass", value: "toestel") { ToestelView() }
+                Tab("Push", systemImage: "paperplane.fill", value: "push") { PushView() }
+                Tab("Teksten", systemImage: "doc.text", value: "teksten") { TekstenView() }
+                Tab("Instellingen", systemImage: "gearshape", value: "instellingen") { SettingsView() }
+            }
         }
         .tabViewStyle(.sidebarAdaptable)
     }
@@ -49,7 +59,7 @@ struct LockView: View {
     var body: some View {
         VStack(spacing: 18) {
             Image("BrandMark").resizable().frame(width: 96, height: 96).clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            Text("P2000Beheer is vergrendeld").font(.title3.bold())
+            Text("A-Alerts-beheer is vergrendeld").font(.title3.bold())
             Button {
                 Task { await session.unlock() }
             } label: {

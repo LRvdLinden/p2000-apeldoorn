@@ -23,11 +23,23 @@ struct AppMark: View {
     var showsTile = true
 
     var body: some View {
+        if showsTile {
+            // The real app icon (built from the Apple TV icon layers), so it always matches the home screen.
+            Image("AppIconDisplay")
+                .resizable()
+                .interpolation(.high)
+                .scaledToFill()
+                .frame(width: size, height: size)
+                .clipShape(RoundedRectangle(cornerRadius: size * 0.225, style: .continuous))
+                .accessibilityHidden(true)
+        } else {
+            shield
+        }
+    }
+
+    /// The white shield alone (lock screen, splash), on whatever background is behind it.
+    private var shield: some View {
         ZStack {
-            if showsTile {
-                RoundedRectangle(cornerRadius: size * 0.225, style: .continuous)
-                    .fill(Theme.iconRed)
-            }
             ShieldShape()
                 .fill(LinearGradient(colors: [.white, Color(white: 0.84)], startPoint: .top, endPoint: .bottom))
                 .frame(width: size * 0.52, height: size * 0.62)
@@ -65,55 +77,205 @@ struct DienstIcon: View {
     }
 }
 
-/// Map pin artwork from the website (pin tip at the bottom centre).
+/// Round map marker: the artwork of the service as a circle with a white edge and a soft shadow (anchor: the centre).
+/// The same marker in the map, the fan-out, the card on the map and the map on the detail page.
 struct DienstMarker: View {
     let dienst: Dienst
-    var size: CGFloat = 44
+    var size: CGFloat = KaartMaat.pin
     var selected = false
 
     var body: some View {
-        Group {
-            if let name = dienst.markerImage {
-                Image(name).resizable().scaledToFit()
-            } else {
-                ZStack {
-                    Circle().fill(dienst.color)
-                    Image(systemName: dienst.systemImage).foregroundStyle(.white).font(.system(size: size * 0.4, weight: .bold))
-                }
-                .padding(size * 0.12)
-            }
-        }
-        .frame(width: size, height: size)
-        .scaleEffect(selected ? 1.25 : 1, anchor: .bottom)
-        .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
-        .animation(.spring(duration: 0.3), value: selected)
+        RondIcoon(afbeelding: [.brandweer, .ambulance, .politie, .traumaheli].contains(dienst) ? "rond_\(dienst.rawValue)" : nil,
+                  kleur: dienst.color, symbool: dienst.systemImage, size: size * 0.82)
+            .frame(width: size, height: size)
+            .scaleEffect(selected ? 1.25 : 1)
+            .animation(.spring(duration: 0.3), value: selected)
+            .accessibilityLabel(dienst.label)
     }
 }
 
-/// One marker for all alerts in a town that came without a street name:
-/// the normal pin of the most common service, with a black count badge at the top right.
+/// A round artwork (or a coloured circle with a symbol) with a white edge and a soft shadow.
+struct RondIcoon: View {
+    let afbeelding: String?
+    var kleur: Color
+    var symbool: String = "circle.fill"
+    var size: CGFloat
+
+    var body: some View {
+        Group {
+            if let afbeelding {
+                Image(afbeelding).resizable().scaledToFit()
+            } else {
+                ZStack {
+                    Circle().fill(kleur)
+                    Image(systemName: symbool).foregroundStyle(.white).font(.system(size: size * 0.42, weight: .bold))
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .overlay(Circle().strokeBorder(.white, lineWidth: max(2, size * 0.08)))
+        .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
+    }
+}
+
+/// One marker for several alerts on one spot (an address, or a town for alerts without a street): the number in a
+/// white circle with a thick ring in the colours of the services and sources in it, each part as large as its share.
+/// Anchor: the centre. A tap fans the group out (UitwaaierView).
 struct ClusterMarker: View {
     let cluster: PlaatsCluster
-    var size: CGFloat = 44
+    var size: CGFloat = KaartMaat.pin
     var selected = false
 
     var body: some View {
-        DienstMarker(dienst: cluster.hoofdDienst, size: size, selected: selected)
-            .overlay(alignment: .topTrailing) {
-                Text("\(cluster.meldingen.count)")
-                    .font(.system(size: size * 0.3, weight: .heavy).monospacedDigit())
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .padding(.horizontal, size * 0.09)
-                    .frame(minWidth: size * 0.46, minHeight: size * 0.46)
-                    .background(Color.black, in: Capsule())
-                    .overlay(Capsule().strokeBorder(.white, lineWidth: max(1.5, size * 0.04)))
-                    .offset(x: size * 0.18, y: -size * 0.12)
-                    .scaleEffect(selected ? 1.25 : 1, anchor: .bottom)
+        ZStack {
+            Circle().fill(.white)
+            GroepRing(delen: cluster.ringDelen, lijn: size * 0.17)
+            Text("\(cluster.aantal)")
+                .font(AppFont.heading(size * (cluster.aantal > 99 ? 0.3 : 0.4)).monospacedDigit())
+                .foregroundStyle(Color(hex: 0x1C1C1E))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .padding(size * 0.2)
+        }
+        .frame(width: size, height: size)
+        .shadow(color: .black.opacity(0.3), radius: 3, y: 1)
+        .scaleEffect(selected ? 1.18 : 1)
+        .animation(.spring(duration: 0.3), value: selected)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(cluster.adres ? Lf("%lld meldingen op %@", cluster.aantal, cluster.plaats) : Lf("%lld meldingen zonder adres in %@", cluster.aantal, cluster.plaats))
+    }
+}
+
+/// The ring in parts: a part per service or source, starting at the top, clockwise.
+struct GroepRing: View {
+    let delen: [RingDeel]
+    var lijn: CGFloat
+
+    var body: some View {
+        let totaal = max(1, delen.reduce(0) { $0 + $1.aantal })
+        ZStack {
+            ForEach(Array(delen.enumerated()), id: \.element.id) { i, deel in
+                let van = Double(delen.prefix(i).reduce(0) { $0 + $1.aantal }) / Double(totaal)
+                let tot = van + Double(deel.aantal) / Double(totaal)
+                Circle()
+                    .trim(from: van, to: tot)
+                    .stroke(deel.kleur, style: StrokeStyle(lineWidth: lijn, lineCap: .butt))
+                    .rotationEffect(.degrees(-90))
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Lf("%lld meldingen zonder adres in %@", cluster.meldingen.count, cluster.plaats))
+        }
+        .padding(lijn / 2)
+    }
+}
+
+/// The round marker of the app for an alert or a warning in a fan-out: the artwork of the map pin as a circle,
+/// with a white edge. Viewed alerts are dimmed, the chosen one is larger.
+struct RondMarker: View {
+    let item: KaartItem
+    var size: CGFloat = 30
+    var gekozen = false
+    var gelezen = false
+
+    private var afbeelding: String? {
+        switch item {
+        case .melding(let m): return [.brandweer, .ambulance, .politie, .traumaheli].contains(m.dienst) ? "rond_\(m.dienst.rawValue)" : nil
+        case .waarschuwing(let w): return w.bron == .knmi ? nil : "rond_\(w.bron.rawValue)"
+        }
+    }
+
+    var body: some View {
+        Group {
+            if let afbeelding {
+                Image(afbeelding).resizable().scaledToFit()
+            } else {
+                Circle().fill(item.kleur)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .overlay(Circle().strokeBorder(.white, lineWidth: max(2, size * 0.08)))
+        .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
+        .opacity(gelezen && !gekozen ? 0.55 : 1)
+        .scaleEffect(gekozen ? 1.3 : 1)
+        .animation(.spring(duration: 0.3), value: gekozen)
+    }
+}
+
+/// A fanned-out group: a line in the colour of each alert or warning from the spot to its round marker, in rings
+/// around the spot (the first one at 3 o'clock). The ring in the middle shows the mix; a tap on it closes the group.
+/// Laid out in points, so it keeps its shape while zooming.
+struct UitwaaierView: View {
+    let cluster: PlaatsCluster
+    var size: CGFloat = 30
+    var gekozen: String? = nil
+    var gelezen: (Melding) -> Bool = { _ in false }
+    var kies: (KaartItem) -> Void = { _ in }
+    var sluit: () -> Void = {}
+    @State private var uit = false
+
+    var body: some View {
+        let items = cluster.items
+        let pos = Uitwaaier.posities(items.count)
+        let r = Uitwaaier.straal(items.count) + size
+        let midden = CGPoint(x: r, y: r)
+        ZStack {
+            ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
+                Path { p in p.move(to: midden); p.addLine(to: CGPoint(x: midden.x + pos[i].x, y: midden.y + pos[i].y)) }
+                    .trim(from: 0, to: uit ? 1 : 0)
+                    .stroke(item.kleur, lineWidth: 2)
+            }
+            ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
+                RondMarker(item: item, size: size, gekozen: gekozen == item.id, gelezen: {
+                    if case .melding(let m) = item { return gelezen(m) } else { return false }
+                }())
+                .position(x: midden.x + (uit ? pos[i].x : 0), y: midden.y + (uit ? pos[i].y : 0))
+                .onTapGesture { kies(item) }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: {
+                    switch item { case .melding(let m): return m.title; case .waarschuwing(let w): return w.kop }
+                }()))
+                .accessibilityAddTraits(.isButton)
+            }
+            ZStack {
+                GroepRing(delen: cluster.ringDelen, lijn: 6)
+                Circle().fill(.white).padding(6)
+            }
+            .frame(width: 22, height: 22)
+            .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+            .position(midden)
+            .onTapGesture { sluit() }
+            .accessibilityLabel(L("Groep sluiten"))
+            .accessibilityAddTraits(.isButton)
+        }
+        .frame(width: r * 2, height: r * 2)
+        .onAppear { withAnimation(.spring(duration: 0.35, bounce: 0.25)) { uit = true } }
+    }
+}
+
+/// The green hectometre sign with the road number (red for an A road, yellow for an N road), the side and the number.
+struct HectometerBord: View {
+    let paal: Hectometerpaal
+
+    var body: some View {
+        VStack(spacing: 2) {
+            HStack(spacing: 4) {
+                Text(paal.weg)
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(paal.isSnelweg ? Color.white : Color.black)
+                    .padding(.horizontal, 4).padding(.vertical, 1)
+                    .background(paal.isSnelweg ? Color(hex: 0xD0021B) : Color(hex: 0xFFD200), in: RoundedRectangle(cornerRadius: 3))
+                    .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(paal.isSnelweg ? Color.white : Color.black, lineWidth: 1))
+                if !paal.zijde.isEmpty { Text(paal.zijde).font(.system(size: 10, weight: .bold)) }
+            }
+            Text(paal.km).font(.system(size: 17, weight: .bold).monospacedDigit())
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 6).padding(.vertical, 4)
+        .frame(minWidth: 50)
+        .background(Color(hex: 0x0A7A3D), in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).inset(by: 1.5).strokeBorder(.white, lineWidth: 1.5))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Lf("Hectometerpaal %@", paal.tekst))
     }
 }
 
@@ -123,7 +285,7 @@ struct PrioBadge: View {
     var body: some View {
         if let p = melding.prioriteit, !p.isEmpty, p.lowercased() != "onbekend" {
             Text(p.uppercased())
-                .font(.caption2.weight(.heavy))
+                .font(AppFont.body(11, .bold, relativeTo: .caption2))
                 .monospaced()
                 .padding(.horizontal, 6).padding(.vertical, 2)
                 .foregroundStyle(.white)

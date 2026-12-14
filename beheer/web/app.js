@@ -1,13 +1,15 @@
-// P2000Beheer web dashboard – talks to the beheer part of the P2000 Apeldoorn API.
+// A-Alerts-beheer (P2000Beheer) web dashboard – talks to the beheer part of the A-Alerts API.
 const API = (/^(localhost|127\.)/.test(location.hostname) && new URLSearchParams(location.search).get("api"))
-  || "https://p2000-apeldoorn-api.lrvdlinden.workers.dev";
-const PLAATSEN = ["Apeldoorn", "Beekbergen", "Beemte-Broekland", "Hoenderloo", "Hoog Soeren", "Klarenbeek",
-  "Lieren", "Loenen", "Radio Kootwijk", "Teuge", "Uddel", "Ugchelen", "Wenum-Wiesel"];
+  || "https://api.a-alerts.nl";
+// The 26 A-Alerts places (same list as Shared/Werkgebied.json).
+const PLAATSEN = ["Apeldoorn", "Beekbergen", "Beemte-Broekland", "Hoenderloo", "Hoog Soeren", "Klarenbeek", "Loenen", "Uddel", "Ugchelen", "Wenum-Wiesel", "Teuge", "Assel", "Engeland", "Gerritsflesch", "Groenendaal", "De Haere", "Hoog Buurlo", "Hooilanden", "De Jonas", "De Krim", "Lieren", "Meerveld", "Nieuw-Milligen", "Oosterhuizen", "Radio Kootwijk", "Woeste Hoeve"];
+// Same pager icons as the A-Alerts app (img/icon_*.png).
+const icon = (name, alt = "") => `<img class="dicon" src="img/icon_${name}.png" alt="${alt}" width="22" height="22">`;
 const DIENST = {
-  brandweer: ["🔥", "Brandweer", "#E30613"], ambulance: ["🚑", "Ambulance", "#F4C400"],
-  politie: ["🚓", "Politie", "#15428B"], traumaheli: ["🚁", "Lifeliner", "#9333EA"],
+  brandweer: [icon("brandweer", "Brandweer"), "Brandweer", "#E30613"], ambulance: [icon("ambulance", "Ambulance"), "Ambulance", "#F4C400"],
+  politie: [icon("politie", "Politie"), "Politie", "#15428B"], traumaheli: [icon("traumaheli", "Traumaheli"), "Traumaheli", "#9333EA"],
 };
-const PLATFORM = { ios: ["iPhone", "#DC2626"], ipados: ["iPad", "#f97316"], macos: ["Mac", "#3b82f6"], watchos: ["Apple Watch", "#22c55e"], tvos: ["Apple TV", "#9333EA"] };
+const PLATFORM = { ios: ["iPhone", "#DC2626"], ipados: ["iPad", "#f97316"], macos: ["Mac", "#3b82f6"], watchos: ["Apple Watch", "#22c55e"], tvos: ["Apple TV", "#9333EA"], android: ["Android", "#14b8a6"] };
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -76,7 +78,7 @@ $("logout").addEventListener("click", logout);
 
 // ------------------------------------------------------------------ routing
 
-const VIEWS = { dashboard: ["Dashboard", dashboard], meldingen: ["Meldingen", meldingen], push: ["Push", push], teksten: ["Teksten", teksten], instellingen: ["Instellingen", instellingen] };
+const VIEWS = { dashboard: ["Dashboard", dashboard], status: ["Status", statusView], bronnen: ["Bronnen", bronnenView], meldingen: ["Meldingen", meldingen], waarschuwingen: ["Waarschuwingen", waarschuwingen], nieuws: ["Nieuws", nieuws], widgets: ["Widgets", widgets], fouten: ["Gemelde fouten", fouten], toestel: ["Toestel zoeken", toestel], push: ["Push", push], teksten: ["Teksten", teksten], instellingen: ["Instellingen", instellingen] };
 let current = null, timer = null;
 
 function route() {
@@ -89,7 +91,7 @@ function route() {
   $("updated").textContent = "";
   clearInterval(timer);
   run();
-  if (fn === dashboard) timer = setInterval(run, 60_000);
+  if (fn === dashboard || fn === statusView || fn === bronnenView) timer = setInterval(run, 60_000);
 }
 async function run() {
   try { await current($("view")); $("error").hidden = true; }
@@ -156,7 +158,7 @@ async function dashboard(el) {
   const fresh = (iso) => iso && Date.now() - Date.parse(iso) < 5 * 60_000;
   const status = (ok, title, detail) => `<div class="row"><span class="${ok ? "ok" : "warn"}">${ok ? "●" : "▲"}</span><div class="grow"><b>${esc(title)}</b><br><small>${esc(detail)}</small></div></div>`;
   const pct = a.actief ? Math.round((a.appleLogin.ja / a.actief) * 100) : 0;
-  const pages = { "/": "Homepage", "/pager/": "Live pager", "/info/": "Privacy / voorwaarden", "/melding/": "Oude meldinglinks" };
+  const pages = { "/": "Homepage", "/pager/": "Live pager", "/android/": "Android-download", "/info/": "Privacy / voorwaarden", "/melding/": "Oude meldinglinks" };
 
   el.innerHTML = `
   <div class="kpis">
@@ -168,9 +170,10 @@ async function dashboard(el) {
   </div>
   <div class="grid">
     <div class="card"><h2>Status</h2>
-      ${status(fresh(s.feed.lastOk), "P2000-feed", s.feed.lastError || `laatst gelezen ${ago(s.feed.lastOk)}`)}
-      ${status(fresh(s.cron), "Cron (elke minuut)", ago(s.cron))}
+      ${status(fresh(s.feed.lastOk), "P2000 (Koyeb-stream)", s.feed.lastError || `laatste bericht ${ago(s.feed.lastOk)}`)}
+      ${status(fresh(s.cron), "Achtergrondtaken (api.a-alerts.nl)", ago(s.cron))}
       ${status(s.apns, "Pushmeldingen (APNs)", s.apns ? "sleutel actief" : "sleutel ontbreekt")}
+      ${s.fcm === undefined ? "" : status(s.fcm, "Android-push (Firebase)", s.fcm ? "serviceaccount actief" : "FCM_SERVICE_ACCOUNT ontbreekt")}
       ${status(s.weatherkit, "WeatherKit", s.weatherkit ? "actief" : "niet ingesteld")}
       ${status(s.mapkit && s.mapsServer, "Apple Maps", `MapKit JS ${s.mapkit ? "✓" : "✗"} · Server API ${s.mapsServer ? "✓" : "✗"}`)}
       <p class="muted" style="font-size:.8rem;margin:8px 0 0">${s.meldingenInDatabase} meldingen in de database${s.outbox ? ` · ${s.outbox} pushes in de wachtrij` : ""}</p>
@@ -211,7 +214,291 @@ async function dashboard(el) {
     <div class="card"><h2>Meest bekeken meldingen</h2>
       ${d.topBekeken.length ? d.topBekeken.map((t) => `<div class="row"><span>${(DIENST[t.dienst] || ["🔔"])[0]}</span><div class="grow"><b style="font-weight:600">${esc(t.title)}</b><br><small>${ago(t.datum_tijd)}</small></div><small>👁 ${t.views}</small></div>`).join("") : `<p class="muted">Nog geen views</p>`}
     </div>
+    ${d.android ? androidCard(d.android) : ""}
+    ${d.aAlerts ? aAlertsCards(d.aAlerts, status) : ""}
   </div>`;
+}
+
+// ------------------------------------------------------------------ Android-app (APK-downloads van a-alerts.nl)
+
+function androidCard(a) {
+  return `<div class="card"><h2>Android-app · downloads</h2>
+    <div class="row" style="gap:18px">
+      <div><b style="font-size:1.6rem">${a.totaal}</b><br><small>Totaal</small></div>
+      <div><b style="font-size:1.6rem">${a.dagen30}</b><br><small>30 dagen</small></div>
+      <div><b style="font-size:1.6rem">${a.vandaag}</b><br><small>Vandaag</small></div>
+    </div>
+    ${a.perDag.some((x) => x.n) ? bars(a.perDag, "n", "#14b8a6") : `<p class="muted">Nog geen downloads in de laatste 30 dagen</p>`}
+    ${a.perVersie.map((v) => `<div class="row"><span class="grow">${esc(v.version)}</span><b>${v.n}×</b></div>`).join("")}
+    <div class="row"><span class="dot" style="background:#14b8a6"></span><span class="grow">Android-installaties (actief 30 dagen)</span><b>${a.actief}</b></div>
+    <div class="row"><span class="dot" style="background:#22c55e"></span><span class="grow">Android-toestellen met push</span><b>${a.pushToestellen}</b></div>
+    <p class="muted" style="font-size:.75rem;margin:6px 0 0">Een download telt één keer per apparaat per dag, zonder cookies.</p>
+  </div>`;
+}
+
+// ------------------------------------------------------------------ A-Alerts
+
+const BRON = {
+  nlalert: [icon("nlalert", "NL-Alert"), "NL-Alert", "#FFC800"], burgernet: [icon("burgernet", "Burgernet"), "Burgernet", "#0067B1"], knmi: [icon("knmi", "KNMI"), "KNMI", "#3E9FDB"],
+  amber: ["🧒", "AMBER Alert", "#EC6E24"], vermistkind: ["🧒", "Vermist Kind Alert", "#1B265E"], kind: ["🧒", "AMBER Alert / Vermist Kind (Burgernet)", "#EC6E24"],
+  vnog: ["🛡️", "VNOG-incidenten", "#48277F"],
+  helikopters: ["🚁", "Helikopters (adsb.lol)", "#9333EA"],
+  verkeer: ["🚧", "Verkeer (NDW, Koyeb)", "#F08C00"],
+};
+const CODE = { yellow: "Code geel", orange: "Code oranje", red: "Code rood" };
+const STATUS = { actief: "Actief", verwacht: "Verwacht", beeindigd: "Beëindigd" };
+
+function aAlertsCards(a, status) {
+  const p = a.profielen, wb = a.waarschuwingen.perBron;
+  const maxV = Math.max(1, ...Object.values(p.verdeling));
+  return `
+    <div class="card"><h2>A-Alerts-bronnen</h2>
+      ${Object.keys(BRON).map((k) => a.bronnen[k] ? status(!a.bronnen[k].storing, BRON[k][1],
+        a.bronnen[k].storing ? (a.bronnen[k].laatsteFout || "geen gegevens") : `${ago(a.bronnen[k].laatstOk)} · ${a.bronnen[k].laatsteStatus || ""}`) : "").join("")}
+      ${a.bronnen.vnog?.schakelbaar ? `<label class="chips"><label><input type="checkbox" id="vnogAan" ${a.bronnen.vnog.aan ? "checked" : ""}> VNOG-incidenten ophalen</label></label>
+      <p class="muted" style="font-size:.75rem;margin:2px 0 0">Uit: er wordt niets meer opgehaald bij VNOG. Wat er al staat blijft staan.</p>` : ""}
+      <p class="muted" style="font-size:.75rem;margin:6px 0 0">Storing = langer dan 30 minuten geen gegevens (pushmelding in de beheer-app).</p>
+    </div>
+    <div class="card"><h2>Helikopters in de lucht</h2>
+      ${a.inDeLucht.length ? a.inDeLucht.map((h) => `<div class="row"><span>🚁</span><span class="grow"><b>${esc(h.naam)}</b></span><small>${h.hoogte_m === 0 ? "op de grond" : h.hoogte_m != null ? `${h.hoogte_m} m` : ""}${h.snelheid_kmh != null ? ` · ${h.snelheid_kmh} km/u` : ""}</small></div>`).join("") : `<p class="muted">Er is nu geen Lifeliner of Zulu in de lucht.</p>`}
+    </div>
+    <div class="card"><h2>Waarschuwingen · 7 dagen</h2>
+      ${["nlalert", "burgernet", "knmi", "amber", "vermistkind", "vnog"].map((k) => `<div class="row"><span>${BRON[k][0]}</span><span class="grow">${BRON[k][1]}</span><b>${wb[k]?.week || 0}</b><small>${wb[k]?.actief || 0} actief</small></div>`).join("")}
+      ${a.waarschuwingen.verborgen ? `<p class="muted" style="font-size:.8rem">${a.waarschuwingen.verborgen} verborgen</p>` : ""}
+    </div>
+    <div class="card"><h2>Notificatieprofielen</h2>
+      ${p.metProfielen ? `
+        ${[1, 2, 3, 4, 5].map((n) => `<div class="row"><span class="grow">${n} profiel${n > 1 ? "en" : ""}</span><b>${p.verdeling[n] || 0}</b></div><div class="bar"><div style="width:${((p.verdeling[n] || 0) / maxV) * 100}%"></div></div>`).join("")}
+        <div class="row"><span class="grow">Toestellen met profielen</span><b>${p.metProfielen}</b></div>
+        <div class="row"><span class="grow">Nog zonder profielen (oudere versie)</span><b>${p.zonderProfielen}</b></div>
+        <div class="row"><span class="grow">Met eigen tijden</span><b>${p.metTijden}</b></div>
+        <div class="row"><span class="grow">Wil NL-Alert / Burgernet</span><b>${p.waarschuwingen.nlalert} / ${p.waarschuwingen.burgernet}</b></div>
+        <div class="row"><span class="grow">Wil AMBER Alert / Vermist Kind</span><b>${p.waarschuwingen.amber ?? 0} / ${p.waarschuwingen.vermistkind ?? 0}</b></div>
+        <div class="row"><span class="grow">Wil VNOG-incidenten</span><b>${p.waarschuwingen.vnog ?? 0}</b></div>
+        <div class="row"><span class="grow">Wil KNMI geel / oranje / rood</span><b>${p.waarschuwingen.knmi.yellow} / ${p.waarschuwingen.knmi.orange} / ${p.waarschuwingen.knmi.red}</b></div>
+        ${p.topPlaatsen.length ? `<p class="muted" style="font-size:.8rem;margin:8px 0 2px">Populairste plaatsen</p>${p.topPlaatsen.slice(0, 6).map((x) => `<div class="row"><span class="grow">${esc(x.plaats)}</span><small>${x.n}</small></div>`).join("")}` : ""}
+        <p class="muted" style="font-size:.75rem;margin:6px 0 0">Gemiddeld ${p.gemiddeld} profiel per toestel · ${p.pushToestellen} toestellen met push</p>
+      ` : `<p class="muted">Nog geen toestellen met profielen. Dat begint bij A-Alerts 1.0.0 (17).</p>`}
+    </div>`;
+}
+
+// Source switch (VNOG) on the dashboard: saved at once.
+document.addEventListener("change", async (e) => {
+  if (e.target?.id !== "vnogAan") return;
+  try { await api("POST", "/v1/beheer/bronnen/vnog", { aan: e.target.checked }); toast(e.target.checked ? "VNOG staat aan" : "VNOG staat uit"); }
+  catch (err) { e.target.checked = !e.target.checked; toast(err.message); }
+});
+
+let wBron = "", wStatus = "", wQuery = "";
+async function waarschuwingen(el) {
+  const qs = new URLSearchParams({ days: "30", ...(wBron ? { bron: wBron } : {}), ...(wStatus ? { status: wStatus } : {}), ...(wQuery ? { q: wQuery } : {}) });
+  const list = await api("GET", `/v1/beheer/waarschuwingen?${qs}`);
+  const kop = (w) => w.bron === "knmi" ? `${CODE[w.niveau] || "KNMI"} · ${w.soort || ""}` : w.bron === "burgernet" ? `Burgernet · ${w.plaats || "Apeldoorn"}` : w.bron === "amber" ? "AMBER Alert" : w.bron === "vermistkind" ? `Vermist Kind Alert · ${w.plaats || ""}` : w.bron === "vnog" ? `VNOG · ${w.grip ? `GRIP ${w.grip} · ` : ""}${w.plaats || ""}` : "NL-Alert";
+  el.innerHTML = `
+    <div class="toolbar">
+      <input type="search" id="wq" placeholder="Zoek in titel, tekst of plaats" value="${esc(wQuery)}">
+      <select id="wb"><option value="">Alle bronnen</option>${["nlalert", "burgernet", "knmi", "amber", "vermistkind", "vnog"].map((b) => `<option value="${b}" ${wBron === b ? "selected" : ""}>${BRON[b][1]}</option>`).join("")}</select>
+      <select id="ws"><option value="">Alle statussen</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${wStatus === k ? "selected" : ""}>${v}</option>`).join("")}</select>
+    </div>
+    <div class="list">${list.length ? list.map((w) => `
+      <div class="item${w.verborgen ? " hidden" : ""}" data-id="${esc(w.id)}">
+        <span class="ico">${BRON[w.bron]?.[0] || "⚠️"}</span>
+        <div class="grow" style="flex:1;min-width:0">
+          <small>${dt(w.start)} · ${esc(kop(w))}</small>
+          <div class="t">${esc(w.titel || "–")}</div>
+          <div><span class="tag">${STATUS[w.status] || esc(w.status)}</span>${w.verborgen ? `<span class="tag orange">Verborgen</span>` : ""}${w.handmatig_beeindigd ? `<span class="tag blue">Handmatig beëindigd</span>` : ""}</div>
+        </div>
+      </div>`).join("") : `<p class="muted" style="padding:16px">Geen waarschuwingen in de laatste 30 dagen.</p>`}</div>
+    <p class="muted" style="font-size:.8rem">Verbergen haalt een waarschuwing weg uit de apps en de website. Beëindigen zet hem op beëindigd als de bron dat niet zelf doet. De brongegevens blijven ongewijzigd.</p>`;
+  let t;
+  $("wq").addEventListener("input", (e) => { clearTimeout(t); t = setTimeout(() => { wQuery = e.target.value.trim(); run(); }, 350); });
+  $("wb").addEventListener("change", (e) => { wBron = e.target.value; run(); });
+  $("ws").addEventListener("change", (e) => { wStatus = e.target.value; run(); });
+  el.querySelectorAll(".item").forEach((row) => row.addEventListener("click", () => editWaarschuwing(list.find((w) => w.id === row.dataset.id))));
+}
+
+function editWaarschuwing(w) {
+  openModal(`
+    <h2>${esc(BRON[w.bron]?.[1] || w.bron)}</h2>
+    <p class="muted">${STATUS[w.status] || esc(w.status)} · ${dt(w.start)}${w.einde ? ` – ${dt(w.einde)}` : ""}${w.plaats ? ` · ${esc(w.plaats)}` : ""}</p>
+    <p><b>${esc(w.titel || "–")}</b></p>
+    ${w.tekst && w.tekst !== w.titel ? `<p style="white-space:pre-wrap">${esc(w.tekst)}</p>` : ""}
+    ${w.link ? `<p><a href="${esc(w.link)}" target="_blank" rel="noopener">Bekijk bij de bron ↗</a></p>` : ""}
+    ${w.bron === "vnog" ? `<div class="card" style="margin:8px 0"><b>Plek op de kaart</b>
+      <p class="muted" style="font-size:.8rem;margin:4px 0">${w.lat == null ? "Nu geen marker." : `Nu: ${w.lat}, ${w.lon} · ${w.plek === "p2000" ? "van het gekoppelde P2000-incident" : w.plek === "beheer" ? "door het beheer gezet" : "midden van de straat"}`}${w.straat ? ` · straat: ${esc(w.straat)}` : " · geen straat genoemd"}${w.incident ? ` · incident ${esc(w.incident)}` : ""}</p>
+      <select id="vPlek"><option value="">Niets wijzigen</option><option value="melding">Koppelen aan een P2000-melding</option><option value="punt">Zelf een punt opgeven</option><option value="geen">Geen marker tonen</option><option value="auto">Terug naar automatisch</option></select>
+      <input id="vMelding" placeholder="Guid van de P2000-melding (staat onderaan de melding in het beheer)" style="display:none;margin-top:6px">
+      <input id="vPunt" placeholder="52.2112, 5.9699" style="display:none;margin-top:6px"></div>` : ""}
+    <label class="chips"><label><input type="checkbox" id="wHide" ${w.verborgen ? "checked" : ""}> Verbergen in apps en website</label></label>
+    <label class="chips"><label><input type="checkbox" id="wEnd" ${w.handmatig_beeindigd ? "checked" : ""}> Handmatig beëindigd</label></label>
+    <p class="muted" style="font-size:.8rem">Werkt binnen een minuut in de apps. Zet je het terug, dan geldt weer wat de bron zegt.</p>
+    <p class="muted" style="font-size:.75rem">${esc(w.id)}</p>
+    <div class="actions"><button class="btn" id="wClose">Annuleren</button><button class="btn primary" id="wSave">Opslaan</button></div>`);
+  $("wClose").addEventListener("click", closeModal);
+  $("vPlek")?.addEventListener("change", (e) => { $("vMelding").style.display = e.target.value === "melding" ? "" : "none"; $("vPunt").style.display = e.target.value === "punt" ? "" : "none"; });
+  $("wSave").addEventListener("click", async () => {
+    try {
+      // VNOG: the spot or the link with a P2000 incident, corrected by hand.
+      const keus = $("vPlek")?.value, plek = {};
+      if (keus === "melding") { if (!$("vMelding").value.trim()) throw new Error("Vul de guid van de melding in"); plek.melding = $("vMelding").value.trim(); }
+      else if (keus === "punt") {
+        const [lat, lon] = $("vPunt").value.split(/[,;\s]+/).map(Number);
+        if (!(lat > 50 && lat < 54 && lon > 3 && lon < 8)) throw new Error("Vul een punt in als 52.2112, 5.9699");
+        plek.lat = lat; plek.lon = lon;
+      } else if (keus === "geen" || keus === "auto") plek.plek = keus;
+      await api("PATCH", `/v1/beheer/waarschuwingen/${encodeURIComponent(w.id)}`, { verborgen: $("wHide").checked, beeindigd: $("wEnd").checked, ...plek });
+      closeModal();
+      toast("Opgeslagen");
+      run();
+    } catch (err) { toast(err.message); }
+  });
+}
+
+// ------------------------------------------------------------------ nieuws (tab Nieuws in the apps and on a-alerts.nl)
+
+const N_SOORT = { liveblog: "Meldingen (Burgernet, AMBER, NL-Alert, Vermist Kind)", politie: "Politie", regionaal: "112 Nieuws", weer: "Weer" };
+const N_BRON = { burgernet: "Burgernet", amber: "AMBER Alert", vermistkind: "Vermist Kind", vnog: "VNOG", nlalert: "NL-Alert", knmi: "KNMI", politie: "Politie", "112nieuws": "112 Nieuws" };
+const N_CAT = { algemeen: "Algemeen", verkeer: "Verkeer", inbraak: "Inbraak", getuigen: "Getuigen gezocht", drugs: "Drugs", brand: "Brand", vermist: "Vermist" };
+let nSoort = "";
+
+/** Photo from a file input → JPEG data URL of at most 1600 px (the server takes up to 1.8 MB). */
+function fotoNaarData(file) {
+  return new Promise((resolve, reject) => {
+    if (!file) return resolve(null);
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      let q = 0.85, data = c.toDataURL("image/jpeg", q);
+      while (data.length > 2_300_000 && q > 0.4) { q -= 0.1; data = c.toDataURL("image/jpeg", q); }
+      resolve(data);
+    };
+    img.onerror = () => reject(new Error("Kan deze foto niet lezen"));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+async function nieuws(el) {
+  const list = await api("GET", `/v1/beheer/nieuws?limit=100${nSoort ? `&soort=${nSoort}` : ""}`);
+  el.innerHTML = `
+    <div class="toolbar">
+      <select id="ns"><option value="">Alles</option>${Object.entries(N_SOORT).map(([k, v]) => `<option value="${k}" ${nSoort === k ? "selected" : ""}>${v}</option>`).join("")}</select>
+      <button class="btn" id="nStock">Standaardafbeeldingen politie</button>
+    </div>
+    <div class="list">${list.length ? list.map((x) => `
+      <div class="item${x.hidden ? " hidden" : ""}" data-id="${esc(x.id)}">
+        <img src="${esc(x.afbeelding)}" alt="" width="96" height="60" style="border-radius:10px;object-fit:cover;flex:none">
+        <div class="grow" style="flex:1;min-width:0">
+          <small>${dt(x.at)} · ${N_SOORT[x.soort]}${x.soort !== "politie" ? ` · ${N_BRON[x.bron] || esc(x.bron)}` : x.plaats ? ` · ${esc(x.plaats)}` : ""}</small>
+          <div class="t">${esc(x.titel)}</div>
+          <div>${x.soort === "liveblog" ? `<span class="tag${x.status === "afgerond" ? "" : " blue"}">${x.status === "afgerond" ? "Afgerond" : "Loopt"}</span>` : ""}${x.liveblog ? `<span class="tag red">Liveblog</span>` : ""}${x.aantal ? `<span class="tag">${x.aantal} berichten</span>` : ""}${x.hidden ? `<span class="tag orange">Verborgen</span>` : ""}</div>
+        </div>
+      </div>`).join("") : `<p class="muted" style="padding:16px">Nog geen nieuws.</p>`}</div>
+    <p class="muted" style="font-size:.8rem">Politieberichten komen van politie.nl (tekst met bronvermelding, nooit hun foto's). Liveblogs volgen Burgernet, AMBER Alert en Vermist Kind Alert; met “Bericht toevoegen” vul je ze aan met tekst, foto en link. Na afloop van een kind-alert worden foto's en teksten van het kind automatisch weggehaald.</p>`;
+  $("ns").addEventListener("change", (e) => { nSoort = e.target.value; run(); });
+  $("nStock").addEventListener("click", stockBeheer);
+  el.querySelectorAll(".item").forEach((row) => row.addEventListener("click", () => nieuwsItem(row.dataset.id)));
+}
+
+async function nieuwsItem(id) {
+  const x = await api("GET", `/v1/beheer/nieuws/${id}`);
+  const kindKlaar = ["amber", "vermistkind"].includes(x.bron) && x.status === "afgerond";
+  const tl = (x.tijdlijn || []).map((b) => `
+    <div class="item" style="cursor:default">
+      <div class="grow" style="flex:1;min-width:0">
+        <small>${dt(b.at)} · ${b.door === "a-alerts" ? "<b style='color:var(--red)'>A-Alerts</b>" : esc(N_BRON[b.door] || b.door)}</small>
+        ${b.titel ? `<div class="t">${esc(b.titel)}</div>` : ""}
+        <div style="white-space:pre-wrap">${esc(b.tekst)}</div>
+        ${b.foto ? `<img src="${esc(b.foto)}" alt="" style="max-width:220px;border-radius:10px;margin-top:6px">` : ""}
+        ${b.url ? `<div><a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.url)}</a></div>` : ""}
+      </div>
+      ${b.door === "a-alerts" && b.id ? `<div style="display:flex;flex-direction:column;gap:6px"><button class="btn" data-edit="${b.id}">Wijzig</button><button class="btn danger" data-del="${b.id}">Verwijder</button></div>` : ""}
+    </div>`).join("");
+  openModal(`
+    <h2>${esc(x.titel)}</h2>
+    <p class="muted">${N_SOORT[x.soort]} · ${esc(N_BRON[x.bron] || x.bron)} · ${dt(x.at)}${x.plaats ? ` · ${esc(x.plaats)}` : ""} · <a href="${esc(x.link)}" target="_blank" rel="noopener">Bekijk op a-alerts.nl ↗</a></p>
+    <img src="${esc(x.afbeelding)}" alt="" style="width:100%;max-height:220px;object-fit:cover;border-radius:14px">
+    <div class="form" style="margin-top:12px">
+      <label class="check"><input type="checkbox" id="nHide" ${x.hidden ? "checked" : ""}> Verbergen in de apps en op de website</label>
+      ${x.soort === "weer" || x.soort === "liveblog" ? `<label class="check"><input type="checkbox" id="nLive" ${x.liveblog ? "checked" : ""}> Liveblog (label "Liveblog" en "LIVEBLOG" op de afbeelding, in het filter Liveblogs)</label>` : ""}
+      ${kindKlaar ? `<p class="muted" style="font-size:.8rem">Deze kind-alert is afgelopen: er kan geen foto meer bij.</p>` : `<label>Eigen afbeelding (vervangt de standaardafbeelding)<input type="file" id="nFoto" accept="image/*"></label>`}
+      <div class="actions"><button class="btn" id="nFotoWeg">Eigen afbeelding weghalen</button><button class="btn primary" id="nBewaar">Bewaar</button></div>
+    </div>
+    <h3 style="margin-top:18px">Bericht toevoegen aan de tijdlijn</h3>
+    <form class="form" id="nAdd">
+      <label>Kop (optioneel)<input name="titel" maxlength="160"></label>
+      <label>Tekst<textarea name="tekst" rows="4" maxlength="4000"></textarea></label>
+      <label>Link (https://, optioneel)<input name="url" type="url" placeholder="https://"></label>
+      ${kindKlaar ? "" : `<label>Foto (optioneel)<input type="file" name="foto" accept="image/*"></label>`}
+      <label class="check"><input type="checkbox" name="push" checked> Pushmelding sturen (${x.soort === "regionaal" ? "naar wie 112 Nieuws aan heeft" : x.soort === "politie" ? "naar wie Politienieuws aan heeft" : "naar wie Liveblogs aan heeft en deze bron volgt"})</label>
+      <div class="actions"><button type="submit" class="btn primary">Toevoegen</button></div>
+    </form>
+    <h3 style="margin-top:18px">Tijdlijn (nieuwste boven)</h3>
+    <div class="list">${tl || `<p class="muted" style="padding:12px">Nog geen berichten.</p>`}</div>
+    <div class="actions"><button class="btn" id="nClose">Sluiten</button></div>`);
+  $("nClose").onclick = () => { closeModal(); run(); };
+  $("nBewaar").onclick = async () => {
+    try {
+      const body = { hidden: $("nHide").checked };
+      if ($("nLive")) body.liveblog = $("nLive").checked;
+      const f = $("nFoto")?.files?.[0];
+      if (f) body.foto = await fotoNaarData(f);
+      await api("PATCH", `/v1/beheer/nieuws/${id}`, body);
+      toast("Bewaard"); nieuwsItem(id);
+    } catch (err) { toast(err.message); }
+  };
+  $("nFotoWeg").onclick = async () => { try { await api("PATCH", `/v1/beheer/nieuws/${id}`, { foto: null }); toast("Afbeelding weggehaald"); nieuwsItem(id); } catch (err) { toast(err.message); } };
+  $("nAdd").onsubmit = async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const btn = e.target.querySelector("button[type=submit]");
+    btn.disabled = true;
+    try {
+      const body = { titel: f.get("titel"), tekst: f.get("tekst"), url: f.get("url"), push: f.get("push") === "on" };
+      const file = e.target.querySelector("input[name=foto]")?.files?.[0];
+      if (file) body.foto = await fotoNaarData(file);
+      const r = await api("POST", `/v1/beheer/nieuws/${id}/updates`, body);
+      toast(body.push ? `Toegevoegd · push naar ${r.ontvangers} toestel(len)` : "Toegevoegd");
+      nieuwsItem(id);
+    } catch (err) { toast(err.message); btn.disabled = false; }
+  };
+  document.querySelectorAll("[data-del]").forEach((b) => b.onclick = async () => {
+    if (!confirm("Dit bericht verwijderen?")) return;
+    try { await api("DELETE", `/v1/beheer/nieuws/${id}/updates/${b.dataset.del}`); toast("Verwijderd"); nieuwsItem(id); } catch (err) { toast(err.message); }
+  });
+  document.querySelectorAll("[data-edit]").forEach((b) => b.onclick = async () => {
+    const u = x.tijdlijn.find((t) => String(t.id) === b.dataset.edit);
+    const tekst = prompt("Tekst", u?.tekst || "");
+    if (tekst === null) return;
+    const url = prompt("Link (leeg = geen)", u?.url || "");
+    if (url === null) return;
+    try { await api("PATCH", `/v1/beheer/nieuws/${id}/updates/${b.dataset.edit}`, { tekst, url }); toast("Gewijzigd"); nieuwsItem(id); } catch (err) { toast(err.message); }
+  });
+}
+
+async function stockBeheer() {
+  const lijst = await api("GET", "/v1/beheer/nieuws/stock");
+  openModal(`
+    <h2>Standaardafbeeldingen politieberichten</h2>
+    <p class="muted" style="font-size:.85rem">Elk politiebericht krijgt de afbeelding van zijn onderwerp. Foto's van politie.nl mogen niet gebruikt worden; kies hier eigen foto's of stockfoto's met een vrije licentie.</p>
+    <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">${lijst.map((s) => `
+      <div class="card">
+        <img src="${esc(s.afbeelding)}" alt="" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px">
+        <b>${N_CAT[s.categorie] || esc(s.categorie)}</b>${s.eigen ? ` <span class="tag blue">Eigen</span>` : ""}
+        <input type="file" accept="image/*" data-cat="${s.categorie}" style="margin-top:6px;max-width:100%">
+        ${s.eigen ? `<button class="btn" data-reset="${s.categorie}" style="margin-top:6px">Terug naar standaard</button>` : ""}
+      </div>`).join("")}</div>
+    <div class="actions"><button class="btn" id="sClose">Sluiten</button></div>`);
+  $("sClose").onclick = closeModal;
+  document.querySelectorAll("input[data-cat]").forEach((inp) => inp.onchange = async () => {
+    try { await api("PUT", "/v1/beheer/nieuws/stock", { [inp.dataset.cat]: await fotoNaarData(inp.files[0]) }); toast("Afbeelding bewaard"); stockBeheer(); } catch (err) { toast(err.message); }
+  });
+  document.querySelectorAll("[data-reset]").forEach((b) => b.onclick = async () => {
+    try { await api("PUT", "/v1/beheer/nieuws/stock", { [b.dataset.reset]: null }); toast("Standaard hersteld"); stockBeheer(); } catch (err) { toast(err.message); }
+  });
 }
 
 let meldingQuery = "", onlyHidden = false;
@@ -278,13 +565,233 @@ function editMelding(m) {
   };
 }
 
+// ------------------------------------------------------------------ status (a-alerts.nl/status)
+
+const ST = { ok: ["Werkt", "#16A34A"], warn: ["Verstoord", "#F59E0B"], down: ["Storing", "#DC2626"], maint: ["Onderhoud", "#3B82F6"], geen: ["Geen gegevens", "#9CA3AF"] };
+const SOORT = { storing: "Storing", vertraagd: "Verstoord", onderhoud: "Onderhoud" };
+const FASEN = { onderzoek: "Onderzoek", oorzaak: "Oorzaak gevonden", herstel: "Herstel", monitoren: "Monitoren", opgelost: "Opgelost", gepland: "Gepland", bezig: "Bezig", afgerond: "Afgerond" };
+const stDot = (s) => `<i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${(ST[s] || ST.geen)[1]}"></i>`;
+
+// Sources of api.a-alerts.nl: state per source, the database and how complete the P2000 alerts of the last 24 hours are.
+async function bronnenView(el) {
+  const d = await api("GET", "/v1/beheer/bronnen");
+  const k = d.p2000.dekking;
+  const velden = [["Capcodes", k.capcodes], ["Prioriteit", k.prioriteit], ["Dienst", k.dienst], ["Plaats", k.plaats], ["Regio", k.regio], ["Straat", k.straat], ["Plek op kaart", k.locatie], ["Opschaling", k.opschaling]];
+  const max = Math.max(1, ...d.p2000.perUur);
+  const kleur = { live: "ok", ok: "ok", overname: "blue", gepland: "blue", uit: "muted" };
+  el.innerHTML = `
+    <div class="card" style="margin-bottom:16px"><h2>P2000 · ${esc(d.p2000.bron)}</h2>
+      <p><b style="font-size:2rem">${k.meldingen}</b> <span class="muted">meldingen in de laatste 24 uur</span></p>
+      <div style="display:flex;align-items:flex-end;gap:3px;height:90px" aria-label="Meldingen per uur">${d.p2000.perUur.map((n, i) => `<div title="${23 - i === 0 ? "nu" : `${23 - i} uur geleden`}: ${n}" style="flex:1;background:#DC2626;border-radius:3px 3px 0 0;height:${Math.max(2, Math.round(n / max * 90))}px"></div>`).join("")}</div>
+      <small class="muted">24 uur geleden → nu${d.p2000.perBron ? " · " + Object.entries(d.p2000.perBron).map(([b, n]) => `${esc(b)}: ${n}`).join(" · ") : ""}</small>
+    </div>
+    <div class="card" style="margin-bottom:16px"><h2>Dekking van de velden</h2>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px">${velden.map(([n, p]) => `<div style="text-align:center;padding:12px;border-radius:10px;background:rgba(37,99,235,${(0.15 + 0.85 * p / 100).toFixed(2)});color:${p >= 50 ? "#fff" : "inherit"}"><b style="font-size:1.2rem">${p}%</b><br><small>${n}</small></div>`).join("")}</div>
+      <p class="muted"><small>Aandeel van de meldingen van de laatste 24 uur waarin het veld is ingevuld. Opschaling staat alleen bij meldingen met GRIP of opschaling, dus een laag percentage is normaal.</small></p>
+    </div>
+    <div class="card" style="margin-bottom:16px"><h2>Bronnen</h2>
+      ${d.bronnen.map((b) => `<div class="row" style="align-items:flex-start"><span class="${kleur[b.staat] || "warn"}">●</span><div class="grow"><b>${esc(b.naam)}</b>${b.laatst ? ` <small class="muted">· ${ago(b.laatst)}</small>` : ""}<br><small>${esc(b.detail || "")}</small></div></div>`).join("")}
+    </div>
+    <div class="card"><h2>Database (MySQL)</h2>
+      <div class="row"><span class="${d.database ? "ok" : "warn"}">●</span><div class="grow"><b>Verbinding</b><br><small>${d.database ? "bereikbaar" : "niet bereikbaar"}</small></div></div>
+      ${d.tabellen.map((t) => `<div class="row"><div class="grow">${esc(t.label)}</div><b>${t.aantal == null ? "—" : t.aantal.toLocaleString("nl-NL")}</b></div>`).join("")}
+    </div>`;
+}
+
+async function statusView(el) {
+  const d = await api("GET", "/v1/beheer/status");
+  const ond = d.groepen.flatMap((g) => g.onderdelen);
+  const naam = Object.fromEntries(ond.map((o) => [o.id, o.naam]));
+  const inc = (i, open) => `<div class="row" style="align-items:flex-start"><div class="grow">
+      <span class="tag ${i.soort === "onderhoud" ? "blue" : i.soort === "vertraagd" ? "orange" : ""}">${SOORT[i.soort] || i.soort}</span>
+      <b>${esc(i.titel)}</b><br><small>${i.onderdelen.map((o) => esc(naam[o] || o)).join(", ") || "Algemeen"} · ${i.gepland_start ? `gepland ${dt(i.gepland_start)}${i.gepland_einde ? ` – ${dt(i.gepland_einde)}` : ""}` : `sinds ${dt(i.start)}`}${i.einde ? ` · klaar ${dt(i.einde)}` : ""}</small>
+      ${i.updates.map((u) => `<div style="margin-top:6px"><small><b>${esc(FASEN[u.fase] || u.fase)}</b> · ${dt(u.at)}</small><br>${esc(u.tekst)}</div>`).join("")}</div>
+      <div style="display:flex;flex-direction:column;gap:6px">${open ? `<button class="btn" data-upd="${i.id}">Update</button><button class="btn primary" data-klaar="${i.id}">${i.soort === "onderhoud" ? "Afgerond" : "Opgelost"}</button>` : ""}<button class="btn danger" data-del="${i.id}">Verwijder</button></div></div>`;
+  el.innerHTML = `
+    <div class="card" style="margin-bottom:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+      ${stDot(d.staat)}<b style="font-size:1.1rem">${d.staat === "ok" ? "Alle systemen werken" : `Status: ${(ST[d.staat] || ST.geen)[0]}`}</b>
+      <small class="muted">bijgewerkt ${dt(d.bijgewerkt)}</small>
+      <a class="btn" style="margin-left:auto" href="https://a-alerts.nl/status/" target="_blank" rel="noopener">Openbare pagina ↗</a>
+      <button class="btn primary" id="nieuwInc">Storing of onderhoud melden</button>
+    </div>
+    ${d.afwijkingen?.length ? `<div class="card" style="margin-bottom:16px"><h2>Afwijkingen (alleen beheer)</h2>${d.afwijkingen.map((a) => `<div class="row">🟠 ${esc(a.tekst)}</div>`).join("")}</div>` : ""}
+    <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(360px,1fr))">
+      ${d.groepen.map((g) => `<div class="card"><h2>${esc(g.naam)}</h2>${g.onderdelen.map((o) => `<div class="row" style="align-items:flex-start">
+        <div style="padding-top:5px">${stDot(o.staat)}</div>
+        <div class="grow"><b>${esc(o.naam)}</b> <small class="muted">${(ST[o.staat] || ST.geen)[0]}${o.uptime != null ? ` · ${String(o.uptime).replace(".", ",")}% (90 d)` : ""}</small>
+          ${o.detail ? `<br><small>${esc(o.detail)}</small>` : ""}${o.fout ? `<br><small style="color:var(--red)">${esc(o.fout)}</small>` : ""}
+          <div style="display:flex;gap:1px;height:14px;margin-top:6px">${o.dagen.slice(-30).map((x) => `<span title="${esc(x.dag)} · ${(ST[x.staat] || ST.geen)[0]}" style="flex:1;border-radius:2px;background:${(ST[x.staat] || ST.geen)[1]}"></span>`).join("")}</div>
+        </div></div>`).join("")}</div>`).join("")}
+    </div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(360px,1fr));margin-top:16px">
+      <div class="card"><h2>Lopend</h2>${d.incidenten.actief.length ? d.incidenten.actief.map((i) => inc(i, true)).join("") : `<p class="muted">Geen lopende storingen</p>`}</div>
+      <div class="card"><h2>Gepland onderhoud</h2>${d.incidenten.gepland.length ? d.incidenten.gepland.map((i) => inc(i, true)).join("") : `<p class="muted">Niets gepland</p>`}</div>
+      <div class="card"><h2>Afgelopen 30 dagen</h2>${d.incidenten.recent.length ? d.incidenten.recent.map((i) => inc(i, false)).join("") : `<p class="muted">Geen storingen</p>`}</div>
+    </div>
+    <p class="muted" style="font-size:.8rem;margin-top:12px">Pushmeldingen naar dit beheer bij afwijkingen schakel je in de beheer-app bij Instellingen › Storingen en afwijkingen.</p>`;
+  $("nieuwInc").onclick = () => nieuwIncident(ond);
+  el.querySelectorAll("[data-upd]").forEach((b) => (b.onclick = () => incidentUpdate(Number(b.dataset.upd), false)));
+  el.querySelectorAll("[data-klaar]").forEach((b) => (b.onclick = () => incidentUpdate(Number(b.dataset.klaar), true)));
+  el.querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => {
+    if (!confirm("Deze storing verwijderen? Hij verdwijnt ook van de statuspagina.")) return;
+    await api("DELETE", `/v1/beheer/status/incidenten/${b.dataset.del}`); toast("Verwijderd"); run();
+  }));
+}
+
+function nieuwIncident(ond) {
+  openModal(`<h2>Storing of onderhoud melden</h2>
+    <form class="form" id="incf">
+      <label>Soort<select name="soort"><option value="storing">Storing</option><option value="vertraagd">Verstoord / vertraagd</option><option value="onderhoud">Gepland onderhoud</option></select></label>
+      <label>Titel<input name="titel" maxlength="140" required placeholder="Bijv. Vertraagde pushmeldingen op Android"></label>
+      <label>Titel (Engels, optioneel)<input name="titel_en" maxlength="140"></label>
+      <div><b style="font-size:.85rem">Onderdelen</b><div class="chips" style="margin-top:8px">${ond.map((o) => `<label><input type="checkbox" name="ond" value="${o.id}"> ${esc(o.naam)}</label>`).join("")}</div></div>
+      <label>Eerste bericht<textarea name="tekst" maxlength="1000" required placeholder="Wat merken gebruikers en wat doen we eraan?"></textarea></label>
+      <label>Bericht (Engels, optioneel)<textarea name="tekst_en" maxlength="1000"></textarea></label>
+      <div id="planVelden" hidden style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <label>Begin<input type="datetime-local" name="gepland_start"></label>
+        <label>Einde<input type="datetime-local" name="gepland_einde"></label>
+      </div>
+      <p class="muted" style="font-size:.8rem;margin:0">Komt direct op a-alerts.nl/status en in de apps (Instellingen › Status). Er gaat geen pushmelding naar gebruikers.</p>
+      <div class="actions"><button type="button" class="btn" id="incCancel">Annuleer</button><button class="btn primary" type="submit">Plaats</button></div>
+    </form>`);
+  const f = $("incf");
+  f.soort.onchange = () => { $("planVelden").hidden = f.soort.value !== "onderhoud"; };
+  $("incCancel").onclick = closeModal;
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(f);
+    const iso = (v) => v ? new Date(v).toISOString() : null;
+    await api("POST", "/v1/beheer/status/incidenten", {
+      soort: fd.get("soort"), titel: fd.get("titel"), titel_en: fd.get("titel_en"), onderdelen: fd.getAll("ond"),
+      tekst: fd.get("tekst"), tekst_en: fd.get("tekst_en"),
+      ...(fd.get("soort") === "onderhoud" ? { gepland_start: iso(fd.get("gepland_start")), gepland_einde: iso(fd.get("gepland_einde")) } : {}),
+    });
+    closeModal(); toast("Geplaatst op de statuspagina"); run();
+  };
+}
+
+function incidentUpdate(id, klaar) {
+  openModal(`<h2>${klaar ? "Afronden" : "Update plaatsen"}</h2>
+    <form class="form" id="updf">
+      ${klaar ? "" : `<label>Fase<select name="fase">${Object.entries(FASEN).filter(([k]) => !["opgelost", "afgerond", "gepland"].includes(k)).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>`}
+      <label>Bericht<textarea name="tekst" maxlength="1000" ${klaar ? "" : "required"} placeholder="${klaar ? "Bijv. Opgelost: pushmeldingen komen weer direct binnen." : ""}">${klaar ? "Opgelost: alles werkt weer normaal." : ""}</textarea></label>
+      <label>Bericht (Engels, optioneel)<textarea name="tekst_en" maxlength="1000">${klaar ? "Resolved: everything is working normally again." : ""}</textarea></label>
+      <div class="actions"><button type="button" class="btn" id="updCancel">Annuleer</button><button class="btn primary" type="submit">${klaar ? "Rond af" : "Plaats"}</button></div>
+    </form>`);
+  $("updCancel").onclick = closeModal;
+  $("updf").onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    await api("POST", `/v1/beheer/status/incidenten/${id}`, { fase: fd.get("fase") || undefined, tekst: fd.get("tekst"), tekst_en: fd.get("tekst_en"), opgelost: klaar });
+    closeModal(); toast(klaar ? "Afgerond" : "Update geplaatst"); run();
+  };
+}
+
+// "Klopt deze melding niet?": reports from users (apps and website), kept 90 days.
+const REDEN = { locatie: "De plek klopt niet", dienst: "Verkeerde hulpdienst", prioriteit: "Verkeerde prioriteit", dubbel: "Dubbele melding", test: "Test- of proefalarm", anders: "Iets anders" };
+let foutFilter = "open";
+// Widgets (live map, "Verkeer nu", weather warning) for other websites: the code to copy, and on which sites they are embedded.
+let wKeus = { thema: "auto" };
+// One script per widget: it puts the widget where it stands, comes from a-alerts.nl, sizes itself and cannot be changed by the site.
+const WIDGET_SOORTEN = [["kaart", "Live kaart"], ["verkeer", "Verkeer nu"], ["weer", "Weerwaarschuwing"]];
+function widgetCode(w) {
+  return `<script src="https://a-alerts.nl/widget/${w}.js" data-thema="${wKeus.thema}" async></script>`;
+}
+async function widgets(el) {
+  const d = await api("GET", "/v1/beheer/widgets");
+  const knop = (k, v, l) => `<button class="btn${wKeus[k] === v ? " primary" : ""}" data-wk="${k}" data-wv="${v}">${l}</button>`;
+  const blok = (w, titel) => `<p style="margin:14px 0 6px;font-weight:600">${titel} <a class="muted" style="font-weight:400;font-size:.8rem" href="https://a-alerts.nl/widget/?w=${w}&thema=${wKeus.thema}" target="_blank" rel="noopener">voorbeeld ↗</a></p><pre class="code">${esc(widgetCode(w))}</pre>
+    <button class="btn primary" data-wcopy="${w}">Kopieer script</button>`;
+  el.innerHTML = `<div class="card"><h3 style="margin-top:0">Code om te delen</h3>
+      <div class="toolbar" style="flex-wrap:wrap;gap:6px">${knop("thema", "auto", "Thema: automatisch")}${knop("thema", "licht", "Licht")}${knop("thema", "donker", "Donker")}</div>
+      ${WIDGET_SOORTEN.map(([w, t]) => blok(w, t)).join("")}
+      <p class="muted" style="font-size:.8rem;margin-top:12px">Elke widget heeft een eigen script: de widget verschijnt op de plek van het script, komt van a-alerts.nl, past zijn hoogte vanzelf aan en kan door de website niet worden aangepast. In de widget staat altijd "A-Alerts" in de kop en elke link gaat naar a-alerts.nl. Handleiding: <a href="https://a-alerts.nl/widget/A-Alerts-widgets.pdf" target="_blank" rel="noopener">PDF ↗</a></p></div>
+    <div class="card" style="margin-top:16px"><h3 style="margin-top:0">Ingesloten op</h3>
+      ${d.sites.length ? `<table class="tabel"><tr><th>Website</th><th>Widget</th><th>Eerst gezien</th><th>Laatst gezien</th><th>Weergaven 7 dagen</th><th>Status</th><th></th></tr>
+        ${d.sites.map((s) => `<tr><td><a href="https://${esc(s.site)}" target="_blank" rel="noopener"><b>${esc(s.site)}</b></a></td><td>${esc(s.widgets.replaceAll(",", " + "))}</td>
+          <td>${dt(s.eerst)}</td><td>${dt(s.laatst)}</td><td>${s.views7.toLocaleString("nl-NL")}</td>
+          <td>${s.blok ? '<span class="tag red">geblokkeerd</span>' : s.actief ? '<span class="tag green">actief</span>' : '<span class="muted">geen bezoek >3 dagen</span>'}</td>
+          <td><button class="btn${s.blok ? "" : " danger"}" data-wblok="${esc(s.site)}" data-aan="${s.blok ? 0 : 1}">${s.blok ? "Deblokkeer" : "Blokkeer"}</button></td></tr>`).join("")}</table>`
+        : '<p class="muted">Nog op geen enkele andere website ingesloten.</p>'}
+      <p class="muted" style="font-size:.8rem;margin-top:10px">De widget meldt alleen de domeinnaam van de site waarop hij staat, geen gegevens van bezoekers. Een geblokkeerde site toont alleen een link naar a-alerts.nl.</p></div>`;
+  el.querySelectorAll("[data-wk]").forEach((b) => (b.onclick = () => { wKeus = { ...wKeus, [b.dataset.wk]: b.dataset.wv }; run(); }));
+  el.querySelectorAll("[data-wcopy]").forEach((b) => (b.onclick = async () => { await navigator.clipboard.writeText(widgetCode(b.dataset.wcopy)); toast("Gekopieerd"); }));
+  el.querySelectorAll("[data-wblok]").forEach((b) => (b.onclick = async () => {
+    const aan = b.dataset.aan === "1";
+    if (aan && !confirm(`${b.dataset.wblok} blokkeren? De site toont dan alleen een link naar a-alerts.nl.`)) return;
+    await api("POST", "/v1/beheer/widgets/blok", { site: b.dataset.wblok, blok: aan }); toast(aan ? "Geblokkeerd" : "Gedeblokkeerd"); run();
+  }));
+}
+
+async function fouten(el) {
+  const d = await api("GET", `/v1/beheer/feedback${foutFilter ? `?status=${foutFilter}` : ""}`);
+  const knop = (k, l) => `<button class="btn${foutFilter === k ? " primary" : ""}" data-ff="${k}">${l}</button>`;
+  el.innerHTML = `<div class="toolbar">${knop("open", `Open (${d.open})`)}${knop("afgehandeld", "Afgehandeld")}${knop("", "Alles")}</div>
+    <div class="card">${d.items.length ? d.items.map((f) => `<div class="row" style="align-items:flex-start"><div class="grow">
+      <span class="tag ${f.status === "open" ? "orange" : "blue"}">${esc(REDEN[f.reden] || f.reden)}</span>
+      <b>${esc(f.title || "(melding verwijderd)")}</b> <small class="muted">${esc(f.stad || "")}${f.datum ? ` · ${dt(f.datum)}` : ""}</small>
+      ${f.toelichting ? `<br>${esc(f.toelichting)}` : ""}
+      <br><small class="muted">Gemeld ${dt(f.at)} · ${esc(f.platform || "?")}${f.lat != null ? ` · <a href="https://maps.apple.com/?ll=${f.lat},${f.lon}&q=Juiste%20plek" target="_blank" rel="noopener">juiste plek ↗</a>` : ""} · <a href="https://a-alerts.nl/melding/${encodeURIComponent(f.guid)}" target="_blank" rel="noopener">melding ↗</a></small>
+    </div><div style="display:flex;flex-direction:column;gap:6px">
+      ${f.status === "open" ? `<button class="btn primary" data-fok="${f.id}">Afgehandeld</button>` : `<button class="btn" data-fopen="${f.id}">Heropen</button>`}
+      ${f.title ? `<button class="btn" data-fedit="${esc(f.guid)}">Bewerk melding</button>` : ""}
+      <button class="btn danger" data-fdel="${f.id}">Verwijder</button></div></div>`).join("") : `<p class="muted">Geen gemelde fouten</p>`}</div>
+    <p class="muted" style="font-size:.8rem;margin-top:12px">Gebruikers melden dit anoniem via "Klopt deze melding niet?" onderaan een melding. Een foute plek of titel pas je aan bij Meldingen.</p>`;
+  el.querySelectorAll("[data-ff]").forEach((b) => (b.onclick = () => { foutFilter = b.dataset.ff; run(); }));
+  el.querySelectorAll("[data-fok]").forEach((b) => (b.onclick = async () => { await api("POST", `/v1/beheer/feedback/${b.dataset.fok}`, { status: "afgehandeld" }); toast("Afgehandeld"); run(); }));
+  el.querySelectorAll("[data-fopen]").forEach((b) => (b.onclick = async () => { await api("POST", `/v1/beheer/feedback/${b.dataset.fopen}`, { status: "open" }); run(); }));
+  el.querySelectorAll("[data-fedit]").forEach((b) => (b.onclick = async () => editMelding(await api("GET", `/v1/beheer/meldingen/${encodeURIComponent(b.dataset.fedit)}`))));
+  el.querySelectorAll("[data-fdel]").forEach((b) => (b.onclick = async () => { if (!confirm("Deze melding van een fout verwijderen?")) return; await api("DELETE", `/v1/beheer/feedback/${b.dataset.fdel}`); toast("Verwijderd"); run(); }));
+}
+
+// Toestel-ID (Instellingen › onder Disclaimer in de apps): find a user's install and push registration.
+let laatsteCode = "";
+async function toestel(el) {
+  el.innerHTML = `<div class="card"><form id="tzForm" class="toolbar" style="gap:8px">
+      <input id="tzCode" placeholder="Toestel-ID, bijv. 3F9A-12BC" value="${esc(laatsteCode)}" style="flex:1;font-family:monospace;text-transform:uppercase" maxlength="9" autocomplete="off">
+      <button class="btn primary">Zoek</button></form>
+    <p class="muted" style="font-size:.8rem">De gebruiker vindt dit in de app bij Instellingen, onder Disclaimer.</p></div><div id="tzOut"></div>`;
+  const zoek = async () => {
+    laatsteCode = $("tzCode").value.trim().toUpperCase();
+    if (!laatsteCode) return;
+    const out = $("tzOut");
+    out.innerHTML = `<p class="muted">Zoeken…</p>`;
+    try {
+      const r = await api("GET", `/v1/beheer/toestel/${encodeURIComponent(laatsteCode)}`);
+      if (!r.gevonden) { out.innerHTML = `<div class="card"><p class="muted">Geen toestel met dit ID. Heeft de app al eens verbinding gehad?</p></div>`; return; }
+      out.innerHTML = r.toestellen.map((t) => `<div class="card">
+        <h3 style="margin-top:0;font-family:monospace">${esc(t.code)}</h3>
+        <div class="row"><span>Toestel</span><b>${esc(t.model || "?")} · ${esc(t.platform)} ${esc(t.os || "")}</b></div>
+        <div class="row"><span>App</span><b>${esc(t.app_version || "?")} (${esc(t.build || "?")})</b></div>
+        <div class="row"><span>Pushmeldingen in de app</span><b>${t.push_aan ? "aan" : "uit"}</b></div>
+        <div class="row"><span>Inloggen met Apple</span><b>${t.apple_login ? "ja" : "nee"}</b></div>
+        <div class="row"><span>Eerst gezien · laatst</span><b>${dt(t.eerst)} · ${dt(t.laatst)}</b></div>
+        <h4>Pushregistratie</h4>
+        ${t.push.length ? t.push.map((p) => `<div class="row" style="flex-wrap:wrap"><span>${esc(p.platform)} · ${esc(p.omgeving)} · ${esc(p.app_version || "")}</span>
+          <b>${p.aan ? "aan" : "uit"}${p.stille_uren ? " · stille uren" : ""}${p.straal_km ? ` · ${p.straal_km} km` : ""} · ${p.profielen} profiel(en) · ${p.heli_zones} heli-zone(s)${p.groot_incident ? " · groot incident" : ""}${p.capcodes ? ` · ${p.capcodes} capcode(s)` : ""} · bijgewerkt ${p.bijgewerkt ? dt(p.bijgewerkt) : "?"}</b></div>`).join("")
+          + `<button class="btn" data-tztest="${esc(t.code)}" style="margin-top:8px">Stuur testmelding</button><span class="muted" data-tzres style="margin-left:8px"></span>`
+          : `<p class="muted">Geen pushregistratie gekoppeld. Pushmeldingen staan uit, of de app is ouder dan versie 2.0.0 (build 56) / Android van 9 november.</p>`}
+      </div>`).join("");
+      out.querySelectorAll("[data-tztest]").forEach((b) => (b.onclick = async () => {
+        const res = b.nextElementSibling; res.textContent = "Versturen…";
+        try {
+          const t = await api("POST", `/v1/beheer/toestel/${encodeURIComponent(b.dataset.tztest)}/test`);
+          res.textContent = t.resultaten.map((x) => `${x.platform}: ${x.ok ? "verstuurd" : `mislukt (${x.status} ${x.reason || ""})`}`).join(" · ");
+        } catch (e) { res.textContent = e.message; }
+      }));
+    } catch (e) { out.innerHTML = `<div class="card"><p style="color:var(--red)">${esc(e.message)}</p></div>`; }
+  };
+  $("tzForm").onsubmit = (e) => { e.preventDefault(); zoek(); };
+  if (laatsteCode) zoek();
+}
+
 async function push(el) {
   const history = await api("GET", "/v1/beheer/push");
   el.innerHTML = `
     <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(360px,1fr))">
       <div class="card"><h2>Pushmelding versturen</h2>
         <form class="form" id="pf">
-          <label>Titel<input name="title" value="P2000 Apeldoorn" maxlength="120" required></label>
+          <label>Titel<input name="title" value="A-Alerts" maxlength="120" required></label>
           <label>Bericht<textarea name="body" maxlength="1000" required></textarea></label>
           <div><b style="font-size:.85rem">Ontvangers</b> <small class="muted">(niets aangevinkt = iedereen)</small>
             <div class="chips" style="margin-top:8px">${PLAATSEN.map((p) => `<label><input type="checkbox" name="plaats" value="${p}"> ${p}</label>`).join("")}</div></div>
@@ -307,7 +814,7 @@ async function push(el) {
   };
 }
 
-const DOCS = { privacy: "Privacyverklaring", terms: "Gebruiksvoorwaarden", disclaimer: "Disclaimer", changelog: "Changelog" };
+const DOCS = { privacy: "Privacyverklaring", cookies: "Cookies", terms: "Gebruiksvoorwaarden", disclaimer: "Disclaimer", hulp: "Hulp en veelgestelde vragen", mededeling: "Mededeling in de app (leeg = geen)", changelog: "Changelog" };
 let doc = "privacy";
 async function teksten(el) {
   const data = await api("GET", `/v1/beheer/content/${doc}`);
@@ -359,7 +866,7 @@ async function instellingen(el) {
         <div class="actions"><button class="btn danger" id="lo">Uitloggen</button></div>
       </div>
       <div class="card"><h2>Links</h2>
-        <div class="row"><a href="https://p2000-apeldoorn.nl" target="_blank" rel="noopener">p2000-apeldoorn.nl</a></div>
+        <div class="row"><a href="https://a-alerts.nl" target="_blank" rel="noopener">a-alerts.nl</a></div>
         <div class="row"><a href="${API}/health" target="_blank" rel="noopener">API-status (health)</a></div>
         <div class="row"><a href="https://github.com/LRvdLinden/p2000-apeldoorn" target="_blank" rel="noopener">GitHub-repo</a></div>
       </div>

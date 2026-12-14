@@ -1,9 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://p2000-apeldoorn.nl/</loc><lastmod>2026-11-02</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>
-  <url><loc>https://p2000-apeldoorn.nl/pager/</loc><lastmod>2026-11-02</lastmod><changefreq>always</changefreq><priority>0.9</priority></url>
-  <url><loc>https://p2000-apeldoorn.nl/meldkamer/</loc><lastmod>2026-11-02</lastmod><changefreq>always</changefreq><priority>0.8</priority></url>
-  <url><loc>https://p2000-apeldoorn.nl/info/?p=privacy</loc><lastmod>2026-11-02</lastmod><changefreq>yearly</changefreq><priority>0.3</priority></url>
-  <url><loc>https://p2000-apeldoorn.nl/info/?p=terms</loc><lastmod>2026-11-02</lastmod><changefreq>yearly</changefreq><priority>0.3</priority></url>
-  <url><loc>https://p2000-apeldoorn.nl/info/?p=disclaimer</loc><lastmod>2026-11-02</lastmod><changefreq>yearly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://a-alerts.nl/</loc><lastmod>2026-11-09</lastmod></url>
+  <url><loc>https://a-alerts.nl/pager/</loc><lastmod>2026-11-09</lastmod></url>
+  <url><loc>https://a-alerts.nl/meldkamer/</loc><lastmod>2026-11-09</lastmod></url>
+  <url><loc>https://a-alerts.nl/android/</loc><lastmod>2026-11-06</lastmod></url>
+  <url><loc>https://a-alerts.nl/hulp/</loc><lastmod>2026-11-09</lastmod></url>
+  <url><loc>https://a-alerts.nl/luchtvaart/</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://a-alerts.nl/privacy/</loc><lastmod>2026-11-06</lastmod></url>
+  <url><loc>https://a-alerts.nl/cookies/</loc><lastmod>2026-11-06</lastmod></url>
+  <url><loc>https://a-alerts.nl/voorwaarden/</loc><lastmod>2026-11-06</lastmod></url>
+  <url><loc>https://a-alerts.nl/disclaimer/</loc><lastmod>2026-11-06</lastmod></url>
+  <url><loc>https://a-alerts.nl/nieuws/</loc><lastmod>2026-11-09</lastmod><changefreq>hourly</changefreq></url>
+  <url><loc>https://a-alerts.nl/wat-is-nieuw/</loc><lastmod>2026-11-09</lastmod></url>
+  <url><loc>https://a-alerts.nl/status/</loc><lastmod>2026-11-09</lastmod></url>
 </urlset>

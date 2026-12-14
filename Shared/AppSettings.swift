@@ -14,16 +14,91 @@ final class AppSettings {
     var prioriteiten: Set<String> = [] { didSet { save(.prioriteiten, Array(prioriteiten).sorted()) } }
     var groupByDay: Bool = true { didSet { save(.groupByDay, groupByDay) } }
     var bewaard: Set<String> = [] { didSet { save(.bewaard, Array(bewaard).sorted()) } }
+    /// Followed capcodes (star) with their unit name: push and list also outside places, radius and profiles.
+    var volgCapcodes: [String: String] = [:] { didSet { save(.volgCapcodes, volgCapcodes); notificationsChanged() } }
     /// Opened alerts (newest last, max 600) – shown greyed out in the list; synced via iCloud.
     var gelezen: [String] = [] { didSet { save(.gelezen, gelezen) } }
     /// "Verberg bekeken meldingen" (same option as the website).
     var hideRead: Bool = false { didSet { save(.hideRead, hideRead) } }
+    /// Hide "Graag contact OC/meldkamer" and test calls everywhere: lists, map, widgets, Watch, TV, CarPlay and pushes.
+    var verbergContact: Bool = false { didSet { save(.verbergContact, verbergContact); notificationsChanged() } }
+    var verbergTest: Bool = false { didSet { save(.verbergTest, verbergTest); notificationsChanged() } }
+
+    // MARK: Warnings (A-Alerts)
+    /// List filter for NL-Alert, Burgernet and KNMI ("nlalert", "burgernet", "knmi:yellow" …). Empty = all.
+    var waarschuwingFilter: Set<String> = [] { didSet { save(.waarschuwingFilter, Array(waarschuwingFilter).sorted()) } }
+    /// Push for new NL-Alerts in the working area.
+    var pushNLAlert: Bool = true { didSet { save(.pushNLAlert, pushNLAlert); notificationsChanged() } }
+    /// Push for Burgernet calls (optional, off by default).
+    var pushBurgernet: Bool = false { didSet { save(.pushBurgernet, pushBurgernet); notificationsChanged() } }
+    /// AMBER Alert (national) and Vermist Kind Alert (regional): a missing child. On by default; one switch each, not per profile.
+    var pushAmber: Bool = true { didSet { save(.pushAmber, pushAmber); notificationsChanged() } }
+    var pushVermistKind: Bool = true { didSet { save(.pushVermistKind, pushVermistKind); notificationsChanged() } }
+    /// VNOG incidents (build 100): a new incident, every update, a higher GRIP and the closing.
+    var pushVnog: Bool = true { didSet { save(.pushVnog, pushVnog); notificationsChanged() } }
+    /// Tab Nieuws: push when A-Alerts adds a message to a liveblog (on), and for new police news (off).
+    var pushNieuwsLiveblog: Bool = true { didSet { save(.pushNieuwsLiveblog, pushNieuwsLiveblog); notificationsChanged() } }
+    var pushNieuwsPolitie: Bool = false { didSet { save(.pushNieuwsPolitie, pushNieuwsPolitie); notificationsChanged() } }
+    /// 112 Nieuws (112nieuws.net) about your places (off).
+    var pushNieuwsRegio: Bool = false { didSet { save(.pushNieuwsRegio, pushNieuwsRegio); notificationsChanged() } }
+    /// KNMI codes that give a push: "yellow", "orange", "red".
+    var pushKnmi: Set<String> = ["orange", "red"] { didSet { save(.pushKnmi, Array(pushKnmi).sorted()); notificationsChanged() } }
+    /// KNMI: a push one hour before a code starts (when it was announced well before).
+    var pushKnmiVooraf: Bool = true { didSet { save(.pushKnmiVooraf, pushKnmiVooraf); notificationsChanged() } }
+    /// KNMI: a push when a code is lifted (code green).
+    var pushKnmiOpgeheven: Bool = true { didSet { save(.pushKnmiOpgeheven, pushKnmiOpgeheven); notificationsChanged() } }
+
+    // MARK: Notification profiles (A-Alerts)
+    /// Up to five profiles; the first one is mirrored into the older single notification settings.
+    var profielen: [MeldingProfiel] = [] { didSet { saveProfielen() } }
+
+    // MARK: Helicopter zones and large incidents (A-Alerts)
+    /// Up to five zones: a push when a helicopter takes off, lands or flies into one of them.
+    var heliZones: [HeliZone] = [] { didSet { saveCodable(.heliZones, heliZones); notificationsChanged() } }
+    /// The bell on one aircraft: a push when it takes off (ids such as "lifeliner3" or "lucht-480c21").
+    var heliVolg: Set<String> = [] { didSet { save(.heliVolg, Array(heliVolg).sorted()); notificationsChanged() } }
+    /// With the bell: also a push when the aircraft lands, and when it takes off again shortly after a landing.
+    var heliVolgLanden: Bool = false { didSet { save(.heliVolgLanden, heliVolgLanden); notificationsChanged() } }
+    var heliVolgTerug: Bool = true { didSet { save(.heliVolgTerug, heliVolgTerug); notificationsChanged() } }
+    var heliVolgRoepnaam: Bool = true { didSet { save(.heliVolgRoepnaam, heliVolgRoepnaam); notificationsChanged() } }
+    var heliMeerdere: Bool = true { didSet { save(.heliMeerdere, heliMeerdere); notificationsChanged() } }
+    var heliOpstijgen: Bool = true { didSet { save(.heliOpstijgen, heliOpstijgen); notificationsChanged() } }
+    var heliLanden: Bool = true { didSet { save(.heliLanden, heliLanden); notificationsChanged() } }
+    var heliBinnen: Bool = true { didSet { save(.heliBinnen, heliBinnen); notificationsChanged() } }
+    /// "trauma" and/or "politie".
+    var heliSoorten: Set<String> = ["trauma"] { didSet { save(.heliSoorten, Array(heliSoorten).sorted()); notificationsChanged() } }
+    /// Zone notifications paused until this moment (seconds since 1970; 0 = not paused).
+    var heliPauzeTot: Double = 0 { didSet { save(.heliPauzeTot, heliPauzeTot); notificationsChanged() } }
+    /// Push for large incidents (GRIP, large fire, many units), also outside the normal profiles.
+    var grootIncident: Bool = false { didSet { save(.grootIncident, grootIncident); notificationsChanged() } }
+    /// Places for "Groot incident"; empty = the whole working area.
+    var grootPlaatsen: Set<String> = [] { didSet { save(.grootPlaatsen, Array(grootPlaatsen).sorted()); notificationsChanged() } }
+
+    // MARK: Map display (A-Alerts)
+    /// Default route trail of a selected helicopter: "vlucht", "kort" (30 min) or "lang" (2 hours).
+    var spoorStandaard: String = "vlucht" { didSet { save(.spoorStandaard, spoorStandaard) } }
+    /// Each helicopter its own colour instead of yellow (trauma) and blue (police).
+    var heliKleurPerToestel: Bool = false { didSet { save(.heliKleurPerToestel, heliKleurPerToestel); HeliWeergave.kleurPerToestel = heliKleurPerToestel } }
+    /// "klein", "normaal" or "groot".
+    var heliIcoon: String = "normaal" { didSet { save(.heliIcoon, heliIcoon) } }
+    /// "metrisch" (m, km/u) or "luchtvaart" (ft, kn).
+    var eenheden: String = "metrisch" { didSet { save(.eenheden, eenheden); HeliWeergave.luchtvaart = eenheden == "luchtvaart" } }
+    /// Map colours: "licht" (default), "donker", or "auto" (follow the device's light/dark mode).
+    var kaartThema: String = "licht" { didSet { save(.kaartThema, kaartThema) } }
+    /// Muted map colours.
+    var gedemptKaart: Bool = false { didSet { save(.gedemptKaart, gedemptKaart) } }
+    /// Fewer animations and less frequent updates (older devices); device-only.
+    var prestatieModus: Bool = false { didSet { defaults.set(prestatieModus, forKey: Key.prestatieModus.rawValue) } }
 
     // MARK: Appearance
     /// "systeem", "licht" or "donker".
     var appearance: String = "systeem" { didSet { save(.appearance, appearance) } }
     /// "standard", "satellite" or "hybrid".
     var mapType: String = "standard" { didSet { save(.mapType, mapType) } }
+    /// Map layers that are switched on (see KaartLaag).
+    var kaartLagen: Set<String> = KaartLaag.standaard { didSet { save(.kaartLagen, Array(kaartLagen).sorted()) } }
+    /// Layer Luchtvaart: the kinds of aircraft shown on the map ("trauma", "politie", "chinook", "f35", "kustwacht_dash8" …).
+    var luchtSoorten: Set<String> = LuchtSoort.standaard { didSet { save(.luchtSoorten, Array(luchtSoorten).sorted()) } }
 
     // MARK: Notifications
     var notificationsEnabled: Bool = false { didSet { save(.notificationsEnabled, notificationsEnabled); notificationsChanged() } }
@@ -59,14 +134,17 @@ final class AppSettings {
     @ObservationIgnored var onNotificationSettingsChanged: (() -> Void)?
 
     enum Key: String, CaseIterable {
-        case diensten, plaatsen, prioriteiten, groupByDay, bewaard, gelezen, hideRead, appearance, mapType
+        case diensten, plaatsen, prioriteiten, groupByDay, bewaard, gelezen, hideRead, appearance, mapType, verbergContact, verbergTest
         case notificationsEnabled, notifDiensten, notifPlaatsen, notifPrioriteiten, quietMode, quietFrom, quietTo, criticalAlerts
         case radiusEnabled, radiusKm, radiusMode, fixedLat, fixedLon, fixedName
         case useLocation, appLock, onboardingDone, currentLat, currentLon
+        case volgCapcodes, waarschuwingFilter, pushNLAlert, pushBurgernet, pushKnmi, pushKnmiVooraf, pushKnmiOpgeheven, profielen, kaartLagen, luchtSoorten, pushAmber, pushVermistKind, pushVnog, pushNieuwsLiveblog, pushNieuwsPolitie, pushNieuwsRegio
+        case heliVolg, heliVolgLanden, heliVolgTerug, heliVolgRoepnaam, heliMeerdere, heliZones, heliOpstijgen, heliLanden, heliBinnen, heliSoorten, heliPauzeTot, grootIncident, grootPlaatsen
+        case spoorStandaard, heliKleurPerToestel, heliIcoon, eenheden, donkereKaart, kaartThema, gedemptKaart, prestatieModus
 
         var synced: Bool {
             switch self {
-            case .useLocation, .appLock, .onboardingDone, .currentLat, .currentLon: return false
+            case .useLocation, .appLock, .onboardingDone, .currentLat, .currentLon, .prestatieModus: return false
             default: return true
             }
         }
@@ -86,6 +164,7 @@ final class AppSettings {
         onboardingDone = defaults.bool(forKey: Key.onboardingDone.rawValue)
         currentLat = defaults.double(forKey: Key.currentLat.rawValue)
         currentLon = defaults.double(forKey: Key.currentLon.rawValue)
+        prestatieModus = defaults.bool(forKey: Key.prestatieModus.rawValue)
 
         NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
                                                object: cloud, queue: .main) { [weak self] _ in
@@ -93,6 +172,42 @@ final class AppSettings {
         }
         cloud.synchronize()
         pullFromCloud()
+        migrateToProfielen()
+    }
+
+    /// A-Alerts: the existing notification choices become the first profile ("Standaard"), so nothing is lost.
+    private func migrateToProfielen() {
+        guard profielen.isEmpty else { return }
+        profielen = [legacyProfiel()]
+    }
+
+    private func legacyProfiel() -> MeldingProfiel {
+        var p = MeldingProfiel(naam: L("Standaard"))
+        p.diensten = notifDiensten
+        p.plaatsen = notifPlaatsen
+        p.prioriteiten = notifPrioriteiten
+        p.nlalert = pushNLAlert
+        p.burgernet = pushBurgernet
+        p.knmi = pushKnmi
+        return p
+    }
+
+    private func saveProfielen() {
+        if let data = try? JSONEncoder().encode(profielen), let json = String(data: data, encoding: .utf8) {
+            save(.profielen, json)
+        }
+        guard !isLoading else { return }
+        // Keep the older settings equal to the first profile (older app versions and servers read those).
+        if let p = profielen.first {
+            if notifDiensten != p.diensten { notifDiensten = p.diensten }
+            if notifPlaatsen != p.plaatsen { notifPlaatsen = p.plaatsen }
+            if notifPrioriteiten != p.prioriteiten { notifPrioriteiten = p.prioriteiten }
+            if pushNLAlert != profielen.contains(where: { $0.actief && $0.nlalert }) { pushNLAlert.toggle() }
+            if pushBurgernet != profielen.contains(where: { $0.actief && $0.burgernet }) { pushBurgernet.toggle() }
+            let knmi = Set(profielen.filter(\.actief).flatMap(\.knmi))
+            if pushKnmi != knmi { pushKnmi = knmi }
+        }
+        notificationsChanged()
     }
 
     /// Build 1 stored settings in UserDefaults.standard; move them into the App Group once.
@@ -138,6 +253,8 @@ final class AppSettings {
         if let v = set(.bewaard) { bewaard = v }
         if let v = source(Key.gelezen.storageKey) as? [String] { gelezen = v }
         if let v = source(Key.hideRead.storageKey) as? Bool { hideRead = v }
+        if let v = source(Key.verbergContact.storageKey) as? Bool { verbergContact = v }
+        if let v = source(Key.verbergTest.storageKey) as? Bool { verbergTest = v }
         if let v = source(Key.appearance.storageKey) as? String { appearance = v }
         if let v = source(Key.mapType.storageKey) as? String { mapType = v }
         if let v = source(Key.notificationsEnabled.storageKey) as? Bool { notificationsEnabled = v }
@@ -154,6 +271,67 @@ final class AppSettings {
         if let v = source(Key.fixedLat.storageKey) as? Double { fixedLat = v }
         if let v = source(Key.fixedLon.storageKey) as? Double { fixedLon = v }
         if let v = source(Key.fixedName.storageKey) as? String { fixedName = v }
+        if let v = set(.waarschuwingFilter) { waarschuwingFilter = v }
+        if let v = source(Key.pushNLAlert.storageKey) as? Bool { pushNLAlert = v }
+        if let v = source(Key.pushBurgernet.storageKey) as? Bool { pushBurgernet = v }
+        if let v = source(Key.pushAmber.storageKey) as? Bool { pushAmber = v }
+        if let v = source(Key.pushVermistKind.storageKey) as? Bool { pushVermistKind = v }
+        if let v = source(Key.pushVnog.storageKey) as? Bool { pushVnog = v }
+        if let v = source(Key.pushNieuwsLiveblog.storageKey) as? Bool { pushNieuwsLiveblog = v }
+        if let v = source(Key.pushNieuwsPolitie.storageKey) as? Bool { pushNieuwsPolitie = v }
+        if let v = source(Key.pushNieuwsRegio.storageKey) as? Bool { pushNieuwsRegio = v }
+        if let v = set(.pushKnmi) { pushKnmi = v }
+        if let v = source(Key.volgCapcodes.storageKey) as? [String: String] { volgCapcodes = v }
+        if let v = source(Key.pushKnmiVooraf.storageKey) as? Bool { pushKnmiVooraf = v }
+        if let v = source(Key.pushKnmiOpgeheven.storageKey) as? Bool { pushKnmiOpgeheven = v }
+        if let v = set(.luchtSoorten) {
+            // New kind "buitenland" (2.1.0, foreign trauma helicopters): on once for everyone who already chose kinds.
+            luchtSoorten = UserDefaults.standard.bool(forKey: "lucht.buitenland.v1") ? v : v.union(["buitenland"])
+            UserDefaults.standard.set(true, forKey: "lucht.buitenland.v1")
+        }
+        if let v = set(.kaartLagen) {
+            // New layer "ziekenhuizen" (build 37): on once for everyone who already chose layers.
+            var lagen = v.contains("ziekenhuizen") || UserDefaults.standard.bool(forKey: "laag.ziekenhuizen.v1") ? v : v.union(["ziekenhuizen"])
+            // New layer "kind" (2.0.1, AMBER Alert and Vermist Kind Alert): on once for everyone.
+            if !UserDefaults.standard.bool(forKey: "laag.kind.v1") { lagen.insert("kind") }
+            // New layer "verkeer" (NDW: closures, roadworks, accidents, breakdowns, jams): on once for everyone.
+            if !UserDefaults.standard.bool(forKey: "laag.verkeer.v1") { lagen.insert("verkeer") }
+            // New layer "vnog" (build 100, incidents of the safety region): on once for everyone.
+            if !UserDefaults.standard.bool(forKey: "laag.vnog.v1") { lagen.insert("vnog") }
+            kaartLagen = lagen
+            UserDefaults.standard.set(true, forKey: "laag.verkeer.v1")
+            UserDefaults.standard.set(true, forKey: "laag.ziekenhuizen.v1")
+            UserDefaults.standard.set(true, forKey: "laag.kind.v1")
+            UserDefaults.standard.set(true, forKey: "laag.vnog.v1")
+        }
+        if let s = source(Key.heliZones.storageKey) as? String, let data = s.data(using: .utf8),
+           let list = try? JSONDecoder().decode([HeliZone].self, from: data) { heliZones = Array(list.prefix(HeliZone.maximum)) }
+        if let v = set(.heliVolg) { heliVolg = v }
+        if let v = source(Key.heliVolgLanden.storageKey) as? Bool { heliVolgLanden = v }
+        if let v = source(Key.heliVolgTerug.storageKey) as? Bool { heliVolgTerug = v }
+        if let v = source(Key.heliVolgRoepnaam.storageKey) as? Bool { heliVolgRoepnaam = v }
+        if let v = source(Key.heliMeerdere.storageKey) as? Bool { heliMeerdere = v }
+        if let v = source(Key.heliOpstijgen.storageKey) as? Bool { heliOpstijgen = v }
+        if let v = source(Key.heliLanden.storageKey) as? Bool { heliLanden = v }
+        if let v = source(Key.heliBinnen.storageKey) as? Bool { heliBinnen = v }
+        if let v = set(.heliSoorten), !v.isEmpty { heliSoorten = v }
+        if let v = source(Key.heliPauzeTot.storageKey) as? Double { heliPauzeTot = v }
+        if let v = source(Key.grootIncident.storageKey) as? Bool { grootIncident = v }
+        if let v = set(.grootPlaatsen) { grootPlaatsen = v }
+        if let v = source(Key.spoorStandaard.storageKey) as? String { spoorStandaard = v }
+        if let v = source(Key.heliKleurPerToestel.storageKey) as? Bool { heliKleurPerToestel = v }
+        if let v = source(Key.heliIcoon.storageKey) as? String { heliIcoon = v }
+        if let v = source(Key.eenheden.storageKey) as? String { eenheden = v }
+        if let v = source(Key.kaartThema.storageKey) as? String, ["licht", "donker", "auto"].contains(v) { kaartThema = v }
+        if let v = source(Key.gedemptKaart.storageKey) as? Bool { gedemptKaart = v }
+        if let s = source(Key.profielen.storageKey) as? String, let data = s.data(using: .utf8),
+           let list = try? JSONDecoder().decode([MeldingProfiel].self, from: data), !list.isEmpty {
+            profielen = Array(list.prefix(MeldingProfiel.maximum))
+        }
+    }
+
+    private func saveCodable<T: Encodable>(_ key: Key, _ value: T) {
+        if let data = try? JSONEncoder().encode(value), let json = String(data: data, encoding: .utf8) { save(key, json) }
     }
 
     private func save(_ key: Key, _ value: Any) {
@@ -176,18 +354,48 @@ final class AppSettings {
         }
         cloud.synchronize()
         isLoading = true
-        diensten = []; plaatsen = []; prioriteiten = []; groupByDay = true; bewaard = []; gelezen = []; hideRead = false
+        diensten = []; plaatsen = []; prioriteiten = []; groupByDay = true; bewaard = []; gelezen = []; hideRead = false; verbergContact = false; verbergTest = false
         appearance = "systeem"; mapType = "standard"
         notificationsEnabled = false; notifDiensten = []; notifPlaatsen = []; notifPrioriteiten = []
         quietMode = false; quietFrom = 23 * 60; quietTo = 7 * 60; criticalAlerts = true
         radiusEnabled = false; radiusKm = 5; radiusMode = "huidig"; fixedLat = 0; fixedLon = 0; fixedName = ""
+        waarschuwingFilter = []; pushNLAlert = true; pushBurgernet = false; pushKnmi = ["orange", "red"]; pushAmber = true; pushVermistKind = true; pushVnog = true; pushNieuwsLiveblog = true; pushNieuwsPolitie = false; pushNieuwsRegio = false
+        profielen = [MeldingProfiel(naam: L("Standaard"))]
+        kaartLagen = KaartLaag.standaard
+        luchtSoorten = LuchtSoort.standaard
+        heliVolg = []; heliVolgLanden = false; heliVolgTerug = true; heliVolgRoepnaam = true; heliMeerdere = true; heliZones = []; heliOpstijgen = true; heliLanden = true; heliBinnen = true; heliSoorten = ["trauma"]; heliPauzeTot = 0
+        grootIncident = false; grootPlaatsen = []
+        spoorStandaard = "vlucht"; heliKleurPerToestel = false; heliIcoon = "normaal"; eenheden = "metrisch"; kaartThema = "licht"; gedemptKaart = false
         isLoading = false
         onNotificationSettingsChanged?()
     }
 
+    // MARK: - Helicopter zones
+
+    var heliGepauzeerd: Bool { heliPauzeTot > Date.now.timeIntervalSince1970 }
+    var heliIcoonGrootte: CGFloat { heliIcoon == "klein" ? 18 : heliIcoon == "groot" ? 32 : 24 }
+
+    /// settings.heli and settings.groot for the server.
+    var heliServerJSON: [String: Any] {
+        var out: [String: Any] = [
+            "zones": heliZones.map { ["id": $0.id, "naam": $0.naam, "lat": $0.lat, "lon": $0.lon, "km": $0.km] as [String: Any] },
+            "opstijgen": heliOpstijgen, "landen": heliLanden, "binnen": heliBinnen, "soorten": Array(heliSoorten).sorted(),
+            "volg": Array(heliVolg).sorted(),
+            "volg_landen": heliVolgLanden,
+            "volg_terug": heliVolgTerug,
+            "volg_roepnaam": heliVolgRoepnaam,
+            "meerdere": heliMeerdere,
+        ]
+        if heliGepauzeerd { out["pauze_tot"] = heliPauzeTot * 1000 }
+        return out
+    }
+    var grootServerJSON: [String: Any] { ["aan": grootIncident, "plaatsen": Array(grootPlaatsen).sorted()] }
+
     // MARK: - Filtering
 
-    var listFilterActive: Bool { !diensten.isEmpty || !plaatsen.isEmpty || !prioriteiten.isEmpty || radiusActive }
+    var listFilterActive: Bool {
+        !diensten.isEmpty || !plaatsen.isEmpty || !prioriteiten.isEmpty || radiusActive || !waarschuwingFilter.isEmpty
+    }
 
     /// Centre of the radius (current location or fixed point), if known.
     var radiusCenter: (lat: Double, lon: Double)? {
@@ -212,20 +420,51 @@ final class AppSettings {
         return 6371 * 2 * atan2(sqrt(a), sqrt(1 - a))
     }
 
+    /// A kind of alert the user hides everywhere ("Graag contact meldkamer", test calls); also a followed capcode.
+    func isVerborgenSoort(_ m: Melding) -> Bool {
+        (verbergContact && m.isContactMeldkamer) || (verbergTest && m.isTestOproep)
+    }
+
     func matchesList(_ m: Melding) -> Bool {
+        if isVerborgenSoort(m) { return false }
         if !withinRadius(m) { return false }
         if !diensten.isEmpty, !diensten.contains(m.dienst.rawValue) { return false }
-        if !plaatsen.isEmpty, !plaatsen.contains(where: { $0.plaatsKey == (m.stad ?? "").plaatsKey }) { return false }
+        if !Werkgebied.shared.matches(m, selected: plaatsen) { return false }
         if !prioriteiten.isEmpty, !prioriteiten.contains((m.prioriteit ?? "").uppercased()) { return false }
+        return true
+    }
+
+    /// NL-Alert, Burgernet and KNMI follow the warning filter, the places and the radius.
+    func matchesList(_ w: Waarschuwing) -> Bool {
+        if !waarschuwingFilter.isEmpty, !waarschuwingFilter.contains(w.filterKey), !waarschuwingFilter.contains(w.bron.rawValue) { return false }
+        if !plaatsen.isEmpty, !plaatsen.contains(where: { w.covers(plaats: $0) }) { return false }
+        if radiusEnabled, let c = radiusCenter {
+            if w.bron == .amber { return true } // all of the Netherlands
+            // A VNOG incident without a known spot: the place filter decides.
+            if w.bron == .vnog && w.coordinate == nil { return true }
+            if w.bron == .burgernet || w.gebied == nil {
+                guard let lat = w.lat, let lon = w.lon, Self.distanceKm(c.lat, c.lon, lat, lon) <= radiusKm + 2 else { return false }
+            } else if !w.contains(lat: c.lat, lon: c.lon),
+                      !(w.gebied ?? []).contains(where: { Werkgebied.distanceToRingKm($0, c.lat, c.lon) <= radiusKm }) {
+                return false
+            }
+        }
         return true
     }
 
     /// Whether this alert should produce a notification right now.
     func matchesNotification(_ m: Melding, at date: Date = .now) -> Bool {
-        guard notificationsEnabled, withinRadius(m) else { return false }
-        if !notifDiensten.isEmpty, !notifDiensten.contains(m.dienst.rawValue) { return false }
-        if !notifPlaatsen.isEmpty, !notifPlaatsen.contains(where: { $0.plaatsKey == (m.stad ?? "").plaatsKey }) { return false }
-        if !notifPrioriteiten.isEmpty, !notifPrioriteiten.contains((m.prioriteit ?? "").uppercased()) { return false }
+        guard notificationsEnabled, !isVerborgenSoort(m) else { return false }
+        if grootIncident, m.isGrootIncident, grootPlaatsen.isEmpty || Werkgebied.shared.matches(m, selected: grootPlaatsen),
+           !(isQuiet(at: date) && !(criticalAlerts && m.isUrgent)) { return true }
+        guard withinRadius(m) else { return false }
+        if profielen.isEmpty {
+            if !notifDiensten.isEmpty, !notifDiensten.contains(m.dienst.rawValue) { return false }
+            if !Werkgebied.shared.matches(m, selected: notifPlaatsen) { return false }
+            if !notifPrioriteiten.isEmpty, !notifPrioriteiten.contains((m.prioriteit ?? "").uppercased()) { return false }
+        } else if !profielen.contains(where: { $0.geldt(op: date) && $0.matches(m) }) {
+            return false
+        }
         if isQuiet(at: date) && !(criticalAlerts && m.isUrgent) { return false }
         return true
     }
@@ -254,6 +493,54 @@ final class AppSettings {
         list.append(m.guid)
         if list.count > 600 { list.removeFirst(list.count - 600) }
         gelezen = list
+    }
+
+    /// Why this device got no push for an alert (same rules as the server), or nil when it would have got one.
+    func geenPushReden(_ m: Melding) -> String? {
+        guard notificationsEnabled else { return L("Pushmeldingen staan uit in Instellingen.") }
+        if verbergContact && m.isContactMeldkamer { return L("Je verbergt \"Graag contact meldkamer\" in Instellingen › Meldingen filteren.") }
+        if verbergTest && m.isTestOproep { return L("Je verbergt testoproepen in Instellingen › Meldingen filteren.") }
+        if volgtCapcode(m) { return nil }
+        let urgent = m.isUrgent
+        if grootIncident, m.isGrootIncident, grootPlaatsen.isEmpty || Werkgebied.shared.matches(m, selected: grootPlaatsen),
+           !(isQuiet(at: m.datum) && !(criticalAlerts && urgent)) { return nil }
+        if radiusEnabled, let c = radiusCenter {
+            guard let lat = m.lat, let lon = m.lon else { return Lf("Je gebruikt Mijn buurt (%@ km) en deze melding heeft geen precieze plek.", radiusKm.formatted(.number.precision(.fractionLength(0...1)))) }
+            if Self.distanceKm(c.lat, c.lon, lat, lon) > radiusKm {
+                return Lf("De melding ligt buiten je straal van %@ km (Mijn buurt).", radiusKm.formatted(.number.precision(.fractionLength(0...1))))
+            }
+        }
+        if quietMode {
+            let c = Calendar.current.dateComponents([.hour, .minute], from: m.datum)
+            let t = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+            let stil = quietFrom == quietTo ? true : quietFrom < quietTo ? (t >= quietFrom && t < quietTo) : (t >= quietFrom || t < quietTo)
+            if stil && !(criticalAlerts && urgent) {
+                return Lf("De melding kwam binnen tijdens je stille uren (%@–%@).", Self.hm(quietFrom), Self.hm(quietTo))
+            }
+        }
+        let actief = profielen.filter { $0.geldt(op: m.datum) }
+        guard !profielen.isEmpty else { return nil }
+        if actief.isEmpty { return L("Geen van je meldingsprofielen was actief op dat moment (tijden of dagen).") }
+        if actief.contains(where: { $0.matches(m) }) { return nil }
+        let p = actief[0]
+        if !p.diensten.isEmpty, !p.diensten.contains(m.dienst.rawValue) { return Lf("Profiel ‘%@’ volgt %@ niet.", p.naam, m.dienst.label.lowercased()) }
+        if !p.prioriteiten.isEmpty, !p.prioriteiten.contains((m.prioriteit ?? "").uppercased()) { return Lf("Profiel ‘%@’ volgt prioriteit %@ niet.", p.naam, m.prioriteit ?? L("onbekend")) }
+        return Lf("De plaats valt buiten de plaatsen van profiel ‘%@’.", p.naam)
+    }
+
+    static func hm(_ minutes: Int) -> String { String(format: "%02d:%02d", minutes / 60, minutes % 60) }
+
+    static func capcodeKey(_ code: String) -> String { code.filter(\.isNumber) }
+    func volgt(capcode code: String) -> Bool { volgCapcodes[Self.capcodeKey(code)] != nil }
+    func toggleVolg(capcode code: String, naam: String?) {
+        let k = Self.capcodeKey(code)
+        guard !k.isEmpty else { return }
+        if volgCapcodes[k] != nil { volgCapcodes[k] = nil } else if volgCapcodes.count < 50 { volgCapcodes[k] = naam ?? k }
+    }
+    /// The alert calls a followed capcode.
+    func volgtCapcode(_ m: Melding) -> Bool {
+        guard !volgCapcodes.isEmpty else { return false }
+        return ([m.capcode] + m.eenheden.map(\.code)).compactMap { $0 }.contains { volgCapcodes[Self.capcodeKey($0)] != nil }
     }
 
     func toggleBewaard(_ m: Melding) {

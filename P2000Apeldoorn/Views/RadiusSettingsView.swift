@@ -47,7 +47,7 @@ struct RadiusSettingsView: View {
                             Text(L("Radius"))
                             Spacer()
                             Text(Lf("%@ km", settings.radiusKm.formatted(.number.precision(.fractionLength(settings.radiusKm < 10 ? 1 : 0)))))
-                                .font(.body.weight(.semibold).monospacedDigit())
+                                .font(AppFont.body(17, .semibold, relativeTo: .body).monospacedDigit())
                                 .foregroundStyle(Theme.red)
                         }
                         Slider(value: Binding(get: { settings.radiusKm }, set: { settings.radiusKm = $0; recenter() }),
@@ -73,7 +73,7 @@ struct RadiusSettingsView: View {
                             if searching { ProgressView() }
                         }
                         if let searchError {
-                            Text(searchError).font(.caption).foregroundStyle(.red)
+                            Text(searchError).font(AppFont.body(12, .regular, relativeTo: .caption)).foregroundStyle(.red)
                         }
                         Button {
                             if let loc = location.location {
@@ -92,7 +92,7 @@ struct RadiusSettingsView: View {
                     if settings.radiusMode == "vast" {
                         Text(L("Tik op de kaart om het middelpunt te kiezen."))
                     } else if center == nil {
-                        Text(L("Je locatie is nog niet bekend. Sta locatietoegang toe voor P2000 Apeldoorn."))
+                        Text(L("Je locatie is nog niet bekend. Sta locatietoegang toe voor A-Alerts."))
                             .foregroundStyle(.red)
                     } else {
                         Text(L("Het middelpunt schuift mee als je de app opent op een andere plek. Je locatie wordt afgerond op zo'n 100 meter."))
@@ -125,7 +125,8 @@ struct RadiusSettingsView: View {
                 }
                 UserAnnotation()
             }
-            .mapStyle(MapStyleSetting.style(for: settings.mapType))
+            .mapStyle(MapStyleSetting.style(for: settings))
+            .kaartThema()
             .onTapGesture { point in
                 guard settings.radiusMode == "vast", let coordinate = proxy.convert(point, from: .local) else { return }
                 setFixed(coordinate, name: String(format: "%.3f, %.3f", coordinate.latitude, coordinate.longitude))

@@ -9,15 +9,17 @@ struct P2000API: Sendable {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 20
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
-        config.httpAdditionalHeaders = ["Accept": "application/json", "X-App-Client": "P2000Apeldoorn-Apple/\(Config.version)"]
+        config.httpAdditionalHeaders = ["Accept": "application/json", "X-App-Client": "A-Alerts-Apple/\(Config.version)"]
         return URLSession(configuration: config)
     }()
 
     enum APIError: LocalizedError {
         case badStatus(Int)
+        case server(Int, String)
         var errorDescription: String? {
             switch self {
             case .badStatus(let code): return Lf("Server gaf foutcode %lld", code)
+            case .server(let code, let reason): return Lf("Server gaf foutcode %lld", code) + " (\(reason))"
             }
         }
     }
@@ -29,23 +31,45 @@ struct P2000API: Sendable {
     }
 
     private func get<T: Decodable>(_ url: URL, as type: T.Type) async throws -> T {
-        let (data, response) = try await session.data(from: url)
+        var request = URLRequest(url: url)
+        if let token = await Config.geldigToken() { request.setValue(token, forHTTPHeaderField: "X-AAlerts-Token") }
+        let (data, response) = try await session.data(for: request)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw APIError.badStatus(http.statusCode)
         }
         return try JSONDecoder().decode(T.self, from: data)
     }
 
+    /// GET a path under the API base and decode it (used by extensions in other files).
+    func getJSON<T: Decodable>(_ path: String, as type: T.Type) async throws -> T {
+        try await get(url(path), as: type)
+    }
+
+    func getJSON<T: Decodable>(_ path: String, query: [String: String], as type: T.Type) async throws -> T {
+        try await get(url(path, query: query), as: type)
+    }
+
+    /// POST JSON to a path under the API base (used by extensions in other files).
+    func postJSON(_ path: String, _ body: [String: Any]) async throws {
+        try await send("POST", url(path), json: body)
+    }
+
     @discardableResult
     private func send(_ method: String, _ url: URL, json: [String: Any]? = nil) async throws -> Data {
         var request = URLRequest(url: url)
         request.httpMethod = method
+        if let token = await Config.geldigToken() { request.setValue(token, forHTTPHeaderField: "X-AAlerts-Token") }
         if let json {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONSerialization.data(withJSONObject: json)
         }
         let (data, response) = try await session.data(for: request)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            // The worker answers errors with {"error": …} or, for pushes, {"reason": …}.
+            if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let reason = (obj["reason"] as? String) ?? (obj["error"] as? String), !reason.isEmpty {
+                throw APIError.server(http.statusCode, reason)
+            }
             throw APIError.badStatus(http.statusCode)
         }
         return data
@@ -62,12 +86,34 @@ struct P2000API: Sendable {
         try? await get(url("v1/meldingen/\(guid)"), as: Melding.self)
     }
 
+    /// Every alert of the incident this alert belongs to, oldest first.
+    func verloop(guid: String) async -> [Melding] {
+        struct Antwoord: Decodable { let meldingen: [Melding] }
+        return (try? await get(url("v1/meldingen/\(guid)/verloop"), as: Antwoord.self).meldingen) ?? []
+    }
+
+    /// What the app asks at start-up: the lowest build that still works (0 = no minimum) and a message of the makers.
+    struct AppInfo: Decodable {
+        struct Min: Decodable { let ios: Int? }
+        struct Mededeling: Decodable, Hashable { let id: String; let titel: String; let tekst: String }
+        let min_build: Min?
+        let mededeling: Mededeling?
+    }
+    func appInfo() async -> AppInfo? {
+        try? await get(url("v1/app"), as: AppInfo.self)
+    }
+
     /// View counter ("1x", "4x" in the list). Best effort.
     func incrementViews(guid: String) async {
         _ = try? await send("POST", url("v1/meldingen/\(guid)/view"))
     }
 
     /// Weather at the time and place of an alert (WeatherKit via the API; used by the Apple TV app).
+    /// Alerted stations with road route and estimated arrival.
+    func routes(guid: String) async -> RoutesAntwoord? {
+        try? await getJSON("v1/meldingen/\(guid)/routes", as: RoutesAntwoord.self)
+    }
+
     func weather(guid: String) async -> AlertWeather? {
         try? await get(url("v1/meldingen/\(guid)/weather"), as: AlertWeather.self)
     }

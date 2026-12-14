@@ -1,4 +1,5 @@
-import { trackVisit, fetchMeldingen, today, dienstOf, asset, date, fmtTime, esc, ago, reveal, countUp, demoMode, config, plaatsText } from "./core.js";
+import { fetchWaarschuwingen, fetchHelikopters, wKop, wTijd, wIcon, wStatus, BRONNEN } from "./aalerts.js?v=92";
+import { trackVisit, fetchMeldingen, today, dienstOf, asset, date, fmtTime, esc, ago, reveal, countUp, demoMode, config, plaatsText } from "./core.js?v=68";
 
 reveal();
 trackVisit();
@@ -21,12 +22,12 @@ const phone = document.getElementById("heroPhone");
 if (phone && matchMedia("(pointer: fine)").matches && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
   addEventListener("pointermove", (e) => {
     const x = e.clientX / innerWidth - 0.5, y = e.clientY / innerHeight - 0.5;
-    phone.style.transform = `rotateY(${-14 + x * 12}deg) rotateX(${6 - y * 10}deg) rotateZ(2deg)`;
+    phone.style.transform = `rotateY(${-8 + x * 8}deg) rotateX(${3 - y * 6}deg) rotateZ(1deg)`;
   });
 }
 
 // Feature scrolly: swap the phone screen with the active step.
-const glows = { pager: "rgba(220,38,38,.45)", map: "rgba(37,99,235,.45)", detail: "rgba(244,196,0,.4)", meteo: "rgba(14,165,233,.45)", notif: "rgba(227,6,19,.45)", home: "rgba(147,51,234,.45)" };
+const glows = { pager: "rgba(220,38,38,.45)", map: "rgba(37,99,235,.45)", nieuws: "rgba(0,103,177,.45)", detail: "rgba(244,196,0,.4)", meteo: "rgba(14,165,233,.45)", notif: "rgba(227,6,19,.45)", home: "rgba(147,51,234,.45)" };
 const steps = document.querySelectorAll(".step");
 const screens = document.querySelectorAll("#featureGlass img");
 const device = document.querySelector(".scrolly-device");
@@ -52,8 +53,19 @@ setInterval(() => {
 
 // Radius section plays its animation once it is visible.
 const buurt = document.getElementById("buurt");
+// Helicopters (SVG animation): start when visible, never with "reduce motion".
+const heliAnim = buurt.querySelector(".heli-anim");
+const stilVoorkeur = matchMedia("(prefers-reduced-motion: reduce)").matches;
+try { heliAnim?.pauseAnimations(); } catch {}
 new IntersectionObserver((entries, io) => {
-  if (entries[0].isIntersecting) { buurt.classList.add("is-play"); io.disconnect(); }
+  if (entries[0].isIntersecting) {
+    buurt.classList.add("is-play");
+    try {
+      if (stilVoorkeur) heliAnim?.setCurrentTime(8); // still image: Lifeliner above the scene
+      else { heliAnim?.setCurrentTime(0); heliAnim?.unpauseAnimations(); }
+    } catch {}
+    io.disconnect();
+  }
 }, { threshold: 0.35 }).observe(buurt);
 
 // ------------------------------------------------------------------ live data
@@ -80,16 +92,26 @@ function renderTicker(list) {
 }
 
 // Lock-screen style notifications next to the hero phone.
-let noteIndex = 0;
+// NL-Alert, Burgernet and KNMI of the last week join the rotation (every third card), so the hero shows them live too.
+let noteIndex = 0, heroWarnings = [];
 function cycleNotes(list) {
   const box = document.getElementById("notes");
   const recent = list.slice(0, 8);
-  if (!recent.length) return;
+  if (!recent.length && !heroWarnings.length) return;
   const show = () => {
-    const m = recent[noteIndex++ % recent.length];
+    const i = noteIndex++;
+    const useWarning = heroWarnings.length && (i % 3 === 1 || !recent.length);
     const el = document.createElement("div");
     el.className = "note";
-    el.innerHTML = `<img src="${icon(m)}" alt=""><div><b>${esc(m.prioriteit ? m.prioriteit + " · " : "")}${esc(dienstOf(m).label)}</b>${esc(m.title)}<br><small>${esc(plaatsText(m))} · ${esc(ago(date(m)))}</small></div>`;
+    if (useWarning) {
+      const w = heroWarnings[Math.floor(i / 3) % heroWarnings.length];
+      el.classList.add("note-warn");
+      el.style.setProperty("--wc", BRONNEN[w.bron].text);
+      el.innerHTML = `<img src="${wIcon(w)}" alt=""><div><b>${esc(wKop(w))} · ${esc(wStatus(w))}</b>${esc(w.titel)}<br><small>${esc(w.plaats || "Gemeente Apeldoorn")} · ${esc(wTijd(w))}</small></div>`;
+    } else {
+      const m = recent[i % recent.length];
+      el.innerHTML = `<img src="${icon(m)}" alt=""><div><b>${esc(m.prioriteit ? m.prioriteit + " · " : "")}${esc(dienstOf(m).label)}</b>${esc(m.title)}<br><small>${esc(plaatsText(m))} · ${esc(ago(date(m)))}</small></div>`;
+    }
     box.prepend(el);
     const all = box.querySelectorAll(".note:not(.out)");
     if (all.length > 3) { const last = all[all.length - 1]; last.classList.add("out"); setTimeout(() => last.remove(), 500); }
@@ -140,3 +162,27 @@ if (tvSection) new IntersectionObserver((entries, io) => {
     setTimeout(() => (el.hidden = true), 5000);
   }, 1200);
 }, { threshold: 0.5 }).observe(tvSection);
+
+// A-Alerts: warnings today and helicopters in the air.
+async function renderAAlerts() {
+  const [w, h] = await Promise.all([fetchWaarschuwingen(7), fetchHelikopters()]);
+  heroWarnings = w.slice(0, 6);
+  const key = (d) => d.toLocaleDateString("en-CA", { timeZone: "Europe/Amsterdam" });
+  const vandaag = key(new Date());
+  const n = (bron) => w.filter((x) => x.bron === bron && key(new Date(x.start)) === vandaag).length;
+  const set = (id, v) => { const el = document.getElementById(id); if (el) countUp(el, v); };
+  set("wNlalert", n("nlalert"));
+  set("tNlalert", n("nlalert"));
+  set("tBurgernet", n("burgernet"));
+  set("tAmber", n("amber"));
+  set("tVermistkind", n("vermistkind"));
+  set("wBurgernet", n("burgernet"));
+  set("wKnmi", w.filter((x) => x.bron === "knmi" && x.status === "actief").length);
+  set("wAmber", w.filter((x) => x.bron === "amber" && x.status === "actief").length);
+  set("wVermistkind", w.filter((x) => x.bron === "vermistkind" && x.status === "actief").length);
+  set("wVnog", w.filter((x) => x.bron === "vnog" && x.status === "actief").length);
+  set("hTrauma", h.filter((x) => x.soort === "trauma" && !x.op_grond).length);
+  set("hPolitie", h.filter((x) => x.soort === "politie" && !x.op_grond).length);
+}
+renderAAlerts();
+setInterval(() => { if (!document.hidden) renderAAlerts(); }, 60_000);

@@ -1,0 +1,119 @@
+/* A-Alerts widgets: Live kaart and Verkeer nu (a-alerts.nl/nieuws and /widget/ for other websites). */
+.aw { display: flex; flex-direction: column; gap: 16px; font-family: var(--font); color: var(--text); }
+.aw-w { background: var(--surface); border-radius: 22px; box-shadow: var(--shadow); overflow: hidden; }
+.aw-kop { display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px; font-weight: 700; font-size: 15px; }
+.aw-kop img { width: 22px; height: 22px; border-radius: 6px; flex: none; }
+.aw-kop small { margin-left: auto; font-weight: 500; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.aw-kaart { position: relative; aspect-ratio: 1 / 1; background: var(--surface-2, #e9ecef); }
+.aw-map { position: absolute; inset: 0; }
+.aw-live { position: absolute; left: 10px; top: 10px; z-index: 2; background: rgba(17,17,17,.78); color: #fff; font-size: 11px; font-weight: 600; border-radius: 999px; padding: 3px 9px; pointer-events: none; }
+.aw-live::first-letter { color: #22c55e; }
+.aw-code { position: absolute; right: 10px; top: 10px; z-index: 2; font-size: 11px; font-weight: 600; border-radius: 999px; padding: 3px 9px 3px 4px; display: flex; align-items: center; gap: 4px; pointer-events: none; }
+.aw-code img { width: 16px; height: 16px; border-radius: 4px; }
+.aw-laden { position: absolute; inset: 0; z-index: 3; display: grid; place-content: center; gap: 10px; padding: 24px; text-align: center; font-size: 13px; color: var(--muted); }
+.aw-laden button { justify-self: center; font: inherit; font-weight: 600; border: 0; border-radius: 999px; padding: 8px 18px; background: var(--red); color: #fff; cursor: pointer; }
+.aw-info { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 3; background: var(--surface); color: var(--text); border-radius: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.25); padding: 10px 34px 10px 12px; font-size: 12.5px; display: grid; gap: 2px; }
+.aw-info span { color: var(--muted); }
+.aw-info a { color: var(--red); font-weight: 600; text-decoration: none; }
+.aw-x { position: absolute; right: 6px; top: 6px; border: 0; background: none; color: var(--muted); font-size: 14px; cursor: pointer; }
+.aw-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 14px 14px; }
+.aw-chips button { display: inline-flex; align-items: center; gap: 5px; font: inherit; font-size: 11.5px; font-weight: 600; border: 0; border-radius: 999px; padding: 4px 9px; background: var(--bg); color: var(--muted); cursor: pointer; }
+.aw-chips button[aria-pressed="true"] { color: var(--text); box-shadow: inset 0 0 0 1.5px var(--line); background: var(--surface); }
+.aw-chips button[aria-pressed="false"] img { opacity: .45; filter: grayscale(1); }
+.aw-chips img { width: 16px; height: 16px; object-fit: contain; }
+.aw-buien { width: 12px; height: 12px; border-radius: 50%; background: linear-gradient(135deg, #2F80ED, #27AE60); display: inline-block; }
+.aw-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 0 14px 10px; scrollbar-width: none; }
+.aw-tabs::-webkit-scrollbar { display: none; }
+.aw-tabs button { white-space: nowrap; font: inherit; font-size: 11.5px; font-weight: 600; border: 0; color: var(--muted); padding: 4px 10px; border-radius: 999px; background: var(--bg); cursor: pointer; }
+.aw-tabs button[aria-selected="true"] { background: var(--red); color: #fff; }
+.aw-lijst { max-height: 520px; overflow-y: auto; }
+.aw-rij { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-top: 1px solid var(--line); padding: 9px 16px; cursor: pointer; }
+div.aw-rij { cursor: default; }
+.aw-rij img { width: 28px; height: 28px; object-fit: contain; flex: none; }
+.aw-rij img.pin { height: 35px; }
+.aw-rij b { display: block; font-size: 13.5px; font-weight: 600; line-height: 1.3; }
+.aw-rij small { color: var(--muted); font-size: 12px; }
+.aw-rij.leeg b { color: var(--muted); }
+button.aw-rij:hover { background: var(--bg); }
+.aw-leeg { color: var(--muted); font-size: 13px; padding: 10px 16px 14px; margin: 0; }
+.aw-voet { display: flex; justify-content: space-between; gap: 8px; padding: 10px 16px 12px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); }
+.aw-voet a { color: var(--red); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.aw-blok { background: var(--surface); border-radius: 22px; box-shadow: var(--shadow); padding: 24px; text-align: center; font-size: 14px; }
+.aw-blok a { color: var(--red); font-weight: 700; }
+.aw-rij > div { min-width: 0; }
+.aw-rij small { display: block; }
+.aw-rij .aw-det { font-weight: 600; }
+.aw-rij .aw-meer { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aw-rij .aw-wanneer { color: var(--text); font-weight: 500; }
+.aw-rij.open { background: var(--bg); align-items: flex-start; }
+.aw-open { display: grid; gap: 3px; margin-top: 4px; }
+.aw-open .aw-bron { font-size: 11px; }
+.aw-open a { color: var(--red); font-weight: 600; font-size: 12px; text-decoration: none; }
+
+/* Verkeer nu: summary tiles, Nu / Gepland / Flitsers, groups per road (shield) and per place. */
+.aw-sum { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 0 12px 10px; }
+.aw-sum button { font: inherit; color: inherit; border: 1.5px solid transparent; background: var(--bg); border-radius: 12px; padding: 7px 2px 6px; cursor: pointer; text-align: center; }
+.aw-sum button[aria-pressed="true"] { border-color: var(--red); }
+.aw-sum img { width: 22px; height: 22px; object-fit: contain; display: block; margin: 0 auto 2px; }
+.aw-sum b { display: block; font-size: 15px; line-height: 1.1; }
+.aw-sum span { display: block; font-size: 10px; color: var(--muted); white-space: nowrap; }
+.aw-seg { display: flex; margin: 0 12px 10px; background: var(--bg); border-radius: 10px; padding: 3px; }
+.aw-seg button { flex: 1; font: inherit; font-size: 12px; font-weight: 600; border: 0; background: none; color: var(--muted); padding: 5px 4px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+.aw-seg button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.14); }
+.aw-groep { border-top: 1px solid var(--line); }
+.aw-gkop { display: flex; align-items: center; gap: 10px; width: 100%; font: inherit; font-size: 14px; font-weight: 600; color: inherit; background: none; border: 0; padding: 10px 16px; cursor: pointer; text-align: left; }
+.aw-gkop small { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.aw-gkop i { font-style: normal; color: var(--muted); transition: transform .2s; }
+.aw-groep.open .aw-gkop i { transform: rotate(90deg); }
+.aw-schild { font-size: 12.5px; font-weight: 700; border-radius: 5px; padding: 2px 7px; min-width: 24px; text-align: center; flex: none; }
+.aw-schild.A { background: #E3001B; color: #fff; }
+.aw-schild.N { background: #F7C600; color: #111; }
+.aw-schild.L { background: var(--bg); font-size: 11px; }
+.aw-groep .aw-rij { border-top: 1px dashed var(--line); align-items: flex-start; }
+.aw-rij .aw-dir i { font-style: normal; color: var(--muted); margin: 0 4px; }
+.aw-pil { display: inline-block; font-size: 10.5px; font-weight: 600; padding: 0 6px; border-radius: 5px; background: var(--bg); color: var(--muted); margin-left: 6px; }
+.aw-rij .aw-wanneer { color: var(--muted); font-weight: 400; margin-top: 2px; }
+.aw-leeg.klein { font-size: 11px; padding-top: 4px; }
+.aw-rij.open .aw-pil { background: var(--surface); }
+/* Weer: the picture of the news article (smaller) and the text with "Meer informatie". */
+.aw .nw-weer-kaart { position: relative; margin: 0 12px; height: 205px; border-radius: 14px; overflow: hidden; background: #cfe3ef; }
+.aw .nw-weer-kaart .kaart { position: absolute; inset: 0; }
+.aw .nw-weer-kaart .kaart svg { width: 100%; height: 100%; }
+.aw .nw-weer-kaart .datum { position: absolute; top: 8px; left: 8px; z-index: 2; display: flex; flex-direction: column; padding: 4px 8px; border-radius: 8px; background: rgba(255,255,255,.82); color: #163E6E; font-size: 10.5px; line-height: 1.3; }
+.aw .nw-weer-kaart .datum strong { font-size: 13px; }
+.aw .nw-weer-kaart .icoon { position: absolute; top: 58px; left: 8px; z-index: 2; width: 38px; height: 38px; padding: 4px; border-radius: 9px; background: #1D1D1F; box-sizing: border-box; }
+.aw .nw-weer-kaart .icoon span { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 6px; font-size: 16px; font-weight: 700; }
+.aw .nw-weer-kaart .chip { position: absolute; left: 50%; bottom: 8px; z-index: 2; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; padding: 4px 12px; border-radius: 5px; border-left: 3px solid; background: #23272F; color: #fff; white-space: nowrap; font-size: 11.5px; line-height: 1.3; }
+.aw .nw-weer-kaart .chip small { font-size: 10px; }
+.aw-wtekst { padding: 12px 16px 12px; }
+.aw-wtekst h4 { margin: 0 0 6px; font-size: 17px; font-weight: 700; line-height: 1.25; }
+.aw-wcode { display: inline-block; font-weight: 600; font-size: 12px; border-radius: 7px; padding: 3px 9px; }
+.aw-wtekst p { font-size: 12.5px; font-weight: 600; margin: 8px 0 0; line-height: 1.45; }
+.aw-wmeer { display: flex; align-items: center; gap: 6px; font: inherit; color: var(--red); font-weight: 700; font-size: 13px; background: none; border: 0; padding: 0; margin-top: 10px; cursor: pointer; }
+.aw-wmeer i { font-style: normal; transition: transform .2s; }
+.aw-wmeer[aria-expanded="true"] i { transform: rotate(90deg); }
+.aw-wopen { margin-top: 6px; }
+.aw-wuit { display: block; font-size: 11px; color: var(--muted); margin-top: 4px; }
+.aw-wvakken { list-style: none; padding: 0; margin: 6px 0 0; font-size: 12px; }
+.aw-wvakken li { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+.aw-wvakken span, .aw-wrij span { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.aw-wadv { background: var(--bg); border-left: 3px solid var(--red); border-radius: 0 10px 10px 0; padding: 9px 12px; margin-top: 10px; font-size: 12px; }
+.aw-wadv b, .aw-wdet b { color: var(--red); font-size: 13px; display: block; margin-bottom: 3px; }
+.aw-wadv ul { margin: 0; padding: 0; list-style: none; }
+.aw-wadv li { position: relative; padding-left: 12px; margin: 3px 0; line-height: 1.4; }
+.aw-wadv li::before { content: "›"; position: absolute; left: 0; color: var(--red); font-weight: 700; }
+.aw-wdet { font-size: 12px; margin-top: 10px; }
+.aw-wdet p { margin: 0; font-weight: 400; white-space: pre-line; }
+.aw-wknop { display: inline-block; font-weight: 700; font-size: 12.5px; border-radius: 10px; padding: 8px 14px; margin-top: 12px; text-decoration: none; }
+.aw-wrij { display: flex; align-items: center; gap: 10px; width: 100%; font: inherit; font-size: 13px; color: inherit; background: none; border: 0; border-top: 1px solid var(--line); padding: 10px 16px; cursor: pointer; text-align: left; }
+.aw-wrij b { font-weight: 500; }
+.aw-wrij small { margin-left: auto; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+.aw-groen { display: flex; gap: 10px; align-items: center; padding: 4px 16px 14px; font-size: 13px; }
+.aw-groen > span { width: 30px; height: 30px; border-radius: 9px; display: grid; place-content: center; background: #2E9E44; color: #fff; flex: none; font-weight: 700; }
+.aw-groen b { display: block; } .aw-groen small { color: var(--muted); font-size: 12px; }
+.aw-rij .aw-link, .aw-info a { color: var(--red); font-weight: 600; font-size: 12px; text-decoration: none; display: block; margin-top: 3px; }
+/* Footer: the a-alerts.nl pill. */
+.aw-voet { justify-content: flex-end; padding: 10px 14px 12px; }
+.aw-voet .aw-site { display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px 4px 4px; border-radius: 999px; background: rgba(18,23,38,.88); color: #fff; font-weight: 700; font-size: 12.5px; text-decoration: none; }
+.aw-voet .aw-site img { width: 22px; height: 22px; border-radius: 6px; }
+.aw-voet .aw-site:hover { background: #121726; }

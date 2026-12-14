@@ -1,7 +1,7 @@
-// Shared helpers for the P2000 Apeldoorn website (landing page + live pager).
+// Shared helpers for the A-Alerts website (landing page + live pager).
 // Data comes from the app's own API (Cloudflare Worker in worker/), never from the website builder.
 
-const CFG = Object.assign({ api: "https://p2000-apeldoorn-api.lrvdlinden.workers.dev", mapkitToken: "" }, window.P2000_CONFIG || {});
+const CFG = Object.assign({ api: "https://api.a-alerts.nl", mapkitToken: "" }, window.P2000_CONFIG || {});
 export const API = CFG.api.replace(/\/+$/, "");
 export const config = CFG;
 const base = new URL("../../", import.meta.url); // website root (works on a sub-path such as GitHub Pages)
@@ -16,8 +16,7 @@ export const DIENSTEN = {
   onbekend: { label: "Overig", color: "#6B7280", text: "#6B7280", icon: "icon_brandweer", marker: "marker_brandweer" },
 };
 export const SELECTABLE = ["brandweer", "ambulance", "politie", "traumaheli"];
-export const PLAATSEN = ["Apeldoorn", "Beekbergen", "Beemte-Broekland", "Hoenderloo", "Hoog Soeren", "Klarenbeek",
-  "Lieren", "Loenen", "Radio Kootwijk", "Teuge", "Uddel", "Ugchelen", "Wenum-Wiesel"];
+export const PLAATSEN = ["Apeldoorn", "Beekbergen", "Beemte-Broekland", "Hoenderloo", "Hoog Soeren", "Klarenbeek", "Loenen", "Uddel", "Ugchelen", "Wenum-Wiesel", "Teuge", "Assel", "Engeland", "Gerritsflesch", "Groenendaal", "De Haere", "Hoog Buurlo", "Hooilanden", "De Jonas", "De Krim", "Lieren", "Meerveld", "Nieuw-Milligen", "Oosterhuizen", "Radio Kootwijk", "Woeste Hoeve"];
 export const dienstOf = (m) => DIENSTEN[m?.dienst] || DIENSTEN.onbekend;
 
 // ------------------------------------------------------------------ data
@@ -35,12 +34,26 @@ async function demoData() {
   return demoCache;
 }
 
+/** "Graag contact OC/meldkamer" and test calls: same rules as the apps and the server. */
+export const isContactMeldkamer = (m) => m?.categorie === "Graag contact meldkamer"
+  || /\bcontact\b.{0,25}\b(oc|meldkamer|mka|mkb|mkp|mk|gms|mka\s*nog)\b|\b(graag|svp|s\.v\.p\.?|verzoeke?)\b.{0,12}\b(opnieuw\s+)?contact\b/i.test(String(m?.full_melding || m?.title || ""));
+export const isTestOproep = (m) => /\btest(oproep|bericht|melding|alarm|page|paging)?\b|\bproef(alarm|oproep)\b/i.test(String(m?.full_melding || m?.title || ""));
+const leesVlag = (k) => { try { return JSON.parse(localStorage.getItem(k) || "false") === true; } catch { return false; } };
+/** The kinds this visitor hides everywhere on the site (filters in the pager). */
+export const verborgenSoort = (m) => (leesVlag("p2000.verbergContact") && isContactMeldkamer(m)) || (leesVlag("p2000.verbergTest") && isTestOproep(m));
+
 export async function fetchMeldingen(limit = 500) {
-  try {
+  // One retry after 2 seconds: a single hiccup of the network or the API should not switch to example alerts.
+  const lees = async () => {
     const res = await fetch(`${API}/v1/meldingen?limit=${limit}`, { signal: AbortSignal.timeout(12_000) });
     if (!res.ok) throw new Error(res.status);
+    return res.json();
+  };
+  try {
+    let list;
+    try { list = await lees(); } catch { await new Promise((r) => setTimeout(r, 2000)); list = await lees(); }
     demoMode = false;
-    return { list: await res.json(), online: true };
+    return { list: Array.isArray(list) ? list.filter((m) => !verborgenSoort(m)) : list, online: true };
   } catch {
     demoMode = true;
     return { list: await demoData(), online: false };
@@ -182,10 +195,11 @@ export function distanceKm(a, b) {
 }
 
 export function appleMapsURL(m) {
+  const label = m.plaatscentrum ? capPlaats(m.stad) : plaatsText(m);
   if (m.lat != null && m.lon != null) {
-    return `https://maps.apple.com/?ll=${m.lat},${m.lon}&q=${encodeURIComponent(plaatsText(m))}`;
+    return `https://maps.apple.com/?ll=${m.lat},${m.lon}&q=${encodeURIComponent(label)}`;
   }
-  return `https://maps.apple.com/?q=${encodeURIComponent(plaatsText(m))}`;
+  return `https://maps.apple.com/?q=${encodeURIComponent(label)}`;
 }
 
 // ------------------------------------------------------------------ MapKit JS
@@ -207,7 +221,7 @@ export function loadMapKit() {
     const s = document.createElement("script");
     s.src = "https://cdn.apple-mapkit.com/mk/5.x.x/mapkit.core.js";
     s.crossOrigin = "anonymous";
-    s.dataset.libraries = "map,annotations,overlays,look-around";
+    s.dataset.libraries = "map,annotations,overlays,look-around,services";
     s.dataset.callback = "__p2000MapKit";
     s.onerror = () => resolve(null);
     window.__p2000MapKit = () => {
@@ -237,18 +251,28 @@ export function loadMapKit() {
   return mapkitReady;
 }
 
+// One size for every pin on every map: the drawn pin is 44 px high. The service art is square with an empty edge
+// (48 px), the source art (NL-Alert, Burgernet, AMBER, Vermist Kind, VNOG) is a bare pin (36 px wide).
+export const PIN_DIENST = "48px";
+export const PIN_BRON = "36px";
+
+/** Round marker artwork of the service (the map pin as a circle, white edge in CSS .mk-rond). */
+const RONDE = ["brandweer", "ambulance", "politie", "traumaheli"];
+export const rondSrc = (m) => asset(`assets/img/rond_${RONDE.includes(m.dienst) ? m.dienst : "brandweer"}.png`);
+export const rondBronSrc = (bron) => asset(`assets/img/rond_${bron}.png`);
+
 export function markerAnnotation(mk, m, onSelect) {
   const coord = new mk.Coordinate(m.lat, m.lon);
   const factory = () => {
     const el = document.createElement("div");
-    el.className = "mk-marker" + (isRecent(m) ? " is-live" : "");
-    el.innerHTML = `<img src="${asset(`assets/img/${dienstOf(m).marker}.png`)}" alt="">`;
+    el.className = "mk-marker mk-rond" + (isRecent(m) ? " is-live" : "") + (isRead(m) ? " gelezen" : "");
+    el.innerHTML = `<img src="${rondSrc(m)}" alt="">`;
     return el;
   };
   const a = new mk.Annotation(coord, factory, {
-    anchorOffset: new DOMPoint(0, -18),
+    anchorOffset: new DOMPoint(0, 0),
     calloutEnabled: false,
-    title: m.title,
+    title: m.plaatscentrum ? `${m.stad} · woonplaatscentrum (exacte locatie onbekend)` : m.title,
     data: { guid: m.guid },
   });
   if (onSelect) a.addEventListener("select", () => onSelect(m));
@@ -280,39 +304,134 @@ export function spread(list) {
  *  become one marker per town instead of a big ring of identical pins. */
 export function layout(list) {
   const withCoord = list.filter((m) => m.lat != null && m.lon != null);
-  const pins = spread(withCoord.filter(hasStreet));
+  // The marker on top: trauma helicopter first, then police, otherwise the service with the most alerts.
+  const maak = (id, plaats, items, extra) => {
+    const per = {};
+    items.forEach((m) => (per[m.dienst] = (per[m.dienst] || 0) + 1));
+    const main = per.traumaheli ? "traumaheli" : per.politie ? "politie" : Object.entries(per).sort((x, y) => y[1] - x[1])[0][0];
+    return { id, plaats, meldingen: items.sort((x, y) => date(y) - date(x)), main, diensten: SELECTABLE.filter((d) => per[d]), ...extra };
+  };
+  // Several alerts at one address: one marker with the number on top (no ring of pins).
+  const plekken = new Map();
+  for (const m of withCoord.filter((x) => hasStreet(x) && !x.plaatscentrum)) {
+    const k = `${m.lat.toFixed(4)},${m.lon.toFixed(4)}`;
+    if (!plekken.has(k)) plekken.set(k, []);
+    plekken.get(k).push(m);
+  }
+  const pins = [], adressen = [];
+  for (const [k, items] of plekken) {
+    if (items.length === 1) { pins.push(items[0]); continue; }
+    adressen.push(maak(`adres-${k}`, plaatsText(items[0]), items, { adres: true, lat: items[0].lat, lon: items[0].lon }));
+  }
   const towns = new Map();
-  for (const m of withCoord.filter((x) => !hasStreet(x))) {
+  for (const m of withCoord.filter((x) => !hasStreet(x) || x.plaatscentrum)) {
     const k = capPlaats(m.stad || "") || "Apeldoorn";
     if (!towns.has(k)) towns.set(k, []);
     towns.get(k).push(m);
   }
-  const clusters = [...towns].map(([plaats, items]) => {
-    const per = {};
-    items.forEach((m) => (per[m.dienst] = (per[m.dienst] || 0) + 1));
-    const main = Object.entries(per).sort((a, b) => b[1] - a[1])[0][0];
-    return {
-      id: `plaats-${plaats}`, plaats, meldingen: items.sort((a, b) => date(b) - date(a)), main,
-      diensten: SELECTABLE.filter((d) => per[d]),
-      lat: items.reduce((t, m) => t + m.lat, 0) / items.length, lon: items.reduce((t, m) => t + m.lon, 0) / items.length,
-    };
-  });
-  return { pins, clusters };
+  // One alert in a town without a street: just its marker, at the town centre.
+  for (const [k, items] of [...towns]) if (items.length === 1) { pins.push(items[0]); towns.delete(k); }
+  const clusters = [...towns].map(([plaats, items]) => maak(`plaats-${plaats}`, plaats, items, {
+    lat: items.reduce((t, m) => t + m.lat, 0) / items.length, lon: items.reduce((t, m) => t + m.lon, 0) / items.length,
+  }));
+  return { pins, clusters: [...clusters, ...adressen] };
 }
 
+/** Colours of the warning sources (as in the app). */
+const BRON_KLEUR = { nlalert: "#FFC800", burgernet: "#0067B1", amber: "#EC6E24", vermistkind: "#1B265E", vnog: "#48277F" };
+export const groepAantal = (c) => c.meldingen.length + (c.waarschuwingen?.length || 0);
+
+/** The ring around the number: a part per service or source in the colours of the app, as large as its share. */
+export function ringDelen(c) {
+  const uit = [];
+  for (const [k, d] of Object.entries(DIENSTEN)) { const n = c.meldingen.filter((m) => (DIENSTEN[m.dienst] ? m.dienst : "onbekend") === k).length; if (n) uit.push([d.color, n]); }
+  const per = {};
+  (c.waarschuwingen || []).forEach((w) => (per[w.bron] = (per[w.bron] || 0) + 1));
+  Object.keys(per).sort().forEach((b) => uit.push([BRON_KLEUR[b] || "#6B7280", per[b]]));
+  return uit;
+}
+function ringCss(delen) {
+  const tot = delen.reduce((t, [, n]) => t + n, 0) || 1;
+  let a = 0;
+  return `conic-gradient(${delen.map(([kleur, n]) => { const b = a + (n / tot) * 360, r = `${kleur} ${a}deg ${b}deg`; a = b; return r; }).join(",")})`;
+}
+
+/** Several alerts (and warnings) on one spot: the number in a white circle with a thick ring in the colours of the services. */
 export function clusterEl(c, onClick) {
   const el = document.createElement("div");
-  el.className = "mk-marker mk-cluster";
-  el.title = `${c.meldingen.length} meldingen zonder adres in ${c.plaats}`;
-  el.innerHTML = `<img src="${asset(`assets/img/${(DIENSTEN[c.main] || DIENSTEN.onbekend).marker}.png`)}" alt=""><b class="mk-count">${c.meldingen.length}</b>`;
+  const n = groepAantal(c);
+  el.className = "mk-marker mk-cluster mk-ring";
+  el.style.background = ringCss(ringDelen(c));
+  el.title = c.adres ? `${n} meldingen op ${c.plaats}` : `${n} meldingen zonder adres in ${c.plaats}`;
+  el.setAttribute("role", "button");
+  el.setAttribute("aria-label", el.title);
+  el.innerHTML = `<b class="${n > 99 ? "klein" : ""}">${n}</b>`;
   if (onClick) el.addEventListener("click", (e) => { e.stopPropagation(); onClick(c); });
   return el;
 }
 
 export function clusterAnnotation(mk, c, onClick) {
   return new mk.Annotation(new mk.Coordinate(c.lat, c.lon), () => clusterEl(c, onClick), {
-    anchorOffset: new DOMPoint(0, -18), calloutEnabled: false, title: c.plaats, data: { cluster: c.id },
+    anchorOffset: new DOMPoint(0, 0), calloutEnabled: false, title: c.plaats, data: { cluster: c.id },
   });
+}
+
+/** Fan-out: spots around the centre in rings (the first at 3 o'clock, 46 px out, then every 36 px, a marker every 38 px). */
+export function uitwaaierPosities(n) {
+  const uit = [];
+  for (let ring = 0; uit.length < n; ring++) {
+    const r = 46 + ring * 36, k = Math.min(Math.max(1, Math.floor((2 * Math.PI * r) / 38)), n - uit.length);
+    for (let j = 0; j < k; j++) { const a = (2 * Math.PI * j) / k + ring * 0.26; uit.push([r * Math.cos(a), r * Math.sin(a)]); }
+  }
+  return uit;
+}
+
+/** A fanned-out group: a line in the colour of each alert or warning from the spot to its round marker (the app's map
+ *  artwork as a circle with a white edge); viewed alerts dimmed, the chosen one larger; the ring in the middle shows the
+ *  mix and closes the group. Laid out in pixels, so it keeps its shape while zooming. */
+export function spiderEl(c, { onMelding, onWaarschuwing, onSluit, gekozen } = {}) {
+  const items = [
+    ...c.meldingen.map((m) => ({ id: m.guid, t: date(m), kleur: dienstOf(m).color, img: `rond_${DIENSTEN[m.dienst] && m.dienst !== "kustwacht" && m.dienst !== "onbekend" ? m.dienst : "brandweer"}`, titel: m.title, gelezen: isRead(m) })),
+    ...(c.waarschuwingen || []).map((w) => ({ id: `w:${w.id}`, t: new Date(w.start || w.datum || 0), kleur: BRON_KLEUR[w.bron] || "#6B7280", img: `rond_${w.bron}`, titel: w.titel })),
+  ].sort((a, b) => b.t - a.t);
+  const pos = uitwaaierPosities(items.length), R = Math.max(...pos.map(([x, y]) => Math.hypot(x, y))) + 30, D = R * 2;
+  const el = document.createElement("div");
+  el.className = "mk-spider";
+  el.style.width = el.style.height = `${D}px`;
+  el.innerHTML = `<svg width="${D}" height="${D}" aria-hidden="true">${items.map((it, i) => `<line x1="${R}" y1="${R}" x2="${R + pos[i][0]}" y2="${R + pos[i][1]}" stroke="${it.kleur}"/>`).join("")}</svg>` +
+    items.map((it, i) => `<button class="sp-mk${gekozen === it.id ? " on" : ""}${it.gelezen && gekozen !== it.id ? " gelezen" : ""}" style="--x:${pos[i][0]}px;--y:${pos[i][1]}px;--d:${i * 12}ms" data-id="${esc(it.id)}" title="${esc(it.titel || "")}" aria-label="${esc(it.titel || "")}"><img src="${asset(`assets/img/${it.img}.png`)}" alt=""></button>`).join("") +
+    `<button class="sp-midden" style="background:${ringCss(ringDelen(c))}" aria-label="Groep sluiten"></button>`;
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("uit")));
+  el.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (e.target.closest(".sp-midden")) { onSluit?.(); return; }
+    const id = e.target.closest(".sp-mk")?.dataset.id;
+    if (!id) return;
+    if (id.startsWith("w:")) onWaarschuwing?.(id.slice(2)); else onMelding?.(id);
+  });
+  return el;
+}
+
+export function spiderAnnotation(mk, c, handlers) {
+  return new mk.Annotation(new mk.Coordinate(c.lat, c.lon), () => spiderEl(c, handlers), {
+    anchorOffset: new DOMPoint(0, 0), calloutEnabled: false, title: c.plaats, data: { spider: c.id }, displayPriority: 1000,
+  });
+}
+
+/** Warnings with a spot within 40 m of a group or a single alert join it (a single alert becomes a group of two). */
+export function metWaarschuwingen({ pins, clusters }, ws) {
+  const m = (a, b) => Math.hypot((a.lat - b.lat) * 111320, (a.lon - b.lon) * 111320 * Math.cos((a.lat * Math.PI) / 180));
+  pins = [...pins]; clusters = clusters.map((c) => ({ ...c, waarschuwingen: [] }));
+  const los = [];
+  for (const w of ws) {
+    if (w.lat == null || w.lon == null || w.bron === "knmi") { los.push(w); continue; }
+    const c = clusters.find((x) => m(x, w) < 40);
+    if (c) { c.waarschuwingen.push(w); continue; }
+    const i = pins.findIndex((p) => m(p, w) < 40);
+    if (i >= 0) { const p = pins.splice(i, 1)[0]; clusters.push({ id: `adres-w-${p.guid}`, plaats: plaatsText(p), meldingen: [p], adres: true, lat: p.lat, lon: p.lon, waarschuwingen: [w] }); continue; }
+    los.push(w);
+  }
+  return { pins, clusters, los };
 }
 
 // ------------------------------------------------------------------ weather labels

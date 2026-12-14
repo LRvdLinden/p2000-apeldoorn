@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 320"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d6dade"/><stop offset=".55" stop-color="#b6bcc3"/><stop offset="1" stop-color="#868d96"/></linearGradient><linearGradient id="d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c4c9cf"/><stop offset="1" stop-color="#858c95"/></linearGradient><linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4d6072"/><stop offset=".5" stop-color="#121a22"/><stop offset="1" stop-color="#34475a"/></linearGradient></defs>
+<!-- T-tail -->
+<path fill="url(#g)" stroke="#9aa3ac" stroke-width="2" d="M250 146 L160 40 L116 40 L132 150Z"/>
+<path fill="url(#d)" stroke="#9aa3ac" stroke-width="2" d="M92 40 L208 36 L226 44 L100 48Z"/>
+<!-- fuselage with the upswept rear -->
+<path fill="url(#g)" stroke="#9aa3ac" stroke-width="2" d="M60 158 C130 150 210 144 300 142 L760 142 C804 144 840 162 860 186 C870 202 862 216 842 222 C812 230 780 234 750 234 L340 236 C250 232 140 192 64 166 C58 164 58 160 60 158Z"/>
+<!-- high wing on top -->
+<path fill="url(#d)" stroke="#9aa3ac" stroke-width="2" d="M420 124 L640 126 L654 142 L410 142Z"/>
+<!-- turbofan under the wing -->
+<path fill="#9aa1ab" d="M540 142 L580 142 L572 160 L534 160Z"/>
+<path fill="url(#g)" stroke="#9aa3ac" stroke-width="2" d="M478 160 Q478 152 490 152 L604 152 Q626 154 630 174 Q626 194 604 196 L490 196 Q478 196 478 188Z"/>
+<ellipse cx="627" cy="174" rx="6" ry="19" fill="#1b1f25"/>
+<!-- cockpit, door, wheel fairing -->
+<path fill="url(#gl)" d="M792 154 L834 160 L850 174 L796 172Z"/>
+<rect x="730" y="172" width="22" height="44" rx="5" fill="none" stroke="#8a929c" stroke-width="2"/>
+<path fill="url(#d)" stroke="#8a929c" stroke-width="1.5" d="M390 224 C398 210 600 208 612 224 C616 240 600 248 580 248 L410 250 C390 248 384 238 390 224Z"/>
+<circle cx="260" cy="188" r="11" fill="#ffffff"/><path d="M260 188 L260 177 A11 11 0 0 1 269.5 193.5Z" fill="#c8102e"/><path d="M260 188 L269.5 193.5 A11 11 0 0 1 250.5 193.5Z" fill="#1e4785"/><circle cx="260" cy="188" r="3.5" fill="#f28c1e"/>
+<!-- refuelling probe above the cockpit -->
+<path d="M770 144 L800 128 L870 120" fill="none" stroke="#7a818a" stroke-width="5" stroke-linecap="round"/>
+</svg>

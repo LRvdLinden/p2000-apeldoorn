@@ -1,4 +1,4 @@
-/* P2000 Apeldoorn – shared tokens, fonts and components */
+/* A-Alerts – shared tokens, fonts and components */
 @font-face { font-family: "Poppins"; font-weight: 400; font-display: swap; src: url(../fonts/Poppins-Regular.woff2) format("woff2"); }
 @font-face { font-family: "Poppins"; font-weight: 500; font-display: swap; src: url(../fonts/Poppins-Medium.woff2) format("woff2"); }
 @font-face { font-family: "Poppins"; font-weight: 600; font-display: swap; src: url(../fonts/Poppins-SemiBold.woff2) format("woff2"); }
@@ -90,6 +90,25 @@ button { font: inherit; color: inherit; }
 }
 
 .mk-marker { position: relative; }
+.mk-rond { width: 38px; height: 38px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); overflow: hidden; background: #fff; cursor: pointer; box-sizing: border-box; }
+.mk-rond img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.mk-rond.gelezen { opacity: .6; }
+.static-rond { border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+.mk-ring { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.mk-ring b { width: 28px; height: 28px; border-radius: 50%; background: #fff; color: #1C1C1E; display: grid; place-items: center; font: 800 16px/1 var(--font); font-variant-numeric: tabular-nums; }
+.mk-ring b.klein { font-size: 11px; }
+.mk-spider { position: relative; pointer-events: none; }
+.mk-spider svg { position: absolute; inset: 0; stroke-width: 2; }
+.mk-spider svg line { stroke-dasharray: 200; stroke-dashoffset: 200; transition: stroke-dashoffset .35s ease-out; }
+.mk-spider.uit svg line { stroke-dashoffset: 0; }
+.mk-spider .sp-mk { pointer-events: auto; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; padding: 0; border: 2.5px solid #fff; border-radius: 50%;
+  background: #fff; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.35); overflow: hidden; transform: translate(0, 0) scale(1); transition: transform .35s cubic-bezier(.2,.9,.3,1.2) var(--d, 0s), opacity .2s; }
+.mk-spider .sp-mk img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.mk-spider.uit .sp-mk { transform: translate(var(--x), var(--y)) scale(1); }
+.mk-spider.uit .sp-mk.on { transform: translate(var(--x), var(--y)) scale(1.3); z-index: 2; }
+.mk-spider .sp-mk.gelezen { opacity: .55; }
+.mk-spider .sp-midden { pointer-events: auto; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.mk-spider .sp-midden::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: #fff; }
 .mk-cluster .mk-count { position: absolute; top: -7px; right: -11px; min-width: 21px; height: 21px; padding: 0 5px; border-radius: 999px; background: #000; color: #fff;
   border: 2px solid #fff; display: grid; place-items: center; font: 800 11px/1 var(--font); font-variant-numeric: tabular-nums; box-sizing: border-box; }
 .mk-cluster.is-focus { transform: scale(1.3) translateY(-4px); }
@@ -123,3 +142,30 @@ button { font: inherit; color: inherit; }
 @media (max-width: 900px) { body.app #p2000-cookie-btn { bottom: calc(76px + env(safe-area-inset-bottom)); } body.app #p2000-consent { bottom: calc(80px + env(safe-area-inset-bottom)); } }
 body.mk #p2000-cookie-btn { display: none; }
 @media (prefers-reduced-motion: reduce) { #p2000-consent { animation: none; } #p2000-cookie-btn { transition: none; } }
+
+/* A-Alerts app icon as brand mark */
+.shield.appmark { background: none; box-shadow: 0 6px 16px rgba(220,38,38,.3); overflow: hidden; }
+.shield.appmark img { width: 100%; height: 100%; display: block; object-fit: cover; }
+
+/* Motorway picture on the maps (hectometre posts, matrix and text signs): same drawing as the apps. */
+.weg-anker { width: 0; height: 0; position: relative; pointer-events: none; }
+.weg-rotor { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+.weg-stapel { position: absolute; left: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: auto; cursor: pointer; filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+.weg-stapel.li { bottom: 0; }
+.weg-stapel.re { top: 0; }
+.weg-stapel svg { display: block; }
+.weg-paaltje { display: block; width: 2px; height: 5px; background: #6B7280; margin: -3px 0; }
+.weg-drip { display: flex; flex-direction: column; align-items: center; background: #000; border: 1px solid #3A3A3C; border-radius: 3px; padding: 3px 4px; color: #FFB000; font: 700 9px/1.15 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; letter-spacing: .02em; }
+.weg-info { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 5; max-width: 460px; margin: 0 auto; display: grid; gap: 4px; padding: 12px 36px 12px 14px; border-radius: 14px; background: var(--surface, #fff); color: var(--text, #111); box-shadow: 0 8px 24px rgba(0,0,0,.25); font-size: .9rem; }
+.weg-info b { display: flex; align-items: center; gap: 8px; font-size: .95rem; }
+.weg-kleur { display: inline-block; flex: none; width: 18px; height: 5px; border-radius: 3px; margin-right: 8px; vertical-align: middle; }
+.weg-info small { color: var(--muted, #6B7280); }
+.weg-info .weg-drip { justify-self: start; font-size: 13px; padding: 6px 10px; border-radius: 6px; }
+.weg-info .weg-bron { font-size: .75rem; }
+.weg-info-x { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; font-size: 14px; }
+.cluster-panel .weg-drip { align-items: flex-start; justify-self: start; font-size: 13px; padding: 6px 10px; border-radius: 6px; margin: 6px 0; }
+.cluster-panel .weg-bron, .cluster-panel small { display: block; color: var(--muted); }
+.weg-drip-img { padding: 2px; }
+.weg-drip-img img { display: block; width: 54px; height: auto; image-rendering: pixelated; border-radius: 2px; background: #000; }
+.weg-info .weg-drip-img, .cluster-panel .weg-drip-img { padding: 4px; }
+.weg-info .weg-drip-img img, .cluster-panel .weg-drip-img img { width: 192px; max-width: 100%; }

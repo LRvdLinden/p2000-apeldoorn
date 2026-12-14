@@ -10,12 +10,36 @@ struct MeldkamerView: View {
     @State private var focusGuid: String?
     @State private var tourIndex = 0
     @State private var selected: Melding?
+    @State private var selectedWaarschuwing: Waarschuwing?
+    @State private var sporen = HeliSporen()
+    @State private var nu = Date.now
+    /// Motorway view around the alert the map flew to (only while zoomed in on it), every minute.
+    @State private var weg = WegBeeldStore()
+    @State private var dichtbij = false
+    private var waarschuwingen: WaarschuwingStore { WaarschuwingStore.shared }
+
+    /// NL-Alert and Burgernet of the last 24 hours, between the alerts (KNMI is the bar at the top).
+    private var lijst: [TVLijstItem] {
+        let cutoff = Date.now.addingTimeInterval(-24 * 3600)
+        let w = waarschuwingen.items.filter { $0.bron != .knmi && ($0.isActief || $0.start >= cutoff) }.map(TVLijstItem.waarschuwing)
+        return (items.prefix(40).map(TVLijstItem.melding) + w).sorted { $0.datum > $1.datum }
+    }
+    private var knmiActief: [Waarschuwing] { waarschuwingen.items.filter { $0.bron == .knmi && $0.isActief } }
 
     static let apeldoorn = CLLocationCoordinate2D(latitude: 52.2112, longitude: 5.9699)
     static let overview = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 52.205, longitude: 5.95),
                                              span: MKCoordinateSpan(latitudeDelta: 0.24, longitudeDelta: 0.42))
 
     private var items: [Melding] { store.filtered(settings) }
+    /// Layer Luchtvaart from /v1/lucht, without what /v1/helikopters already sends (a foreign trauma helicopter).
+    private var luchtLijst: [Helikopter] {
+        let ids = Set(HeliStore.shared.items.map(\.id))
+        return LuchtStore.shared.items.filter { settings.luchtSoorten.contains($0.luchtSoort) && !ids.contains($0.id) }
+    }
+    /// Lifeliners, Zulu's or foreign trauma helicopters for the counter at the top.
+    private func heliTelling(_ soort: String) -> [Helikopter] {
+        (HeliStore.shared.items + luchtLijst.filter(\.isBuitenland)).filter { $0.luchtSoort == soort }
+    }
     private var mapped: [Melding] { items.filter { $0.hasCoordinate } }
     private var layout: (pins: [MapPin], clusters: [PlaatsCluster]) { MapLayout.build(items) }
 
@@ -31,6 +55,7 @@ struct MeldkamerView: View {
                 .ignoresSafeArea()
         )
         .fullScreenCover(item: $selected) { m in TVDetailView(melding: m) }
+        .fullScreenCover(item: $selectedWaarschuwing) { w in TVWaarschuwingDetail(waarschuwing: w) }
         .onChange(of: items.first?.guid) { _, guid in
             // A new alert: fly to it.
             guard let guid, let m = items.first(where: { $0.guid == guid }) else { return }
@@ -41,48 +66,256 @@ struct MeldkamerView: View {
 
     // MARK: Map
 
+    /// Hectometre signs, matrix signs, text signs and jams around the alert in focus, only while zoomed in on it.
+    @MapContentBuilder private var snelwegLaag: some MapContent {
+        if focusGuid != nil && dichtbij {
+            SnelwegLaag(beeld: weg.beeld, schaal: 1.4)
+        }
+    }
+
+    /// Helicopters in the air, with altitude and speed (the info card of the app), at most 3, right of the alert banner.
+    @ViewBuilder private var heliKaarten: some View {
+        if settings.laag(.helikopters), !HeliStore.shared.items.isEmpty {
+            VStack(alignment: .trailing, spacing: 10) {
+                ForEach(HeliStore.shared.items.prefix(3)) { h in
+                    HStack(spacing: 12) {
+                        Image(h.afbeelding).resizable().scaledToFit().frame(width: 70, height: 26)
+                            .scaleEffect(x: h.vliegtWest ? -1 : 1, y: 1)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(h.naam).font(AppFont.body(18, .bold))
+                            Text([h.hoogteTekst, h.opGrond ? nil : h.snelheidTekst, h.koersTekst]
+                                    .compactMap { $0 }.joined(separator: " · "))
+                                .font(AppFont.body(14, .regular)).foregroundStyle(.secondary)
+                            if let v = h.voorspelling {
+                                Text(v.tekst).font(AppFont.body(14, .semibold)).lineLimit(1)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                }
+            }
+            .frame(maxWidth: 440)
+        }
+    }
+
     private var mapPanel: some View {
         ZStack(alignment: .bottomLeading) {
             let groups = layout
             Map(position: $position, interactionModes: []) {
                 // Alerts without a street name: one marker per town instead of a ring of identical pins.
+                // Border of the working area.
+                if settings.laag(.werkgebied) {
+                    ForEach(Array(Werkgebied.shared.gemeente.gebied.enumerated()), id: \.offset) { _, ring in
+                        MapPolyline(coordinates: (ring + ring.prefix(1)).map { CLLocationCoordinate2D(latitude: $0[1], longitude: $0[0]) })
+                            .stroke(Theme.red.opacity(0.75), style: StrokeStyle(lineWidth: 3, dash: [12, 7]))
+                    }
+                }
+                // KNMI areas.
+                if settings.laag(.knmi) {
+                    ForEach(waarschuwingen.items.filter { $0.bron == .knmi && $0.isActief }) { w in
+                        ForEach(Array(w.rings.enumerated()), id: \.offset) { _, ring in
+                            MapPolygon(coordinates: ring).foregroundStyle(w.color.opacity(0.18)).stroke(w.color, lineWidth: 2)
+                        }
+                    }
+                }
+                // Fire, ambulance and police stations.
+                if settings.laag(.kazernes) {
+                    ForEach(Kazernes.all) { k in
+                        Annotation(k.naam, coordinate: k.coordinate, anchor: .center) { KazerneIcon(soort: k.soort, size: 30) }
+                            .annotationTitles(.hidden)
+                    }
+                }
+                // Traffic from the NDW (closures, roadworks, accidents, breakdowns, jams).
+                if settings.laag(.verkeer) {
+                    ForEach(VerkeerStore.shared.items.filter { $0.route.count >= 2 }) { v in
+                        MapPolyline(coordinates: v.route).stroke(v.soort.kleur, style: StrokeStyle(lineWidth: 5, lineCap: .round, dash: v.soort == .afsluiting ? [8, 6] : []))
+                    }
+                    ForEach(VerkeerStore.shared.items) { v in
+                        Annotation(v.titelLokaal, coordinate: v.coordinate, anchor: v.soort.isMarker ? .bottom : .center) { VerkeerIcon(soort: v.soort, size: 32) }
+                            .annotationTitles(.hidden)
+                    }
+                }
+                if settings.laag(.flitsers) {
+                    ForEach(VerkeerStore.shared.flitsers) { f in
+                        Annotation("", coordinate: f.coordinate, anchor: .bottom) { FlitserIcon(flitser: f, size: 28) }
+                            .annotationTitles(.hidden)
+                    }
+                }
+                snelwegLaag
+                // Hospitals and helicopter bases.
+                if settings.laag(.ziekenhuizen) {
+                    ForEach(LocatieStore.shared.items) { l in
+                        Annotation(l.naam, coordinate: l.coordinate, anchor: .center) { LocatieIcon(locatie: l, size: 28) }
+                            .annotationTitles(.hidden)
+                    }
+                }
                 ForEach(groups.clusters) { c in
-                    Annotation(c.plaats, coordinate: c.coordinate, anchor: .bottom) {
-                        ClusterMarker(cluster: c, size: 64, selected: c.meldingen.contains { $0.guid == focusGuid })
+                    Annotation(c.plaats, coordinate: c.coordinate, anchor: .center) {
+                        ClusterMarker(cluster: c, selected: c.meldingen.contains { $0.guid == focusGuid })
                     }
                     .annotationTitles(.hidden)
                 }
                 ForEach(groups.pins) { pin in
-                    Annotation(pin.melding.title, coordinate: pin.coordinate, anchor: .bottom) {
+                    Annotation(pin.melding.title, coordinate: pin.coordinate, anchor: .center) {
                         TVMarker(melding: pin.melding, highlighted: pin.melding.guid == focusGuid)
                     }
                     .annotationTitles(.hidden)
                 }
+                // Active NL-Alert areas and Burgernet calls (A-Alerts).
+                ForEach(waarschuwingen.items.filter { $0.isActief && $0.bron != .knmi && settings.laag($0.bron == .nlalert ? .nlalert : $0.bron == .vnog ? .vnog : $0.isKind ? .kind : .burgernet) }) { w in
+                    ForEach(Array(w.rings.enumerated()), id: \.offset) { _, ring in
+                        MapPolygon(coordinates: ring).foregroundStyle(w.color.opacity(0.2)).stroke(w.color, lineWidth: 2)
+                    }
+                    if let c = w.coordinate {
+                        Annotation(w.titel, coordinate: c, anchor: .center) { WaarschuwingMarker(waarschuwing: w) }
+                            .annotationTitles(.hidden)
+                    }
+                }
+                // Defence, coastguard, Marechaussee and the government aircraft.
+                if settings.laag(.helikopters) {
+                    ForEach(luchtLijst) { h in
+                        Annotation(h.naam, coordinate: h.geschat(op: nu), anchor: .center) { HeliMarker(heli: h, size: 34) }
+                            .annotationTitles(.hidden)
+                    }
+                }
+                // Live trauma and police helicopters (A-Alerts).
+                if settings.laag(.helikopters) {
+                    // Route of the last 30 minutes behind every helicopter in the air.
+                    ForEach(HeliStore.shared.items) { h in
+                        let lijn = sporen.lijn(h, nu: nu)
+                        if lijn.count >= 2 {
+                            MapPolyline(coordinates: lijn)
+                                .stroke(h.color, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                        }
+                    }
+                    // Probable destination: dashed line to the hospital or base.
+                    ForEach(HeliStore.shared.items.filter { $0.voorspelling != nil }) { h in
+                        if let v = h.voorspelling {
+                            MapPolyline(coordinates: [h.geschat(op: nu), v.coordinate])
+                                .stroke(h.color.opacity(0.75), style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [4, 8]))
+                        }
+                    }
+                    ForEach(HeliStore.shared.items) { h in
+                        Annotation(h.naam, coordinate: h.geschat(op: nu), anchor: .center) {
+                            HeliMarker(heli: h, size: 34)
+                        }
+                        .annotationTitles(.hidden)
+                    }
+                }
+            }
+            .onAppear { HeliStore.shared.start(); LuchtStore.shared.zet(settings.laag(.helikopters) && LuchtSoort.meerDanHelis(settings.luchtSoorten)) }
+            .onChange(of: settings.laag(.helikopters) && LuchtSoort.meerDanHelis(settings.luchtSoorten)) { _, on in LuchtStore.shared.zet(on) }
+            .task { await LocatieStore.shared.load() }
+            .task(id: settings.laag(.verkeer) || settings.laag(.flitsers)) {
+                while settings.laag(.verkeer) || settings.laag(.flitsers), !Task.isCancelled {
+                    await VerkeerStore.shared.vernieuw()
+                    try? await Task.sleep(for: .seconds(60))
+                }
+            }
+            .onDisappear { HeliStore.shared.stop(); LuchtStore.shared.zet(false) }
+            .onMapCameraChange(frequency: .onEnd) { ctx in dichtbij = ctx.region.span.latitudeDelta < 0.08 }
+            .task(id: focusGuid) {
+                weg.wis()
+                guard let g = focusGuid, let m = items.first(where: { $0.guid == g }), m.snelwegRelevant,
+                      let lat = m.lat, let lon = m.lon else { return }
+                while !Task.isCancelled {
+                    await weg.laad(rond: CLLocationCoordinate2D(latitude: lat, longitude: lon), straal: 3000)
+                    try? await Task.sleep(for: .seconds(60))
+                }
+            }
+            .task {
+                while !Task.isCancelled {
+                    await sporen.refresh(HeliStore.shared.items)
+                    try? await Task.sleep(for: .seconds(30))
+                }
+            }
+            .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { t in
+                guard settings.laag(.helikopters), HeliStore.shared.items.contains(where: { !$0.opGrond }) else { return }
+                withAnimation(.linear(duration: 2)) { nu = t }
             }
             .mapStyle(mapStyle)
+            .kaartThema()
             .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 36, style: .continuous).stroke(.white.opacity(0.08), lineWidth: 2))
 
-            if let m = items.first(where: { $0.guid == focusGuid }) ?? items.first {
-                latestCard(m).padding(28)
+            // The alert banner on the left and the helicopters on the right, side by side, so they never overlap.
+            HStack(alignment: .bottom, spacing: 16) {
+                if let m = items.first(where: { $0.guid == focusGuid }) ?? items.first {
+                    latestCard(m).layoutPriority(1)
+                }
+                Spacer(minLength: 0)
+                heliKaarten
             }
+            .padding(28)
         }
         .overlay(alignment: .topLeading) {
+          VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 14) {
                 ForEach(Dienst.selectable) { d in
                     HStack(spacing: 8) {
                         DienstIcon(dienst: d, size: 28)
-                        Text("\(mapped.filter { $0.dienst == d }.count)").font(.system(size: 24, weight: .bold).monospacedDigit())
+                        Text("\(mapped.filter { $0.dienst == d }.count)").font(AppFont.body(24, .bold).monospacedDigit())
                     }
                     .padding(.horizontal, 16).padding(.vertical, 8)
                     .background(.ultraThinMaterial, in: Capsule())
                 }
-                Text(L("Laatste 24 uur")).font(.system(size: 20, weight: .semibold))
+                // Burgernet (always), NL-Alert (when there is one), Lifeliners and Zulu's (when in the list).
+                let dag = Date.now.addingTimeInterval(-86_400)
+                let telling = { (b: Waarschuwing.Bron) in waarschuwingen.items.filter { $0.bron == b && (!$0.isBeeindigd || ($0.einde ?? $0.start) >= dag) }.count }
+                teller(Image("icon_burgernet"), telling(.burgernet), breed: false)
+                teller(Image("icon_nlalert"), telling(.nlalert), breed: false)
+                ForEach(["trauma", "politie", "buitenland"], id: \.self) { soort in
+                    let list = heliTelling(soort)
+                    if let h = list.first { teller(Image(h.afbeelding), list.count, breed: true) }
+                }
+                Text(L("Laatste 24 uur")).font(AppFont.body(20, .semibold))
                     .padding(.horizontal, 16).padding(.vertical, 10)
                     .background(.ultraThinMaterial, in: Capsule())
             }
-            .padding(24)
+            // KNMI weather codes on the map.
+            if settings.laag(.knmi) {
+                HStack(spacing: 12) {
+                    ForEach(knmiActief) { w in
+                        HStack(spacing: 10) {
+                            Image(systemName: w.systemImage).font(.system(size: 22, weight: .semibold))
+                            Text(verbatim: "\(Waarschuwing.codeLabel(w.niveau)) · \(w.titel)").font(AppFont.body(20, .bold))
+                            if let e = w.einde { Text(Lf("tot %@", Fmt.time(e))).font(AppFont.body(18, .regular)).opacity(0.85) }
+                        }
+                        .foregroundStyle(w.onColor)
+                        .padding(.horizontal, 18).padding(.vertical, 10)
+                        .background(w.color, in: Capsule())
+                    }
+                }
+            }
+            // Travel times on the A1 and A50 with the delay (traffic layer).
+            if settings.laag(.verkeer), !VerkeerStore.shared.reistijden.isEmpty {
+                HStack(spacing: 12) {
+                    Image(systemName: "timer").font(.system(size: 22, weight: .semibold))
+                    ForEach(VerkeerStore.shared.reistijden) { r in
+                        HStack(spacing: 8) {
+                            Circle().fill(r.kleur).frame(width: 12, height: 12)
+                            Text(r.kop).font(AppFont.body(20, .semibold))
+                            Text(r.minutenTekst).font(AppFont.body(20, .bold).monospacedDigit())
+                            if let v = r.vertragingTekst { Text(v).font(AppFont.body(20, .bold).monospacedDigit()).foregroundStyle(r.kleur) }
+                        }
+                        .padding(.horizontal, 16).padding(.vertical, 8)
+                        .background(.ultraThinMaterial, in: Capsule())
+                    }
+                }
+            }
+          }
+          .padding(24)
         }
+    }
+
+    private func teller(_ img: Image, _ n: Int, breed: Bool) -> some View {
+        HStack(spacing: 8) {
+            img.resizable().scaledToFit().frame(width: breed ? 52 : 28, height: 28)
+            Text("\(n)").font(AppFont.body(24, .bold).monospacedDigit())
+        }
+        .padding(.horizontal, 16).padding(.vertical, 8)
+        .background(.ultraThinMaterial, in: Capsule())
     }
 
     private var mapStyle: MapStyle {
@@ -101,11 +334,11 @@ struct MeldkamerView: View {
                     if m.isRecent { LivePill() }
                     Text(m.agoText).foregroundStyle(.secondary)
                 }
-                .font(.system(size: 20, weight: .semibold))
-                Text(m.title).font(.system(size: 30, weight: .heavy)).lineLimit(2)
-                Text(m.plaatsText).font(.system(size: 22, weight: .medium)).foregroundStyle(.secondary)
+                .font(AppFont.body(20, .semibold))
+                Text(m.title).font(AppFont.heading(30)).lineLimit(2)
+                Text(m.plaatsText).font(AppFont.body(22, .medium)).foregroundStyle(.secondary)
                 if !m.prioriteitText.isEmpty {
-                    Text(m.prioriteitText).font(.system(size: 22, weight: .semibold)).foregroundStyle(m.dienst.textColor)
+                    Text(m.prioriteitText).font(AppFont.body(22, .semibold)).foregroundStyle(m.dienst.textColor)
                 }
             }
         }
@@ -158,10 +391,10 @@ struct MeldkamerView: View {
             HStack(alignment: .center, spacing: 14) {
                 AppMark(size: 60)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("P2000 Apeldoorn").font(.system(size: 28, weight: .black)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(verbatim: "A-Alerts").font(AppFont.heading(28)).lineLimit(1).minimumScaleFactor(0.7)
                     HStack(spacing: 8) {
                         LiveDot(online: store.isOnline)
-                        Text(store.isOnline ? L("Meldkamer · live") : L("Offline")).font(.system(size: 18, weight: .medium))
+                        Text(store.isOnline ? L("Meldkamer · live") : L("Offline")).font(AppFont.body(18, .medium))
                             .foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
@@ -178,12 +411,22 @@ struct MeldkamerView: View {
                 }
             }
 
-            Text(L("Laatste meldingen")).font(.system(size: 22, weight: .semibold)).foregroundStyle(.secondary)
+            if !knmiActief.isEmpty {
+                TVKnmiBalk(items: knmiActief) { selectedWaarschuwing = $0 }
+            }
+
+            Text(L("Laatste meldingen")).font(AppFont.body(22, .semibold)).foregroundStyle(.secondary)
             ScrollView {
                 LazyVStack(spacing: 14) {
-                    ForEach(items.prefix(40)) { m in
-                        Button { selected = m } label: { TVRow(melding: m, read: settings.isRead(m)) }
-                            .buttonStyle(.card)
+                    ForEach(lijst) { item in
+                        switch item {
+                        case .melding(let m):
+                            Button { selected = m } label: { TVRow(melding: m, read: settings.isRead(m)) }
+                                .buttonStyle(.card)
+                        case .waarschuwing(let w):
+                            Button { selectedWaarschuwing = w } label: { TVWaarschuwingRow(waarschuwing: w) }
+                                .buttonStyle(.card)
+                        }
                     }
                     if items.isEmpty {
                         Text(L("Geen meldingen in de laatste 24 uur"))
@@ -207,14 +450,13 @@ struct TVMarker: View {
     @State private var pulse = false
 
     var body: some View {
-        ZStack(alignment: .bottom) {
+        ZStack {
             if highlighted || melding.isRecent {
                 Circle()
                     .stroke(melding.dienst.color, lineWidth: 4)
                     .frame(width: 60, height: 60)
                     .scaleEffect(pulse ? 2.4 : 0.6)
                     .opacity(pulse ? 0 : 0.9)
-                    .offset(y: 20)
                     .animation(.easeOut(duration: 1.6).repeatForever(autoreverses: false), value: pulse)
                     .onAppear { pulse = true }
             }
@@ -229,7 +471,7 @@ struct LivePill: View {
     @State private var blink = false
     var body: some View {
         Text("LIVE")
-            .font(.system(size: 14, weight: .black))
+            .font(AppFont.heading(14))
             .padding(.horizontal, 8).padding(.vertical, 3)
             .background(Theme.red, in: Capsule())
             .foregroundStyle(.white)
@@ -250,8 +492,8 @@ struct TodayTile: View {
             if let icon { DienstIcon(dienst: icon, size: 26) } else {
                 Image(systemName: "calendar").font(.system(size: 22)).foregroundStyle(color).frame(height: 26)
             }
-            Text("\(value)").font(.system(size: 32, weight: .black).monospacedDigit()).contentTransition(.numericText())
-            Text(label).font(.system(size: 15, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+            Text("\(value)").font(AppFont.heading(32).monospacedDigit()).contentTransition(.numericText())
+            Text(label).font(AppFont.body(15, .semibold)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
@@ -270,12 +512,12 @@ struct TVRow: View {
                 HStack(spacing: 10) {
                     if melding.isRecent { LivePill() }
                     Text("\(melding.agoText) · \(melding.datum.formatted(date: .omitted, time: .shortened))")
-                        .font(.system(size: 16)).foregroundStyle(.secondary)
+                        .font(AppFont.body(16, .regular)).foregroundStyle(.secondary)
                 }
-                Text(melding.title).font(.system(size: 22, weight: .semibold)).lineLimit(2)
-                Text(melding.plaatsText).font(.system(size: 16)).foregroundStyle(.secondary)
+                Text(melding.title).font(AppFont.body(22, .semibold)).lineLimit(2)
+                Text(melding.plaatsText).font(AppFont.body(16, .regular)).foregroundStyle(.secondary)
                 if !melding.prioriteitText.isEmpty {
-                    Text(melding.prioriteitText).font(.system(size: 16, weight: .semibold)).foregroundStyle(melding.dienst.textColor).lineLimit(1)
+                    Text(melding.prioriteitText).font(AppFont.body(16, .semibold)).foregroundStyle(melding.dienst.textColor).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)

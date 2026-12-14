@@ -3,40 +3,53 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Live pager – P2000 Apeldoorn</title>
-<meta name="description" content="Alle P2000-meldingen van de laatste 24 uur in gemeente Apeldoorn, live en op de kaart.">
+<title>Live P2000-meldingen Apeldoorn en kaart | A-Alerts</title>
+<meta name="description" content="Alle P2000-meldingen, NL-Alert, Burgernet, AMBER Alert, Vermist Kind Alert en KNMI van de laatste 24 uur in de gemeente Apeldoorn, live en op de kaart, met live helikopters.">
 <meta name="theme-color" content="#cf0a1e">
-<meta property="og:title" content="Live pager – P2000 Apeldoorn">
-<meta property="og:image" content="https://p2000-apeldoorn.nl/assets/img/og-image.jpg">
+<meta property="og:title" content="Live pager – A-Alerts">
+<meta property="og:image" content="https://a-alerts.nl/og/pager.jpg">
 <meta property="og:type" content="website">
-<meta property="og:description" content="Alle P2000-meldingen van de laatste 24 uur in gemeente Apeldoorn, live en op de kaart.">
+<meta property="og:description" content="Alle P2000-meldingen, NL-Alert, Burgernet, AMBER Alert, Vermist Kind Alert en KNMI van de laatste 24 uur in de gemeente Apeldoorn, live en op de kaart, met live helikopters.">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="canonical" href="https://p2000-apeldoorn.nl/pager/">
-<meta property="og:url" content="https://p2000-apeldoorn.nl/pager/">
-<meta property="og:site_name" content="P2000 Apeldoorn">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Live pager van A-Alerts met de meldingen van vandaag in Apeldoorn">
+<meta name="twitter:title" content="Live P2000-meldingen Apeldoorn en kaart | A-Alerts">
+<meta name="twitter:description" content="Alle P2000-meldingen, NL-Alert, Burgernet, AMBER Alert, Vermist Kind Alert en KNMI van de laatste 24 uur in de gemeente Apeldoorn, live en op de kaart, met live helikopters.">
+<meta name="twitter:image" content="https://a-alerts.nl/og/pager.jpg">
+<meta name="twitter:image:alt" content="Live pager van A-Alerts met de meldingen van vandaag in Apeldoorn">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebPage", "@id": "https://a-alerts.nl/pager/", "url": "https://a-alerts.nl/pager/", "name": "Live P2000-meldingen Apeldoorn en kaart", "inLanguage": "nl-NL", "isPartOf": {"@id": "https://a-alerts.nl/#website"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "A-Alerts", "item": "https://a-alerts.nl/"}, {"@type": "ListItem", "position": 2, "name": "Live pager", "item": "https://a-alerts.nl/pager/"}]}]}</script>
+
+<link rel="canonical" href="https://a-alerts.nl/pager/">
+<meta property="og:url" content="https://a-alerts.nl/pager/">
+<meta property="og:site_name" content="A-Alerts">
 <meta property="og:locale" content="nl_NL">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="manifest" href="/site.webmanifest">
-<link rel="icon" href="../assets/img/appicon-32.png">
-<link rel="apple-touch-icon" href="../assets/img/appicon-180.png">
-<link rel="stylesheet" href="../assets/css/base.css">
-<link rel="stylesheet" href="../assets/css/pager.css">
-<script src="../config.js"></script>
-<script src="../assets/js/consent.js" defer></script>
-<script type="module" src="../assets/js/pager.js"></script>
+<link rel="icon" href="../assets/img/aalerts-icon-32.png">
+<link rel="apple-touch-icon" href="../assets/img/aalerts-icon-180.png">
+<link rel="stylesheet" href="../assets/css/base.css?v=63">
+<link rel="stylesheet" href="../assets/css/pager.css?v=71">
+<script src="../config.js?v=63"></script>
+<script src="../assets/js/consent.js?v=59" defer></script>
+<script type="module" src="../assets/js/pager.js?v=106"></script>
 </head>
 <body class="app" data-maps>
+<h1 class="sr-only">Live pager: alle meldingen in de gemeente Apeldoorn</h1>
 
 <header class="topbar">
   <a class="brand" href="../" aria-label="Naar de homepage">
-    <span class="shield"><svg viewBox="3 1 18 22"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z" fill="#fff"/><circle cx="12" cy="17.4" r="1.5" fill="#cf0a1e"/><rect x="11" y="6.5" width="2" height="7.5" rx="1" fill="#cf0a1e"/></svg></span>
-    <span class="brand-text"><b>P2000 Apeldoorn</b><small id="status"><span class="live-dot"></span><span>Verbinden…</span></small></span>
+    <span class="shield appmark"><img src="../assets/img/aalerts-icon-180.png" alt="" width="40" height="40"></span>
+    <span class="brand-text"><b>A-Alerts</b><small id="status"><span class="live-dot"></span><span>Verbinden…</span></small></span>
   </a>
   <nav class="tabs" role="tablist" aria-label="Weergave">
     <button role="tab" data-tab="pager" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm3 5h8M8 12h8M8 16h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Pager</span></button>
     <button role="tab" data-tab="kaart" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zm0 0v14m6-12v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Kaart</span></button>
     <button role="tab" data-tab="stats" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Statistieken</span></button>
   </nav>
+  <a class="mk-link" href="../nieuws/" title="Politienieuws, weerartikelen en liveblogs"><svg viewBox="0 0 24 24"><path d="M4 5h13v14H6a2 2 0 0 1-2-2V5zm13 4h3v8a2 2 0 0 1-2 2M7 9h7M7 13h7M7 16h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Nieuws</span></a>
   <a class="mk-link" href="../meldkamer/" title="Meldkamerweergave voor een groot scherm"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 21h8M12 17v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Meldkamer</span></a>
   <div class="clock"><b id="clock">--:--:--</b><small id="dateLabel"></small></div>
 </header>
@@ -45,10 +58,11 @@
   De live-server is nog niet bereikbaar. Je ziet <b>voorbeeldmeldingen</b>.
 </div>
 
-<noscript><p style="padding:20px">De live pager van P2000 Apeldoorn toont alle P2000-meldingen van brandweer, ambulance, politie en traumaheli in de gemeente Apeldoorn van de laatste 24 uur. Zet JavaScript aan om de meldingen te zien.</p></noscript>
+<noscript><p style="padding:20px">De live pager van A-Alerts toont alle P2000-meldingen van brandweer, ambulance, politie en traumaheli in de gemeente Apeldoorn van de laatste 24 uur. Zet JavaScript aan om de meldingen te zien.</p></noscript>
 <main class="shell" id="shell" data-tab="pager">
   <!-- LIST -->
   <section class="pane list-pane" aria-label="Meldingen">
+    <div class="knmi-bar" id="knmiBar"></div>
     <div class="tiles" id="tiles"></div>
     <div class="toolbar">
       <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -59,10 +73,18 @@
       <div class="field"><span>Plaats</span><select id="fPlaats"><option value="">Alle plaatsen</option></select></div>
       <div class="field"><span>Prioriteit</span><select id="fPrio">
         <option value="">Alle prioriteiten</option><option value="urgent">Alleen spoed (A1, P1)</option><option value="A1">A1</option><option value="A2">A2</option><option value="B">B1 / B2</option><option value="P1">P1</option><option value="P2">P2</option><option value="P3">P3</option></select></div>
+      <div class="field"><span>Alleen</span><select id="fBron">
+        <option value="">Meldingen en waarschuwingen</option><option value="nlalert">Alleen NL-Alert</option><option value="burgernet">Alleen Burgernet</option><option value="amber">Alleen AMBER Alert</option><option value="vermistkind">Alleen Vermist Kind Alert</option><option value="vnog">Alleen VNOG</option></select></div>
       <div class="field"><span>Mijn buurt</span><select id="fRadius">
         <option value="0">Uit</option><option value="1">1 km rond mij</option><option value="2">2 km rond mij</option><option value="5">5 km rond mij</option><option value="10">10 km rond mij</option></select></div>
       <label class="switch"><input type="checkbox" id="fHideRead"><i></i><span>Verberg bekeken meldingen</span></label>
+      <label class="switch"><input type="checkbox" id="fContact"><i></i><span>Verberg "Graag contact meldkamer"</span></label>
+      <label class="switch"><input type="checkbox" id="fTest"><i></i><span>Verberg testoproepen</span></label>
       <button class="link-btn" id="resetFilters">Filters wissen</button>
+    </div>
+    <div class="seg view-seg" id="viewSeg" role="tablist" aria-label="Lijst">
+      <button data-view="meldingen" class="on" role="tab">Meldingen</button>
+      <button data-view="waarschuwingen" role="tab">Alle waarschuwingen</button>
     </div>
     <div class="active-filters" id="activeFilters"></div>
     <div class="list" id="list" aria-live="polite"></div>
@@ -71,7 +93,7 @@
   <!-- DETAIL -->
   <section class="pane detail-pane" id="detailPane" aria-label="Melding">
     <div class="empty-detail" id="emptyDetail">
-      <img src="../assets/img/appicon-180.png" alt="" width="84" height="84">
+      <img src="../assets/img/aalerts-icon-180.png" alt="" width="84" height="84">
       <p>Kies een melding om de details te zien.</p>
     </div>
     <div id="detail"></div>
@@ -81,9 +103,11 @@
   <section class="pane map-pane" aria-label="Kaart">
     <div id="bigMap" class="bigmap"></div>
     <div class="map-ui">
-      <div class="seg" id="period"><button data-h="6">6 uur</button><button data-h="24" class="on">24 uur</button></div>
+      <div class="seg" id="period"><button data-h="6" class="on">6 uur</button><button data-h="24">24 uur</button></div>
       <div class="chips" id="mapChips"></div>
+      <div class="chips lagen" id="mapLagen" aria-label="Kaartlagen"></div>
     </div>
+    <div class="reistijden" id="mapReistijden" aria-label="Reistijden A1 en A50" hidden></div>
     <div class="cluster-panel" id="clusterPanel" hidden></div>
     <div class="map-fallback" id="mapFallback" hidden>
       <p id="mapFallbackText">De kaart is nog niet beschikbaar.</p>

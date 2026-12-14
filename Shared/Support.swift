@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import CryptoKit
 #if canImport(UIKit)
 import UIKit
 #elseif canImport(AppKit)
@@ -19,21 +20,40 @@ func Lf(_ key: String, _ args: CVarArg...) -> String {
 }
 
 enum Config {
-    /// Own backend (Cloudflare Worker, worker/ in this repo). The app does not use the website.
+    /// Access key of the A-Alerts API (from Secrets.xcconfig through Info.plist; empty when it is not set).
+    static let apiKey: String = {
+        let k = Bundle.main.object(forInfoDictionaryKey: "AALERTS_KEY") as? String ?? ""
+        return k.contains("$(") ? "" : k
+    }()
+    /// Signed token for the header X-AAlerts-Token (soort a, valid 10 minutes); nil when there is no key.
+    static func apiToken(now: Date = .now) -> String? {
+        guard !apiKey.isEmpty else { return nil }
+        let basis = "a.\(Int(now.timeIntervalSince1970))"
+        let mac = HMAC<SHA256>.authenticationCode(for: Data(basis.utf8), using: SymmetricKey(data: Data(apiKey.utf8)))
+        return basis + "." + mac.map { String(format: "%02x", $0) }.joined()
+    }
+    /// The token for a request: signed with the key in the app, or, when the app has no key
+    /// (built without Secrets.xcconfig), the website token from a-alerts.nl/token.php, kept until just before it expires.
+    static func geldigToken() async -> String? {
+        if let t = apiToken() { return t }
+        return await WebToken.shared.token()
+    }
+    /// Own backend: api.a-alerts.nl (replaces the Cloudflare Worker of worker/). The app does not use the website.
     static let apiBase: URL = {
         if let raw = Bundle.main.object(forInfoDictionaryKey: "P2000APIURL") as? String,
            raw.hasPrefix("http"), !raw.contains("$("), let url = URL(string: raw) {
             return url
         }
-        return URL(string: "https://p2000-apeldoorn-api.lrvdlinden.workers.dev")!
+        return URL(string: "https://api.a-alerts.nl")!
     }()
-    static let website = URL(string: "https://p2000-apeldoorn.nl")!
+    /// The former backend. Only used once, to sign this device off there, so it never gets a push twice.
+    static let oudeApiBase = URL(string: "https://p2000-apeldoorn-api.lrvdlinden.workers.dev")!
+    static let website = URL(string: "https://a-alerts.nl")!
     static let whatsapp = URL(string: "https://chat.whatsapp.com/IgZ5zvVTD25Getrk91nIMf")!
     static let pixelForges = URL(string: "https://pixelforges.nl")!
     static let source = URL(string: "https://p2000.page")!
-    static let feedbackMail = URL(string: "mailto:hallo@pixelforges.nl?subject=Feedback%20P2000%20Apeldoorn%20app")!
-    /// Fill in once the app has an App Store ID; until then "Schrijf een recensie" uses the in-app prompt.
-    static let appStoreID = ""
+    /// App Store ID of A-Alerts ("Schrijf een recensie" opens the review page of the Dutch App Store).
+    static let appStoreID = "6829732272"
 
     /// Language the UI is shown in (only languages the app ships).
     static var uiLanguage: String { Bundle.main.preferredLocalizations.first ?? "nl" }
@@ -41,9 +61,14 @@ enum Config {
     static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0" }
     static var build: String { Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1" }
 
-    /// The places in the municipality of Apeldoorn (same list as the website).
-    static let plaatsen = ["Apeldoorn", "Beekbergen", "Beemte-Broekland", "Hoenderloo", "Hoog Soeren", "Klarenbeek",
-                           "Lieren", "Loenen", "Radio Kootwijk", "Teuge", "Uddel", "Ugchelen", "Wenum-Wiesel"]
+    /// The 26 A-Alerts places: municipality of Apeldoorn + Teuge (see Werkgebied.json).
+    static var plaatsen: [String] { Werkgebied.shared.namen }
+    /// Grouped as in the settings: places and villages, then hamlets.
+    static var plaatsGroepen: [(titel: String, opties: [String])] {
+        let w = Werkgebied.shared.plaatsen
+        return [(L("Plaatsen en dorpen"), w.filter { $0.groep == "plaats" }.map(\.naam)),
+                (L("Buurtschappen"), w.filter { $0.groep != "plaats" }.map(\.naam))]
+    }
     static let prioriteiten = ["A0", "A1", "A2", "B1", "B2", "B3", "P1", "P2", "P3"]
     static let center = (lat: 52.2112, lon: 5.9699)
 }
@@ -142,9 +167,45 @@ extension Color {
 }
 
 enum Theme {
-    /// P2000 Apeldoorn red (website buttons / app icon).
+    /// A-Alerts red (website buttons / app icon).
     static let red = Color(hex: 0xDC2626)
     static let redDeep = Color(hex: 0xB0001A)
     static let iconRed = Color(hex: 0xD0021E)
     static let online = Color(hex: 0x22C55E)
+}
+
+
+/// Fallback token for builds without the app key: the same token the website uses (soort w, about 2 hours).
+actor WebToken {
+    static let shared = WebToken()
+    private var waarde: String?
+    private var tot = Date.distantPast
+    private var bezig: Task<String?, Never>?
+
+    func token() async -> String? {
+        if let waarde, Date.now < tot { return waarde }
+        if let bezig { return await bezig.value }
+        let taak = Task<String?, Never> {
+            guard let url = URL(string: "https://a-alerts.nl/token.php") else { return nil }
+            var req = URLRequest(url: url)
+            req.cachePolicy = .reloadIgnoringLocalCacheData
+            req.timeoutInterval = 15
+            guard let antwoord = try? await URLSession.shared.data(for: req),
+                  (antwoord.1 as? HTTPURLResponse)?.statusCode == 200,
+                  let obj = try? JSONSerialization.jsonObject(with: antwoord.0) as? [String: Any],
+                  let t = obj["t"] as? String, !t.isEmpty else { return nil }
+            let ttl = (obj["ttl"] as? Double) ?? 3600
+            self.bewaar(t, geldig: max(60, ttl - 300))
+            return t
+        }
+        bezig = taak
+        let t = await taak.value
+        bezig = nil
+        return t
+    }
+
+    private func bewaar(_ t: String, geldig: Double) {
+        waarde = t
+        tot = Date.now.addingTimeInterval(geldig)
+    }
 }

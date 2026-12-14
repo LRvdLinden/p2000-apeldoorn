@@ -109,7 +109,7 @@
 .shell[data-tab="kaart"] .d-close { display: grid; }
 .d-map { position: relative; height: 320px; border-radius: 22px; overflow: hidden; background: #2a2d34 url(../img/maptex.webp) center/cover; box-shadow: var(--shadow); }
 .d-map .mk { position: absolute; inset: 0; }
-.d-map .static-pin { position: absolute; left: 50%; top: 50%; width: 46px; margin: -46px 0 0 -23px; filter: drop-shadow(0 6px 8px rgba(0,0,0,.4)); }
+.d-map .static-pin { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; filter: drop-shadow(0 6px 8px rgba(0,0,0,.4)); }
 .lookaround { position: absolute; left: 12px; top: 12px; width: 150px; height: 100px; border-radius: 14px; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,.35), 0 0 0 2px rgba(255,255,255,.8); z-index: 3; background: #222; cursor: pointer; transition: width .3s, height .3s; }
 .lookaround.big { width: calc(100% - 24px); height: calc(100% - 24px); }
 .lookaround:empty { display: none; }
@@ -127,6 +127,14 @@
 .info .ico svg { width: 18px; height: 18px; }
 .info b { display: block; }
 .info small { color: var(--muted); }
+/* Hectometre sign behind a spot on a motorway or provincial road */
+.info .hm { margin-left: auto; flex: none; display: inline-flex; flex-direction: column; align-items: center; min-width: 50px; padding: 4px 6px 3px; border-radius: 6px; background: #0a7a3d; color: #fff; border: 2px solid #fff; box-shadow: 0 0 0 1.5px #0a7a3d; font-family: Arial, Helvetica, sans-serif; font-weight: 700; line-height: 1; }
+.info .hm-r { display: flex; gap: 4px; align-items: center; }
+.info .hm-s { border-radius: 3px; padding: 1px 4px; font-size: 11px; line-height: 13px; }
+.info .hm-s.A { background: #d0021b; color: #fff; border: 1px solid #fff; }
+.info .hm-s.N { background: #ffd200; color: #111; border: 1px solid #111; }
+.info .hm-z { font-size: 10px; }
+.info .hm-km { font-size: 17px; line-height: 19px; margin-top: 2px; letter-spacing: .2px; }
 .amaps { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; padding: 13px; border-radius: 14px; background: #1f9d55; color: #fff; text-decoration: none; font-weight: 700; transition: filter .2s; }
 .amaps:hover { filter: brightness(1.08); }
 .story p { margin: 0 0 1em; }
@@ -164,6 +172,13 @@
 .chip { display: flex; align-items: center; gap: 6px; border: 0; padding: 5px 10px 5px 6px; border-radius: 10px; font-weight: 700; font-size: .85rem; cursor: pointer; background: color-mix(in srgb, var(--c) 16%, transparent); }
 .chip img { width: 22px; height: 22px; }
 .chip.off { opacity: .4; filter: grayscale(1); }
+/* travel times A1 / A50 */
+.reistijden { position: absolute; left: 16px; bottom: 16px; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100% - 32px); padding: 4px; border-radius: 14px; background: color-mix(in srgb, var(--surface) 85%, transparent); backdrop-filter: blur(16px); box-shadow: var(--shadow); font-size: .82rem; }
+.reistijden .rt-kop { padding: 0 4px; }
+.rt { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 10px; font-weight: 600; background: color-mix(in srgb, var(--rc) 12%, transparent); white-space: nowrap; }
+.rt i { width: 8px; height: 8px; border-radius: 50%; background: var(--rc); }
+.rt b { font-variant-numeric: tabular-nums; }
+.rt em { font-style: normal; font-weight: 800; color: var(--rc); font-variant-numeric: tabular-nums; }
 .map-fallback { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); width: min(460px, calc(100% - 32px)); background: var(--surface); border-radius: 18px; padding: 14px 18px; box-shadow: var(--shadow); font-size: .9rem; z-index: 6; }
 .map-fallback p { margin: 0; }
 .static-markers { position: absolute; inset: 0; }
@@ -238,3 +253,296 @@
 .cp-list img { width: 28px; height: 28px; object-fit: contain; flex: none; }
 .cp-list small { display: block; color: var(--muted); font-size: .75rem; }
 .cp-list b { font-size: .9rem; font-weight: 600; }
+
+/* A-Alerts: warnings, KNMI bar, layers, verloop, stations, helicopters */
+.knmi-bar { display: grid; gap: 8px; margin-bottom: 10px; }
+.knmi-bar:empty { display: none; }
+.knmi { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: var(--c); color: var(--on); text-decoration: none; box-shadow: var(--shadow); }
+.knmi img { width: 30px; height: 30px; border-radius: 8px; }
+.knmi span { display: grid; flex: 1; min-width: 0; line-height: 1.25; }
+.knmi b { font-size: .92rem; }
+.knmi small { font-size: .78rem; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.knmi i { font-style: normal; font-size: 1.3rem; opacity: .7; }
+.row.warn > img { border-radius: 9px; }
+.row.warn .when b { font-weight: 700; }
+.row.warn .wstatus { display: inline-block; padding: 0 6px; border-radius: 8px; font-size: .68rem; font-weight: 700; background: color-mix(in srgb, var(--tc) 18%, transparent); color: var(--text); }
+.row.warn.ended { opacity: .7; }
+.hint { color: var(--muted); font-size: .82rem; margin: -6px 0 12px; }
+.detail h1 small { display: block; font-size: .8rem; font-family: var(--body, inherit); font-weight: 700; margin-bottom: 2px; }
+.verloop { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.verloop li { display: grid; grid-template-columns: 62px 1fr; gap: 10px; position: relative; padding: 8px 0; }
+.verloop li::before { content: ""; position: absolute; left: 70px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+.verloop time { font-weight: 700; font-size: .9rem; font-variant-numeric: tabular-nums; display: grid; }
+.verloop time small { color: var(--muted); font-weight: 500; font-size: .72rem; }
+.verloop a { display: flex; gap: 10px; align-items: flex-start; text-decoration: none; color: inherit; padding-left: 14px; }
+.verloop a img { width: 26px; height: 26px; object-fit: contain; flex: none; }
+.verloop a span { display: grid; min-width: 0; }
+.verloop a b { font-size: .88rem; font-weight: 600; }
+.verloop a small { color: var(--muted); font-size: .75rem; }
+.verloop li.zelf a b { font-weight: 800; }
+.verloop em { font-style: normal; color: var(--red); font-size: .75rem; font-weight: 700; }
+.kz { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.kz:last-of-type { border: 0; }
+.kz img { width: 30px; height: 30px; object-fit: contain; }
+.kz div { flex: 1; display: grid; min-width: 0; }
+.kz b { font-size: .92rem; }
+.kz small { color: var(--muted); font-size: .78rem; }
+.kz span { font-size: .78rem; font-weight: 700; white-space: nowrap; }
+.kz .ter { color: #16a34a; } .kz .onderweg { color: #d97706; }
+.chips.lagen .chip { font-size: .78rem; padding-right: 10px; }
+.chips.lagen .chip img { width: 20px; height: 20px; border-radius: 5px; object-fit: contain; }
+.chips.lagen .chip small { font-weight: 800; opacity: .75; }
+.heli-marker { display: grid; justify-items: center; gap: 2px; transform: translateY(-50%); }
+.heli-marker img { width: 84px; height: auto; filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); transition: transform .3s; }
+.heli-marker span { font-size: .68rem; font-weight: 700; padding: 1px 6px; border-radius: 8px; background: color-mix(in srgb, var(--surface) 88%, transparent); }
+.kazerne-marker { width: 28px; height: 28px; border-radius: 8px; background: #fff; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--c), 0 3px 8px rgba(0,0,0,.3); }
+.kazerne-marker img { width: 20px; height: 20px; object-fit: contain; }
+.warn-marker img { width: 34px; }
+.drow em.nu { font-style: normal; font-size: .72rem; font-weight: 700; color: #fff; background: var(--red); padding: 1px 6px; border-radius: 8px; margin-left: 4px; }
+a.drow { text-decoration: none; color: inherit; }
+.chips.lagen { flex-wrap: wrap; }
+.chips.lagen[hidden] { display: none; }
+.chip.pijl { padding-left: 10px; font-size: .78rem; }
+/* Choice of aircraft kinds in "Kaart en luchtvaart" */
+.lucht-lijst { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 2px 10px; }
+.lucht-keuze { display: flex; align-items: center; gap: 8px; }
+.lucht-keuze img { width: 54px; height: 20px; object-fit: contain; flex: none; }
+.lucht-keuze span { flex: 1; }
+.lucht-keuze small { font-weight: 800; min-width: 1.2em; text-align: right; color: var(--muted); }
+.linkknop { border: 0; background: none; padding: 0; font: inherit; color: var(--red); cursor: pointer; text-decoration: underline; }
+@media (max-width: 1100px) { .map-ui { justify-content: flex-start; } }
+/* Ended warnings look like alerts you have already opened */
+.row.warn.ended { opacity: .58; }
+.row.warn.ended > img { filter: grayscale(1); }
+.row.warn.ended h3 { font-weight: 500; }
+.row.warn.ended .when b { color: var(--muted) !important; }
+
+.view-seg { margin: 0 0 10px; }
+.view-seg button { flex: 1; }
+.heli-vals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.heli-vals div { background: var(--surface-2); border-radius: 12px; padding: 8px 10px; display: grid; }
+.heli-vals small { color: var(--muted); font-size: .72rem; }
+.heli-vals b { font-size: .95rem; font-variant-numeric: tabular-nums; }
+
+/* Lifeliner/Zulu of an alert, live */
+.kz.heli-live img { width: 84px; height: auto; }
+.kz.heli-live b { font-weight: 600; }
+.live-tag { display: inline-block; font-size: .65rem; font-weight: 900; letter-spacing: .04em; color: #fff; background: #DC2626; border-radius: 6px; padding: 2px 6px; vertical-align: middle; margin-left: 6px; }
+
+/* Helicopter panel: trail range and flights */
+.cluster-panel .seg { display: flex; gap: 4px; margin: 10px 0 4px; background: rgba(127,127,127,.12); border-radius: 10px; padding: 3px; box-shadow: none; backdrop-filter: none; }
+.cluster-panel .seg button { flex: 1; border: 0; background: transparent; padding: 6px 4px; border-radius: 8px; font: inherit; font-size: .8rem; font-weight: 600; color: inherit; cursor: pointer; }
+.cluster-panel .seg button.on { background: var(--surface, #fff); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.vl-head { margin: 10px 0 4px; font-size: .8rem; color: var(--muted); }
+.vluchten { list-style: none; margin: 0; padding: 0; font-size: .82rem; display: grid; gap: 3px; }
+.vluchten li.on { font-weight: 700; color: #16a34a; }
+
+/* Prediction and playback in the helicopter panel */
+.voorspelling { margin: 8px 0 0; font-weight: 600; }
+.afspeel { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+.afspeel input[type=range] { flex: 1; accent-color: #9333EA; }
+.afspeel .icon-btn { min-width: 34px; font-variant-numeric: tabular-nums; }
+#afspeelTijd { display: block; min-height: 1em; font-variant-numeric: tabular-nums; }
+.chip.heli-chip img { width: 34px; height: 18px; object-fit: contain; }
+
+/* KNMI: what to expect and what to do, as on knmi.nl */
+.knmi-advies .code { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; }
+.knmi-advies .code img { width: 40px; height: 40px; border-radius: 10px; padding: 4px; box-sizing: border-box; }
+.knmi-advies .code span { display: grid; line-height: 1.3; }
+.knmi-advies .code small { opacity: .75; }
+.knmi-advies .box { background: color-mix(in srgb, currentColor 5%, transparent); border-radius: 14px; padding: 14px 16px; }
+.knmi-advies h3 { font-size: .95rem; margin: 16px 0 4px; }
+.knmi-advies .box p { margin: 0 0 12px; }
+.knmi-advies ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.live-tag { font-size: .75rem; font-weight: 600; color: #16a34a; margin-left: 6px; vertical-align: middle; }
+.opgeheven .groen { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.opgeheven .groen span { width: 44px; height: 44px; border-radius: 12px; background: #2E9E44; color: #fff; display: grid; place-items: center; font-size: 1.3rem; font-weight: 700; flex: none; }
+.opgeheven .groen div { display: grid; }
+.opgeheven .groen b { font-size: 1.1rem; }
+.opgeheven .groen small { color: var(--muted); }
+.verloop .vak { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.verloop .vak i { width: 8px; height: 28px; border-radius: 4px; flex: none; }
+.verloop .vak b { flex: 1; }
+.verloop .vak span { color: var(--muted); font-variant-numeric: tabular-nums; font-size: .9rem; }
+.verloop .vak.voorbij { opacity: .5; }
+.bij { display: flex; align-items: center; gap: 10px; padding: 14px 12px; margin: 6px 0; border-radius: 14px; background: var(--surface); }
+.bij > span { width: 28px; height: 28px; border-radius: 50%; background: #16a34a; color: #fff; display: grid; place-items: center; font-weight: 700; flex: none; }
+.bij div { flex: 1; display: grid; }
+.bij small { color: var(--muted); }
+.bij button, .linkbtn { border: 0; background: none; color: var(--accent, #dc2626); font-weight: 600; cursor: pointer; font: inherit; }
+.unit { display: flex; align-items: flex-start; gap: 8px; }
+.unit > div { flex: 1; }
+.unit code { display: block; }
+.ster { border: 0; background: none; font-size: 1.4rem; line-height: 1; color: var(--muted); cursor: pointer; padding: 4px; }
+.ster.on { color: #f5b800; }
+.kz span.uitrukken { color: #dc2626; }
+.kz span.geweest { color: var(--muted); }
+.voertuig { width: 26px; height: 26px; border-radius: 50%; background: #fff; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--c), 0 0 0 4px #fff, 0 3px 8px rgba(0,0,0,.3); outline: 2px dashed var(--c); outline-offset: 3px; }
+.voertuig img { width: 18px; height: 18px; object-fit: contain; }
+
+/* Build 53: large incident, "Klopt deze melding niet?", map display */
+.groot-badge { display: flex; align-items: center; gap: 8px; margin: 10px 0; padding: 10px 14px; border-radius: 14px; background: linear-gradient(135deg, #ef4444, #b91c1c); color: #fff; }
+.groot-badge span { margin-left: auto; font-weight: 700; }
+.row .meta .groot { background: #dc2626; }
+.card.feedback { text-align: center; }
+.card.feedback form { display: grid; gap: 10px; text-align: left; margin-top: 10px; }
+.card.feedback label { display: grid; gap: 4px; font-size: 14px; }
+.card.feedback select, .card.feedback textarea { font: inherit; padding: 8px; border-radius: 10px; border: 1px solid var(--line, #d4d4d8); background: transparent; color: inherit; }
+.weergave { display: grid; gap: 10px; margin-top: 8px; }
+.weergave fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.weergave legend { font-weight: 600; font-size: 13px; margin-bottom: 4px; width: 100%; }
+.weergave .check, .weergave .radio { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+
+.card.afloop { border-left: 4px solid #16A34A; }
+.card.afloop h2 { color: #16A34A; }
+
+/* Build 57: "Route naar incident" (same choices as the apps) */
+button.amaps { width: 100%; border: 0; font: inherit; font-weight: 700; cursor: pointer; }
+.route-pop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: end center; background: rgba(0,0,0,.45); animation: routeIn .18s ease-out; }
+@media (min-width: 700px) { .route-pop { place-items: center; } }
+.route-sheet { position: relative; width: min(440px, 100%); max-height: 90vh; overflow: auto; background: var(--surface); color: inherit; border-radius: 22px 22px 0 0; padding: 22px 18px calc(22px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 40px rgba(0,0,0,.25); }
+@media (min-width: 700px) { .route-sheet { border-radius: 22px; } }
+.route-sheet h2 { margin: 0 0 4px; font-family: var(--display); font-size: 1.3rem; text-align: center; }
+.route-adres { margin: 0 0 14px; color: var(--muted); text-align: center; }
+.route-sheet .hint { text-align: center; font-size: .85rem; color: var(--muted); }
+.route-x { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border-radius: 50%; border: 0; background: var(--surface-2); color: var(--muted); font-size: 1.3rem; line-height: 1; cursor: pointer; }
+.route-opt { display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 10px; padding: 12px 14px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface-2); color: inherit; text-decoration: none; font: inherit; text-align: left; cursor: pointer; transition: filter .15s; }
+.route-opt:hover { filter: brightness(.97); }
+.route-opt img, .route-copy { width: 44px; height: 44px; flex: none; border-radius: 11px; object-fit: contain; }
+.route-copy { display: grid; place-items: center; background: var(--surface); color: var(--muted); font-size: 1.3rem; }
+.route-opt span { display: flex; flex-direction: column; flex: 1; }
+.route-opt small { color: var(--muted); }
+.route-opt i { font-style: normal; color: var(--muted); font-size: 1.4rem; }
+@keyframes routeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* Burgernet: start message, updates and closing message as a timeline */
+.tijdlijn ol { list-style: none; margin: 6px 0 0; padding: 0; }
+.tijdlijn li { position: relative; display: flex; gap: 14px; padding-bottom: 18px; }
+.tijdlijn li:last-child { padding-bottom: 0; }
+.tijdlijn li::before { content: ""; position: absolute; left: 7px; top: 18px; bottom: -2px; width: 2px; background: var(--line); }
+.tijdlijn li:last-child::before { display: none; }
+.tl-dot { flex: none; width: 16px; height: 16px; margin-top: 3px; border-radius: 50%; background: #0067B1; box-shadow: 0 0 0 3px color-mix(in srgb, #0067B1 22%, transparent); }
+.tl-update .tl-dot { background: #F59E0B; box-shadow: 0 0 0 3px color-mix(in srgb, #F59E0B 22%, transparent); }
+.tl-afloop .tl-dot { background: #16A34A; box-shadow: 0 0 0 3px color-mix(in srgb, #16A34A 22%, transparent); }
+.tijdlijn h3 { margin: 0; font-size: 1rem; }
+.tl-afloop h3 { color: #16A34A; }
+.tijdlijn small { display: block; margin: 2px 0 4px; color: var(--muted); text-transform: none; font-size: .8rem; }
+.tijdlijn li p { margin: 4px 0 0; }
+
+/* 2.0.1: AMBER Alert and Vermist Kind Alert (missing children, from the police via Burgernet) */
+.tl-logo { height: 28px; width: auto; vertical-align: middle; margin-right: 10px; border-radius: 6px; }
+.tl-vk { display: inline-block; margin-right: 10px; padding: 3px 10px; border-radius: 999px; background: #F4E005; color: #1B265E; font-size: .75rem; font-weight: 900; text-transform: uppercase; letter-spacing: .02em; vertical-align: middle; }
+.tijdlijn-amber .tl-start .tl-dot, .tijdlijn-amber .tl-update .tl-dot { background: #EC6E24; box-shadow: 0 0 0 3px color-mix(in srgb, #EC6E24 22%, transparent); }
+.tijdlijn-vermistkind .tl-start .tl-dot, .tijdlijn-vermistkind .tl-update .tl-dot { background: #1B265E; box-shadow: 0 0 0 3px color-mix(in srgb, #F4E005 70%, transparent); }
+.kind-card { display: flex; gap: 14px; align-items: center; }
+.kind-amber { border-left: 4px solid #EC6E24; }
+.kind-vermistkind { border-left: 4px solid #1B265E; background: linear-gradient(135deg, color-mix(in srgb, #F4E005 18%, var(--surface)), var(--surface)); }
+.kind-foto { width: 96px; height: 120px; object-fit: cover; border-radius: 12px; flex: none; background: var(--surface-2); }
+.kind-card b { display: block; margin-bottom: 8px; }
+.kind-bel { display: inline-block; padding: 8px 16px; border-radius: 999px; background: #DC2626; color: #fff; font-weight: 800; text-decoration: none; }
+.kind-bar { box-shadow: 0 0 0 2px var(--c) inset; }
+
+/* Layer bar per category, helicopter card (now above, places, compass) and the units of an incident */
+.chips.lagen .lg-kop { align-self: center; font-size: .66rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 0 2px 0 8px; }
+.chips.lagen .lg-kop:first-child { padding-left: 4px; }
+.heli-boven { margin: 8px 0 0; font-size: .95rem; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.heli-boven span { color: #16a34a; font-weight: 700; font-size: .82rem; }
+.heli-vals b small { display: block; color: var(--muted); font-weight: 600; font-size: .72rem; }
+.met-kompas { display: flex; align-items: center; gap: 6px; }
+.kompas { width: 22px; height: 22px; flex: none; }
+.plaatsen, .inzet { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: .84rem; }
+.plaatsen { max-height: 190px; overflow: auto; }
+.plaatsen li { display: grid; grid-template-columns: 92px 1fr; gap: 8px; padding: 3px 0; }
+.plaatsen time, .inzet time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.plaatsen small { color: var(--muted); }
+.plaatsen li.nu b { color: #16a34a; }
+.plaatsen i { color: var(--muted); }
+.inzet li { display: grid; grid-template-columns: 48px 8px 1fr; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+.inzet li:first-child { border-top: 0; }
+.inzet time { font-weight: 700; color: inherit; }
+.inzet i { width: 8px; height: 26px; border-radius: 4px; background: var(--c); }
+.inzet span { display: grid; min-width: 0; }
+.inzet small { color: var(--muted); font-size: .75rem; }
+.inzet-heli { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.inzet-heli img { width: 52px; height: 20px; object-fit: contain; flex: none; }
+.inzet-heli span { flex: 1; }
+.inzet-heli em { font-style: normal; color: var(--muted); font-size: 1.2rem; }
+.inzet-status { display: grid; gap: 2px; margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, #F59E0B 16%, transparent); border-left: 4px solid #F59E0B; }
+.inzet-status b { font-size: .92rem; }
+.inzet-status small { color: var(--muted); font-size: .78rem; }
+.inzet-status.niet_opgestegen { background: var(--surface-2); border-left-color: var(--muted); }
+
+/* Map bar: tidy on every width. Period and pills on one line each, the layers as one row per category. */
+#period button { white-space: nowrap; }
+.chips.lagen { display: grid; gap: 6px; padding: 8px 10px; flex-basis: 100%; width: max-content; max-width: 100%; justify-self: start; margin-right: auto; }
+.chips.lagen[hidden] { display: none; }
+.lg-rij { display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 8px; }
+.lg-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips.lagen .lg-kop { padding: 0; }
+@media (max-width: 900px) {
+  .map-ui { left: 10px; right: 10px; top: 10px; gap: 8px; }
+  #mapChips { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  #mapChips::-webkit-scrollbar { display: none; }
+  #mapChips .chip { flex: none; }
+  .chips.lagen { width: 100%; }
+  .brand-text small { white-space: nowrap; }
+  .brand-text small span:last-child { overflow: hidden; text-overflow: ellipsis; max-width: 34vw; }
+}
+
+/* Layer panel: only as wide as its content; the rest of the line lets clicks through to the map. */
+.chips.lagen { display: flex; padding: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; width: auto; flex-basis: 100%; pointer-events: none; margin: 0; }
+.lg-paneel { pointer-events: auto; display: grid; gap: 6px; padding: 8px 10px; border-radius: 14px; background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: var(--shadow); max-width: 100%; }
+@media (min-width: 1101px) { .chips.lagen { justify-content: center; } }
+@media (max-width: 900px) { .lg-paneel { width: 100%; box-sizing: border-box; } }
+
+/* Aircraft panel: padded, scrolls inside, a bottom sheet on a phone. */
+.heli-body { overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 14px; display: grid; gap: 10px; min-height: 0; }
+.heli-body > * { margin: 0 !important; }
+.heli-body p { padding: 0; }
+.heli-body .heli-boven { color: var(--text); font-size: .95rem; }
+.heli-body .hint { font-size: .74rem; }
+.heli-body .voorspelling { color: var(--text); font-size: .86rem; }
+.heli-body .heli-vals { gap: 6px; }
+.heli-body .heli-vals div { padding: 8px 9px; min-width: 0; }
+.heli-body .heli-vals b { white-space: nowrap; font-size: .9rem; }
+.heli-body .kompas { width: 18px; height: 18px; }
+.heli-body .met-kompas { gap: 5px; }
+.heli-body .vl-head { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; }
+.heli-body .plaatsen { max-height: none; }
+.heli-body .plaatsen li { grid-template-columns: 86px 1fr; }
+.heli-body .afspeel { margin: 0; }
+.heli-body #afspeelTijd:empty { display: none; }
+.heli-body .inzet-status { margin: 0; }
+@media (max-width: 900px) {
+  .cluster-panel { left: 10px; right: 10px; bottom: 10px; width: auto; max-height: 58%; }
+}
+
+/* Figures of a station, and the announcement of the makers */
+.balken { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 3px; align-items: end; height: 74px; }
+.balken div { display: grid; grid-template-rows: 1fr auto; height: 100%; align-items: end; justify-items: stretch; min-width: 0; }
+.balken i { display: block; min-height: 2px; border-radius: 3px 3px 0 0; background: var(--accent, #DC2626); }
+.balken small { text-align: center; font-size: .66rem; color: var(--muted); padding-top: 2px; }
+.balk-as { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; font-size: .66rem; color: var(--muted); margin-top: -6px !important; }
+.post-lijst { list-style: none; padding: 0; display: grid; gap: 4px; font-size: .82rem; }
+.post-lijst li { display: grid; grid-template-columns: 74px 1fr; gap: 8px; }
+.post-lijst b { font-variant-numeric: tabular-nums; }
+.post-lijst span { color: var(--muted); }
+.mededeling { position: fixed; left: 50%; transform: translateX(-50%); bottom: 84px; z-index: 60; width: min(560px, calc(100vw - 24px)); box-sizing: border-box; display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); border-left: 4px solid #DC2626; }
+.mededeling div { display: grid; gap: 2px; flex: 1; font-size: .88rem; }
+.mededeling span { color: var(--muted); }
+.verloop li.opschaling { display: block; padding: 2px 0 2px 78px; color: #D97706; font-weight: 700; font-size: .82rem; }
+
+/* Aircraft popup: several helicopters at one spot, weather, an old position, and the report form. */
+.heli-samen { background: color-mix(in srgb, #DC2626 12%, transparent); border-radius: 12px; padding: 8px 10px; margin: 0; font-size: .9rem; }
+.heli-weer { background: var(--surface-2); border-radius: 12px; padding: 8px 10px; margin: 0; font-size: .88rem; color: var(--muted); }
+.hint.oud { color: #B45309; }
+.heli-meld summary { cursor: pointer; color: var(--muted); font-size: .85rem; }
+.heli-meld textarea { width: 100%; margin: 8px 0; border-radius: 10px; border: 1px solid var(--line, #8884); background: var(--surface-2); color: inherit; padding: 8px; font: inherit; font-size: .9rem; box-sizing: border-box; }
+.heli-meld .hint { display: block; margin: 6px 0 0; }
+
+/* Aircraft popup: opens small, "Meer" unfolds the rest. */
+.heli-kort { margin: 0; font-size: .9rem; color: var(--muted); }
+.heli-kort b { color: var(--text, inherit); }
+.heli-vouw { border: 0; background: none; color: var(--accent, #C0141F); font: inherit; font-weight: 700; font-size: .9rem; padding: 4px 0; cursor: pointer; justify-self: center; }
+.heli-meer { display: grid; gap: 10px; }
+.heli-meer[hidden] { display: none; }
