@@ -13,6 +13,9 @@ struct MeldkamerView: View {
     @State private var selectedWaarschuwing: Waarschuwing?
     @State private var sporen = HeliSporen()
     @State private var nu = Date.now
+    /// Motorway view around the alert the map flew to (only while zoomed in on it), every minute.
+    @State private var weg = WegBeeldStore()
+    @State private var dichtbij = false
     private var waarschuwingen: WaarschuwingStore { WaarschuwingStore.shared }
 
     /// NL-Alert and Burgernet of the last 24 hours, between the alerts (KNMI is the bar at the top).
@@ -28,6 +31,15 @@ struct MeldkamerView: View {
                                              span: MKCoordinateSpan(latitudeDelta: 0.24, longitudeDelta: 0.42))
 
     private var items: [Melding] { store.filtered(settings) }
+    /// Layer Luchtvaart from /v1/lucht, without what /v1/helikopters already sends (a foreign trauma helicopter).
+    private var luchtLijst: [Helikopter] {
+        let ids = Set(HeliStore.shared.items.map(\.id))
+        return LuchtStore.shared.items.filter { settings.luchtSoorten.contains($0.luchtSoort) && !ids.contains($0.id) }
+    }
+    /// Lifeliners, Zulu's or foreign trauma helicopters for the counter at the top.
+    private func heliTelling(_ soort: String) -> [Helikopter] {
+        (HeliStore.shared.items + luchtLijst.filter(\.isBuitenland)).filter { $0.luchtSoort == soort }
+    }
     private var mapped: [Melding] { items.filter { $0.hasCoordinate } }
     private var layout: (pins: [MapPin], clusters: [PlaatsCluster]) { MapLayout.build(items) }
 
@@ -53,6 +65,13 @@ struct MeldkamerView: View {
     }
 
     // MARK: Map
+
+    /// Hectometre signs, matrix signs, text signs and jams around the alert in focus, only while zoomed in on it.
+    @MapContentBuilder private var snelwegLaag: some MapContent {
+        if focusGuid != nil && dichtbij {
+            SnelwegLaag(beeld: weg.beeld, schaal: 1.4)
+        }
+    }
 
     /// Helicopters in the air, with altitude and speed (the info card of the app), at most 3, right of the alert banner.
     @ViewBuilder private var heliKaarten: some View {
@@ -123,6 +142,7 @@ struct MeldkamerView: View {
                             .annotationTitles(.hidden)
                     }
                 }
+                snelwegLaag
                 // Hospitals and helicopter bases.
                 if settings.laag(.ziekenhuizen) {
                     ForEach(LocatieStore.shared.items) { l in
@@ -154,7 +174,7 @@ struct MeldkamerView: View {
                 }
                 // Defence, coastguard, Marechaussee and the government aircraft.
                 if settings.laag(.helikopters) {
-                    ForEach(LuchtStore.shared.items.filter { settings.luchtSoorten.contains($0.luchtSoort) }) { h in
+                    ForEach(luchtLijst) { h in
                         Annotation(h.naam, coordinate: h.geschat(op: nu), anchor: .center) { HeliMarker(heli: h, size: 34) }
                             .annotationTitles(.hidden)
                     }
@@ -194,6 +214,16 @@ struct MeldkamerView: View {
                 }
             }
             .onDisappear { HeliStore.shared.stop(); LuchtStore.shared.zet(false) }
+            .onMapCameraChange(frequency: .onEnd) { ctx in dichtbij = ctx.region.span.latitudeDelta < 0.08 }
+            .task(id: focusGuid) {
+                weg.wis()
+                guard let g = focusGuid, let m = items.first(where: { $0.guid == g }), m.snelwegRelevant,
+                      let lat = m.lat, let lon = m.lon else { return }
+                while !Task.isCancelled {
+                    await weg.laad(rond: CLLocationCoordinate2D(latitude: lat, longitude: lon), straal: 3000)
+                    try? await Task.sleep(for: .seconds(60))
+                }
+            }
             .task {
                 while !Task.isCancelled {
                     await sporen.refresh(HeliStore.shared.items)
@@ -235,8 +265,8 @@ struct MeldkamerView: View {
                 let telling = { (b: Waarschuwing.Bron) in waarschuwingen.items.filter { $0.bron == b && (!$0.isBeeindigd || ($0.einde ?? $0.start) >= dag) }.count }
                 teller(Image("icon_burgernet"), telling(.burgernet), breed: false)
                 teller(Image("icon_nlalert"), telling(.nlalert), breed: false)
-                ForEach(["trauma", "politie"], id: \.self) { soort in
-                    let list = HeliStore.shared.items.filter { $0.soort == soort }
+                ForEach(["trauma", "politie", "buitenland"], id: \.self) { soort in
+                    let list = heliTelling(soort)
                     if let h = list.first { teller(Image(h.afbeelding), list.count, breed: true) }
                 }
                 Text(L("Laatste 24 uur")).font(AppFont.body(20, .semibold))

@@ -284,7 +284,11 @@ final class AppSettings {
         if let v = source(Key.volgCapcodes.storageKey) as? [String: String] { volgCapcodes = v }
         if let v = source(Key.pushKnmiVooraf.storageKey) as? Bool { pushKnmiVooraf = v }
         if let v = source(Key.pushKnmiOpgeheven.storageKey) as? Bool { pushKnmiOpgeheven = v }
-        if let v = set(.luchtSoorten) { luchtSoorten = v }
+        if let v = set(.luchtSoorten) {
+            // New kind "buitenland" (2.1.0, foreign trauma helicopters): on once for everyone who already chose kinds.
+            luchtSoorten = UserDefaults.standard.bool(forKey: "lucht.buitenland.v1") ? v : v.union(["buitenland"])
+            UserDefaults.standard.set(true, forKey: "lucht.buitenland.v1")
+        }
         if let v = set(.kaartLagen) {
             // New layer "ziekenhuizen" (build 37): on once for everyone who already chose layers.
             var lagen = v.contains("ziekenhuizen") || UserDefaults.standard.bool(forKey: "laag.ziekenhuizen.v1") ? v : v.union(["ziekenhuizen"])

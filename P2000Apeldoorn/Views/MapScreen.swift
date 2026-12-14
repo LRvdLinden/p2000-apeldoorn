@@ -50,6 +50,11 @@ struct MapScreen: View {
     @State private var selectedVerkeer: VerkeerItem?
     @State private var selectedFlitser: Flitser?
     @State private var toonReistijden = false
+    /// Motorway view (hectometre signs, matrix signs, text signs, jams) when zoomed in far, with the traffic layer on.
+    @State private var wegBeeld = WegBeeldStore()
+    @State private var selectedWeg: WegSelectie?
+    /// Heading of the map camera, so the signs stay in line with the road when the map turns.
+    @State private var kaartHeading: Double = 0
     /// Bumped on every camera move while the rain radar is on, so its image follows the map.
     @State private var cameraTeller = 0
     /// Long press on the map: make a helicopter zone or plan a route there.
@@ -90,8 +95,14 @@ struct MapScreen: View {
     }
 
     /// Layer Luchtvaart: only the kinds chosen in the map options.
-    private var heliLijst: [Helikopter] { helis.items.filter { settings.luchtSoorten.contains($0.soort) } }
-    private var luchtLijst: [Helikopter] { lucht.items.filter { settings.luchtSoorten.contains($0.luchtSoort) } }
+    private var heliLijst: [Helikopter] { helis.items.filter { settings.luchtSoorten.contains($0.luchtSoort) } }
+    /// From /v1/lucht; an aircraft that /v1/helikopters also sends (a foreign trauma helicopter) is drawn only once.
+    private var luchtLijst: [Helikopter] {
+        let ids = Set(helis.items.map(\.id))
+        return lucht.items.filter { settings.luchtSoorten.contains($0.luchtSoort) && !ids.contains($0.id) }
+    }
+    /// The pill "Defensie": defence, NAVO, coastguard, Marechaussee and government, not the foreign trauma helicopters.
+    private var defensieLijst: [Helikopter] { luchtLijst.filter { !$0.isBuitenland } }
     private var luchtAan: Bool { settings.laag(.helikopters) && LuchtSoort.meerDanHelis(settings.luchtSoorten) }
     private var heli: Helikopter? { selectedHeli.flatMap { id in helis.items.first { $0.id == id } ?? lucht.items.first { $0.id == id } } }
 
@@ -123,6 +134,7 @@ struct MapScreen: View {
                 gebiedenLaag(ws)
                 kazernesLaag
                 verkeerLaag
+                snelwegLaag
                 ziekenhuizenLaag
                 meldingenLaag((samen.pins, samen.clusters))
                 waarschuwingMarkers(samen.los)
@@ -141,10 +153,14 @@ struct MapScreen: View {
             .overlay {
                 if settings.laag(.buienradar) { RadarOverlay(proxy: proxy, camera: cameraTeller) }
             }
-            .onMapCameraChange(frequency: .continuous) { _ in
+            .onMapCameraChange(frequency: .continuous) { ctx in
                 if settings.laag(.buienradar) { cameraTeller &+= 1 }
+                if wegBBox != nil, !wegBeeld.beeld.isLeeg, abs(ctx.camera.heading - kaartHeading) > 0.5 { kaartHeading = ctx.camera.heading }
             }
-            .onMapCameraChange(frequency: .onEnd) { ctx in zicht = ctx.region }
+            .onMapCameraChange(frequency: .onEnd) { ctx in
+                zicht = ctx.region
+                kaartHeading = ctx.camera.heading
+            }
             #if !os(tvOS)
             .simultaneousGesture(
                 LongPressGesture(minimumDuration: 0.6)
@@ -194,6 +210,18 @@ struct MapScreen: View {
             }
             .sheet(item: $selectedVerkeer) { item in
                 ScrollView { VerkeerDetail(item: item) }
+                    .presentationDetents([.height(320), .large])
+            }
+            // Motorway view: every minute while zoomed in far (and again after moving the map).
+            .task(id: wegBBox) {
+                guard let b = wegBBox else { wegBeeld.wis(); return }
+                while !Task.isCancelled {
+                    await wegBeeld.laad(bbox: b)
+                    try? await Task.sleep(for: .seconds(60))
+                }
+            }
+            .sheet(item: $selectedWeg) { s in
+                ScrollView { WegInfoView(selectie: s, bijgewerkt: wegBeeld.beeld.bijgewerkt) }
                     .presentationDetents([.height(320), .large])
             }
             .sheet(item: $selectedFlitser) { f in
@@ -433,6 +461,19 @@ struct MapScreen: View {
         }
     }
 
+    /// Area of the motorway view: only with the traffic layer on and zoomed in far (latitude span below 0.03).
+    private var wegBBox: String? { settings.laag(.verkeer) ? WegBeeldStore.bbox(voor: zicht) : nil }
+
+    /// Hectometre signs, matrix signs, text signs and jams on the motorway (contract: only when zoomed in far).
+    @MapContentBuilder private var snelwegLaag: some MapContent {
+        if wegBBox != nil {
+            SnelwegLaag(beeld: wegBeeld.beeld, heading: kaartHeading) { s in
+                withAnimation { selected = nil; selectedHeli = nil; selectedKazerne = nil; selectedLocatie = nil }
+                selectedWeg = s
+            }
+        }
+    }
+
     /// Traffic from the NDW: the route of closures, roadworks and jams as a line, every item as an icon; fixed speed cameras.
     @MapContentBuilder private var verkeerLaag: some MapContent {
         if settings.laag(.verkeer) {
@@ -642,12 +683,12 @@ struct MapScreen: View {
                         }
                     }
                     // Pill for the layer Defensie en overheid: only while the layer is on and something is flying.
-                    if settings.laag(.helikopters), let eerste = luchtLijst.first {
-                        chip(on: true, color: Color(hex: 0x586A33), label: "\(L("Defensie")): \(luchtLijst.count)") {
-                            naarHelis(luchtLijst)
+                    if settings.laag(.helikopters), let eerste = defensieLijst.first {
+                        chip(on: true, color: Color(hex: 0x586A33), label: "\(L("Defensie")): \(defensieLijst.count)") {
+                            naarHelis(defensieLijst)
                         } content: {
                             Image(eerste.afbeelding).resizable().scaledToFit().frame(width: 28, height: 14)
-                            Text("\(luchtLijst.count)")
+                            Text("\(defensieLijst.count)")
                         }
                     }
                     ForEach(heliSoorten, id: \.soort) { g in
@@ -690,11 +731,11 @@ struct MapScreen: View {
     }
 
     private struct HeliSoort { let soort: String; let naam: String; let color: Color; let items: [Helikopter] }
-    /// Lifeliners and police helicopters in the air, one chip per type.
+    /// Lifeliners, police helicopters and foreign trauma helicopters in the air, one chip per type.
     private var heliSoorten: [HeliSoort] {
-        let lucht = heliLijst
-        return [("trauma", "Lifeliner"), ("politie", "Zulu")].compactMap { soort, naam in
-            let items = lucht.filter { $0.soort == soort }
+        let lucht = heliLijst + luchtLijst.filter(\.isBuitenland)
+        return [("trauma", "Lifeliner"), ("politie", "Zulu"), ("buitenland", L("Buitenlandse traumaheli"))].compactMap { soort, naam in
+            let items = lucht.filter { $0.luchtSoort == soort }
             return items.isEmpty ? nil : HeliSoort(soort: soort, naam: naam, color: items[0].color, items: items)
         }
     }
@@ -773,7 +814,7 @@ struct KaartLagenView: View {
                             }
                         }
                     } footer: {
-                        Text(L("Kies welke helikopters en vliegtuigen je ziet: Lifeliner, Zulu, Defensie, Kustwacht, Marechaussee en het regeringsvliegtuig."))
+                        Text(L("Kies welke helikopters en vliegtuigen je ziet: Lifeliner, Zulu, buitenlandse traumaheli's, Defensie, Kustwacht, Marechaussee en het regeringsvliegtuig."))
                     }
                 }
                 if settings.laag(.helikopters) {
@@ -1087,12 +1128,14 @@ struct LuchtKeuzeView: View {
             }
             Section {
                 Button(L("Alles tonen")) { settings.luchtSoorten = Set(LuchtSoort.alle.map(\.id)) }
-                Button(L("Alleen Lifeliner en Zulu")) { settings.luchtSoorten = LuchtSoort.standaard }
+                Button(L("Alleen traumaheli's en Zulu")) { settings.luchtSoorten = LuchtSoort.standaard }
             }
         }
         .navigationTitle(L("Toestellen op de kaart"))
         .task {
-            let alle = ((try? await P2000API.shared.helikopters()) ?? []) + ((try? await P2000API.shared.lucht()) ?? [])
+            let helis = (try? await P2000API.shared.helikopters()) ?? []
+            let ids = Set(helis.map(\.id))
+            let alle = helis + ((try? await P2000API.shared.lucht()) ?? []).filter { !ids.contains($0.id) }
             inDeLucht = Dictionary(grouping: alle.filter { !$0.opGrond }, by: \.luchtSoort).mapValues(\.count)
         }
     }

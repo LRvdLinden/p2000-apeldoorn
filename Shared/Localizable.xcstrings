@@ -17119,6 +17119,414 @@
           }
         }
       }
+    },
+    "%lld km/u (advies)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld km/h (advisory)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld km/u (advies)"
+          }
+        }
+      }
+    },
+    "Alleen traumaheli's en Zulu": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only trauma helicopters and Zulu"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alleen traumaheli's en Zulu"
+          }
+        }
+      }
+    },
+    "Bijgewerkt %@ · Rijkswaterstaat via NDW": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updated %@ · Rijkswaterstaat via NDW"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bijgewerkt %@ · Rijkswaterstaat via NDW"
+          }
+        }
+      }
+    },
+    "Bron: Rijkswaterstaat via NDW.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source: Rijkswaterstaat via NDW."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bron: Rijkswaterstaat via NDW."
+          }
+        }
+      }
+    },
+    "Buitenlandse traumaheli": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foreign trauma helicopter"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buitenlandse traumaheli"
+          }
+        }
+      }
+    },
+    "File %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traffic jam %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File %@"
+          }
+        }
+      }
+    },
+    "Kies welke helikopters en vliegtuigen je ziet: Lifeliner, Zulu, buitenlandse traumaheli's, Defensie, Kustwacht, Marechaussee en het regeringsvliegtuig.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose which helicopters and aircraft you see: Lifeliner, Zulu, foreign trauma helicopters, Defence, Coastguard, Royal Marechaussee and the government aircraft."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kies welke helikopters en vliegtuigen je ziet: Lifeliner, Zulu, buitenlandse traumaheli's, Defensie, Kustwacht, Marechaussee en het regeringsvliegtuig."
+          }
+        }
+      }
+    },
+    "Matrixbord": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matrix sign"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matrixbord"
+          }
+        }
+      }
+    },
+    "Matrixbord %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matrix sign %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matrixbord %@"
+          }
+        }
+      }
+    },
+    "Op de snelweg": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the motorway"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Op de snelweg"
+          }
+        }
+      }
+    },
+    "Rijstrook %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lane %lld"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rijstrook %lld"
+          }
+        }
+      }
+    },
+    "Tekstbord": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text sign"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tekstbord"
+          }
+        }
+      }
+    },
+    "einde beperking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "end of restriction"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "einde beperking"
+          }
+        }
+      }
+    },
+    "geen beeld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "no image"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "geen beeld"
+          }
+        }
+      }
+    },
+    "gem. %lld km/u": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "avg. %lld km/h"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "gem. %lld km/u"
+          }
+        }
+      }
+    },
+    "langzaam rijdend verkeer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "slow-moving traffic"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "langzaam rijdend verkeer"
+          }
+        }
+      }
+    },
+    "rijstrook %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "lane %lld"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "rijstrook %lld"
+          }
+        }
+      }
+    },
+    "rijstrook %lld t/m %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "lanes %lld to %lld"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "rijstrook %lld t/m %lld"
+          }
+        }
+      }
+    },
+    "rijstrook dicht": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "lane closed"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "rijstrook dicht"
+          }
+        }
+      }
+    },
+    "rijstrook dicht verderop, ga naar links": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "lane closed ahead, move left"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "rijstrook dicht verderop, ga naar links"
+          }
+        }
+      }
+    },
+    "rijstrook dicht verderop, ga naar rechts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "lane closed ahead, move right"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "rijstrook dicht verderop, ga naar rechts"
+          }
+        }
+      }
+    },
+    "rijstrook open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "lane open"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "rijstrook open"
+          }
+        }
+      }
+    },
+    "snelheid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "speed"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "snelheid"
+          }
+        }
+      }
+    },
+    "stilstaand verkeer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "stationary traffic"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "stilstaand verkeer"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

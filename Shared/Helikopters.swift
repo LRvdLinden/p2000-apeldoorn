@@ -72,6 +72,8 @@ struct Helikopter: Decodable, Identifiable, Hashable, Sendable {
 
     /// Side-view drawing per type: Lifeliner EC135 (yellow), police EC135, police AW139 (Zulu 24–26).
     var afbeelding: String {
+        // Foreign trauma helicopter: only the two known drawings, the yellow one for anything else.
+        if isBuitenland { return icoon == "trauma_rood" ? "lucht_trauma_rood" : "lucht_trauma_geel" }
         if let icoon { return "lucht_" + icoon }
         if isTrauma { return "heli_lifeliner_ec135" }
         let t = (type ?? "").uppercased()
@@ -86,14 +88,18 @@ struct Helikopter: Decodable, Identifiable, Hashable, Sendable {
         return h > 180 && h < 360
     }
     var isTrauma: Bool { soort == "trauma" }
+    /// Foreign trauma helicopter (ADAC, DRF, Belgian MUG helicopter) above or near the Netherlands.
+    var isBuitenland: Bool { soort == "buitenland" }
     /// Defence, coastguard, Marechaussee or the government aircraft (own map layer).
-    var isLucht: Bool { icoon != nil }
+    var isLucht: Bool { icoon != nil && !isBuitenland }
     var color: Color {
+        if isBuitenland { return Dienst.traumaheli.color }
         if isLucht { return Color(hex: 0x586A33) }
         return HeliWeergave.kleur(id: id, soort: soort) ?? (isTrauma ? Dienst.traumaheli.color : Dienst.politie.color)
     }
     var soortLabel: String {
         if medic { return L("Ambulancehelikopter") }
+        if isBuitenland { return L("Buitenlandse traumaheli") }
         if isLucht {
             switch soort {
             case "kustwacht": return L("Kustwacht")
@@ -271,10 +277,14 @@ struct LuchtSoort: Identifiable, Hashable {
     let titel: String
     let afbeelding: String
 
-    static let standaard: Set<String> = ["trauma", "politie"]
+    /// On by default: Lifeliner, Zulu and the foreign trauma helicopters.
+    static let standaard: Set<String> = ["trauma", "politie", "buitenland"]
+    /// The kinds that come with /v1/helikopters; everything else needs /v1/lucht.
+    static let helis: Set<String> = ["trauma", "politie"]
     static var alle: [LuchtSoort] {
         [LuchtSoort(id: "trauma", titel: "Lifeliner", afbeelding: "heli_lifeliner_ec135"),
          LuchtSoort(id: "politie", titel: L("Zulu (politie)"), afbeelding: "heli_politie_ec135"),
+         LuchtSoort(id: "buitenland", titel: L("Buitenlandse traumaheli"), afbeelding: "lucht_trauma_geel"),
          LuchtSoort(id: "chinook", titel: "Chinook", afbeelding: "lucht_chinook"),
          LuchtSoort(id: "apache", titel: "Apache", afbeelding: "lucht_apache"),
          LuchtSoort(id: "cougar", titel: "Cougar", afbeelding: "lucht_cougar"),
@@ -297,13 +307,14 @@ struct LuchtSoort: Identifiable, Hashable {
          LuchtSoort(id: "kmar", titel: L("Koninklijke Marechaussee"), afbeelding: "lucht_kmar"),
          LuchtSoort(id: "phgov", titel: L("Regeringsvliegtuig PH-GOV"), afbeelding: "lucht_phgov")]
     }
-    /// True when something other than Lifeliner and Zulu is chosen (then the defence and government aircraft are fetched).
-    static func meerDanHelis(_ keuze: Set<String>) -> Bool { !keuze.subtracting(standaard).isEmpty }
+    /// True when something other than Lifeliner and Zulu is chosen (then /v1/lucht is fetched: defence, government
+    /// and the foreign trauma helicopters).
+    static func meerDanHelis(_ keuze: Set<String>) -> Bool { !keuze.subtracting(helis).isEmpty }
 }
 
 extension Helikopter {
     /// The kind this aircraft counts as in the list of choices.
-    var luchtSoort: String { icoon ?? soort }
+    var luchtSoort: String { isBuitenland ? "buitenland" : (icoon ?? soort) }
 }
 
 /// Polls the defence and government aircraft every 15 seconds, only while the layer Luchtvaart shows any of them.

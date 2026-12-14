@@ -41,6 +41,11 @@ struct MeldingDetailView: View {
     /// Route of the alert's helicopter this flight (worker trail), drawn behind the live marker.
     @State private var heliSpoor = HeliSpoorStore()
     @State private var nu = Date.now
+    /// Motorway view (hectometre signs, matrix signs, text signs, jams) around the alert, every minute.
+    @State private var weg = WegBeeldStore()
+    @State private var wegSelectie: WegSelectie?
+    /// Heading of the map camera, so the signs stay in line with the road when the map turns.
+    @State private var kaartHeading: Double = 0
     private var heliRelevant: Bool { HeliKoppeling.relevant(melding) }
     /// The Lifeliner/Zulu of this alert, live (nil when not in the air or not seen).
     private var liveHeli: Helikopter? { heliRelevant ? HeliKoppeling.heli(voor: melding, in: helis.items) : nil }
@@ -89,6 +94,11 @@ struct MeldingDetailView: View {
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
+        .sheet(item: $wegSelectie) { s in
+            ScrollView { WegInfoView(selectie: s, bijgewerkt: weg.beeld.bijgewerkt) }
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
         .sheet(item: $lijstFilter) { f in
             NavigationStack {
                 MeldingenLijstView(filter: f)
@@ -123,6 +133,14 @@ struct MeldingDetailView: View {
             if !kazerneRoutes.isEmpty || liveHeli != nil, !drieD, !opMij { withAnimation(.easeInOut(duration: 0.6)) { position = .rect(routeRect) } }
         }
         .task(id: melding.guid) { await loadWeather() }
+        .task(id: melding.guid) {
+            weg.wis()
+            guard melding.snelwegRelevant else { return }
+            while !Task.isCancelled {
+                await weg.laad(rond: coordinate, straal: 3000)
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
         .onAppear { if heliRelevant { helis.start() } }
         .onDisappear { if heliRelevant { helis.stop() }; heliSpoor.volg(nil) }
         .onChange(of: liveHeli?.id, initial: true) { _, id in heliSpoor.volg(id) }
@@ -230,6 +248,7 @@ struct MeldingDetailView: View {
 
     private var mapHeader: some View {
         Map(position: $position) {
+            SnelwegLaag(beeld: weg.beeld, heading: kaartHeading) { wegSelectie = $0 }
             kazerneLaag
             heliLaag
             Annotation(melding.title, coordinate: coordinate, anchor: .center) {
@@ -241,6 +260,10 @@ struct MeldingDetailView: View {
         .mapStyle(MapStyleSetting.style(for: settings, pointsOfInterest: true))
         .kaartThema()
         .mapControls { MapCompass() }
+        .onMapCameraChange(frequency: .continuous) { ctx in
+            if !weg.beeld.isLeeg, abs(ctx.camera.heading - kaartHeading) > 0.5 { kaartHeading = ctx.camera.heading }
+        }
+        .onMapCameraChange(frequency: .onEnd) { ctx in kaartHeading = ctx.camera.heading }
         .safeAreaPadding(.top, topSafeArea + 66)
         .overlay(alignment: .top) {
             DetailTopBar(titel: melding.plaatsNaam, subtitel: melding.straatTekst, showsBack: showsBack, isBewaard: isBewaard,

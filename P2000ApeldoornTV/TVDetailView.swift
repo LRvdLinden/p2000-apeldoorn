@@ -10,6 +10,8 @@ struct TVDetailView: View {
     @State private var routes: [KazerneRoute] = []
     @State private var helis = HeliStore.shared
     @State private var heliSpoor = HeliSpoorStore()
+    /// Motorway view around the alert (hectometre signs, matrix signs, text signs, jams), every minute.
+    @State private var weg = WegBeeldStore()
     /// The Lifeliner/Zulu named in the alert, live.
     private var liveHeli: Helikopter? { HeliKoppeling.relevant(melding) ? HeliKoppeling.heli(voor: melding, in: helis.items) : nil }
 
@@ -41,6 +43,7 @@ struct TVDetailView: View {
                             Annotation(h.naam, coordinate: h.geschat(), anchor: .center) { HeliMarker(heli: h, size: 34) }
                                 .annotationTitles(.hidden)
                         }
+                        SnelwegLaag(beeld: weg.beeld, schaal: 1.5)
                         Annotation("", coordinate: coord, anchor: .center) { TVMarker(melding: melding, highlighted: true) }
                     }
                     .id("\(routes.count)-\(liveHeli?.id ?? "")")
@@ -67,6 +70,7 @@ struct TVDetailView: View {
                     infoRow("clock", "\(melding.datum.formatted(date: .complete, time: .standard)) · \(melding.agoText)")
                     TVInzetBlok(melding: melding)
                     if HeliKoppeling.relevant(melding) { heliBlok }
+                    if !weg.beeld.isLeeg { WegBeeldLijst(beeld: weg.beeld).padding(.top, 6) }
                     if let w = weather { weatherBlock(w) }
                     if !melding.eenheden.isEmpty {
                         section(Lf("Capcodes (%lld)", melding.eenheden.count))
@@ -100,6 +104,13 @@ struct TVDetailView: View {
         .onAppear { if HeliKoppeling.relevant(melding) { helis.start() } }
         .onDisappear { if HeliKoppeling.relevant(melding) { helis.stop() }; heliSpoor.volg(nil) }
         .onChange(of: liveHeli?.id, initial: true) { _, id in heliSpoor.volg(id) }
+        .task {
+            guard melding.snelwegRelevant, let lat = melding.lat, let lon = melding.lon else { return }
+            while !Task.isCancelled {
+                await weg.laad(rond: CLLocationCoordinate2D(latitude: lat, longitude: lon), straal: 3000)
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
         .task {
             settings.markRead(melding)
             MeldingStore.shared.registerView(melding)
