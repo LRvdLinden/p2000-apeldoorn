@@ -18,13 +18,16 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   deploy:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Teksten en APK
         run: |
           mkdir -p website/data && cp worker/content/*.json website/data/
@@ -62,14 +65,48 @@ jobs:
           FTP_PASSWORD: ${{ secrets.AALERTS_FTP_PASSWORD || secrets.FTP_PASSWORD }}
           FTP_DIR: ${{ secrets.AALERTS_FTP_DIR || secrets.FTP_DIR }}
           FTP_PORT: ${{ secrets.AALERTS_FTP_PORT || secrets.FTP_PORT }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           source tools/ftp.sh
           ftp_connect
           T="$FTP_TARGET"
           [ "$T" != "." ] && { ftp_run "mkdir -p -f \"$T\"" >/dev/null 2>&1 || true; }
-          ftp_run "mirror -R --parallel=2 --exclude-glob .DS_Store --exclude-glob .git* ./website/ \"$T\"" >/dev/null 2>&1 \
-            || { echo "::error::Uploaden naar de FTP-server mislukt."; exit 1; }
+          # Alleen wat veranderd is sinds de vorige geslaagde upload (markering .deploy-sha op de server): de hosting
+          # is traag, een volledige mirror (alle bestanden opnieuw) haalt de tijdslimiet niet meer.
+          vorige=""
+          ftp_run "get \"$T/.deploy-sha\" -o /tmp/deploy-sha" >/dev/null 2>&1 && vorige=$(tr -cd '0-9a-f' < /tmp/deploy-sha) || true
+          if [ -z "$vorige" ]; then
+            # Nog geen markering: de commit van de laatste geslaagde run van deze workflow.
+            vorige=$(GH_TOKEN="$GH_TOKEN" gh api "repos/$GITHUB_REPOSITORY/actions/workflows/website-deploy.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].head_sha' 2>/dev/null || true)
+          fi
+          if [ -n "$vorige" ] && git cat-file -e "$vorige^{commit}" 2>/dev/null; then
+            git diff --name-only --diff-filter=AMR "$vorige" HEAD -- website/ | sed 's#^website/##' > /tmp/lijst.txt
+            # Gegenereerde bestanden altijd mee (klein): teksten, Android-pagina, sleutel.
+            ( cd website && ls data/*.json 2>/dev/null; ls downloads/android.json android/index.html 2>/dev/null; ls _private/sleutel.php 2>/dev/null ) >> /tmp/lijst.txt
+            sort -u /tmp/lijst.txt | grep -v '^$' > /tmp/lijst2.txt || true
+            echo "::notice::Vorige upload $vorige: $(wc -l < /tmp/lijst2.txt) bestanden uploaden."
+            cmds=""
+            while IFS= read -r f; do
+              [ -f "website/$f" ] || continue
+              d=$(dirname "$f")
+              [ "$d" != "." ] && cmds="$cmds mkdir -p -f \"$T/$d\";"
+              cmds="$cmds put \"website/$f\" -o \"$T/$f\";"
+            done < /tmp/lijst2.txt
+            if [ -n "$cmds" ]; then
+              ok=""
+              for poging in 1 2 3; do ftp_run "$cmds" >/dev/null 2>&1 && { ok=1; break; }; echo "::warning::Upload poging $poging mislukt, opnieuw."; sleep 10; done
+              [ -n "$ok" ] || { echo "::error::Uploaden naar de FTP-server mislukt."; exit 1; }
+            fi
+            # APK alleen als de grootte anders is.
+            ftp_run "mirror -R --ignore-time --only-newer --include-glob A-Alerts.apk ./website/downloads/ \"$T/downloads\"" >/dev/null 2>&1 || echo "::warning::APK niet bijgewerkt"
+          else
+            echo "::notice::Geen bruikbare vorige upload: alles uploaden."
+            ftp_run "mirror -R --parallel=2 --exclude-glob .DS_Store --exclude-glob .git* ./website/ \"$T\"" >/dev/null 2>&1 \
+              || { echo "::error::Uploaden naar de FTP-server mislukt."; exit 1; }
+          fi
+          echo "$GITHUB_SHA" > /tmp/deploy-sha-nieuw
+          ftp_run "put /tmp/deploy-sha-nieuw -o \"$T/.deploy-sha\"" >/dev/null 2>&1 || echo "::warning::Markering niet geschreven"
           echo "::notice::Website geüpload."
       - name: Controleren of a-alerts.nl de nieuwe versie toont
         if: steps.check.outputs.skip != '1' && success()

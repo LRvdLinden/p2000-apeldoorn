@@ -1,5 +1,11 @@
 # Changelog
 
+## Snelwegbeeld en buitenlandse traumaheli, 2.1.0 (128) (14-12-2026)
+- **Snelwegbeeld (iOS, Mac, Apple TV, Android, website, meldkamer):** bij een melding op of naast een snelweg, en op de grote kaart bij ver inzoomen (met de laag Verkeer), hectometerbordjes (groen, wegnummer, km, Li/Re) die met de weg meedraaien, het matrixbord per rijstrook aan de buitenkant (snelheid, rood kruis, pijl), tekstborden (DRIP: tekst of het echte beeld van het bord) en de file als rode of oranje lijn op de rijbaan. Uit NDW Matrixsignaalinformatie, DRIP en de snelheden, via de verkeersdienst en `GET /v1/verkeer/weg` (token). Als alles voorbij is blijft alleen de melding staan.
+- **Luchtvaart:** nieuwe soort `buitenland` (buitenlandse traumaheli): Duitse Christoph-helikopters (geel `trauma_geel`, rood `trauma_rood`) en Belgische MUG-heli's zodra ze Nederland in vliegen; standaard aan. Vloot aangevuld (Lifeliner-registraties, Medic 01 PH-HOW, Kustwacht, Defensie op registratie).
+- **Website:** deploy uploadt alleen nog wat veranderd is sinds de vorige upload (de hosting is te traag voor een volledige mirror).
+- Versie 2.1.0, build 128, Android 2.1.0.
+
 ## Aantallen op de kaart, 2.0.10 (127) (12-12-2026)
 - **Kaart (iOS, Mac):** de diensten-pills telden alle meldingen met een plek in de periode, ook die door je filter (plaatsen, straal, prioriteit, verborgen soorten) niet op de kaart staan. Nu dezelfde filter als de kaart (`matchesList`). Website: alleen meldingen met een plek. Android: pills telden ook meldingen zonder straat, die de Android-kaart niet toont; nu alleen wat op de kaart staat.
 - Versie 2.0.10, build 127, Android 2.0.10.
