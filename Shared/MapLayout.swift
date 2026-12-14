@@ -83,7 +83,7 @@ enum Uitwaaier {
             let k = min(past, n - uit.count)
             for j in 0..<k {
                 let a = 2 * Double.pi * Double(j) / Double(k) + Double(ring) * 0.26
-                uit.append(CGPoint(x: r * cos(a), y: r * sin(a)))
+                uit.append(CGPoint(x: r * CGFloat(cos(a)), y: r * CGFloat(sin(a))))
             }
             ring += 1
         }
