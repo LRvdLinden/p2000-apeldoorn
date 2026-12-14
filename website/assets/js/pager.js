@@ -10,7 +10,7 @@ import {
   heliGenoemd, heliNaam, heliRelevant, heliVoor, heliImg, vliegtWest, fetchSpoor, fetchSpoorVol, inzetVoor, inzetVan, inzetTekst, fetchVerloop, fetchPost, fetchApp, fetchPand, pandTekst, inDeLucht, inzetEenheden, fetchVluchten, fetchHeliStatus, meldToestel, spoorOverlay, vluchtTekst, heliLaag, geschat, fetchLocaties, locatieAnnotation, locatieSoort, locatieIcon, voorspellingTekst, voorspellingOverlay, afspeelPunt,
   fetchVerkeer, fetchWeerNL, weerNLOverlays, weerNLLabel, verkeerOverlay, verkeerAnnotation, flitserAnnotation, verkeerHTML,
   CODES, isOpgeheven, isKind, isVnog, wShareUrl, mShareUrl, routeLinks, weergave, zetWeergave, kaartKleur, volgKaartKleur, isGrootIncident, radarLaag, meldingFeedback, reistijdenHTML,
-  fetchWegBeeld, wegBeeldLaag, wegLeeg, wegDichtBij, toonWegInfo, wegKijkvak, wegInfoHTML, wegInfoTitel } from "./aalerts.js?v=91";
+  fetchWegBeeld, wegBeeldLaag, wegLeeg, wegDichtBij, toonWegInfo, wegKijkvak, wegInfoHTML, wegInfoTitel } from "./aalerts.js?v=92";
 
 const $ = (id) => document.getElementById(id);
 trackVisit();

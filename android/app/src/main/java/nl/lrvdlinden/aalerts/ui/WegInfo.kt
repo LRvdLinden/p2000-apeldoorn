@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -30,7 +31,7 @@ fun rememberWegBeeld(lat: Double?, lon: Double?, aan: Boolean = true, r: Int = 3
     LaunchedEffect(lat, lon, aan) {
         if (!aan || lat == null || lon == null) { w = null; return@LaunchedEffect }
         while (true) {
-            Api.verkeerWeg(lat, lon, r)?.let { w = it.takeIf { b -> !b.isLeeg } }
+            Api.verkeerWeg(lat, lon, r)?.let { laadDripPlaatjes(it); w = it.takeIf { b -> !b.isLeeg } }
             delay(60_000)
         }
     }
@@ -47,7 +48,10 @@ fun WegInfoKaart(k: WegKeuze, modifier: Modifier = Modifier, onClose: () -> Unit
                     is WegKeuze.Tekst -> {
                         Text(k.titel, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.padding(end = 24.dp))
                         Column(Modifier.background(Color.Black, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 6.dp)) {
-                            k.t.regels.forEach { Text(it, color = Color(0xFFFFB000), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+                            val plaatje = dripPlaatje(k.t)
+                            if (plaatje != null) androidx.compose.foundation.Image(plaatje.asImageBitmap(), tr("Tekstbord", "Text sign"), Modifier.width(192.dp),
+                                contentScale = androidx.compose.ui.layout.ContentScale.FillWidth, filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
+                            else k.t.regels.forEach { Text(it, color = Color(0xFFFFB000), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
                         }
                         if (k.tijd.isNotBlank()) Text(k.tijd, color = Muted, fontSize = 12.sp)
                     }

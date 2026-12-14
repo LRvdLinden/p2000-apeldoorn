@@ -10,7 +10,7 @@ import {
   heliLaag, fetchSpoor, spoorOverlay, geschat, fetchLocaties, locatieAnnotation, voorspellingOverlay, voorspellingTekst, heliImg, heliInfo, vliegtWest, heliVoor, heliRelevant, kazernes, kazerneAnnotation, kazerneRoutes, werkgebiedLijnen, radarLaag,
   kaartKleur, volgKaartKleur, fetchVerkeer, verkeerOverlay, verkeerAnnotation, flitserAnnotation,
   reistijdenHTML, isBuitenland, luchtSoort, fetchWegBeeld, wegBeeldLaag, toonWegInfo, wegKijkvak,
-} from "./aalerts.js?v=91";
+} from "./aalerts.js?v=92";
 
 const $ = (id) => document.getElementById(id);
 trackVisit();

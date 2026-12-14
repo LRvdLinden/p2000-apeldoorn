@@ -467,9 +467,10 @@ private fun wegOnderdelen(w: nl.lrvdlinden.aalerts.data.WegBeeld): List<WegOnder
         uit += WegOnderdeel("wm:$i", nl.lrvdlinden.aalerts.data.WegKeuze.Matrix(m, tijd), m.lat, m.lon, wegRotatie(m.richting), m.isLinks,
             "m${m.id}${m.rijstroken.joinToString("") { "${it.nr}${it.beeld}${it.waarde}${it.rood}${it.pijl}" }}", bitmap = { d: Float -> paalBitmap(null, m, m.isLinks, d) })
     }
-    w.tekstborden.filter { it.regels.isNotEmpty() }.forEachIndexed { i, t ->
+    // A sign with only a picture shows once that picture is loaded (dripPlaatje).
+    w.tekstborden.filter { it.regels.isNotEmpty() || dripPlaatje(it) != null }.forEachIndexed { i, t ->
         uit += WegOnderdeel("wt:$i", nl.lrvdlinden.aalerts.data.WegKeuze.Tekst(t, tijd), t.lat, t.lon, wegRotatie(t.richting), t.isLinks,
-            "t${t.regels.joinToString("|")}${t.isLinks}", bitmap = { d: Float -> dripBitmap(t, t.isLinks, d) })
+            "t${t.regels.joinToString("|")}${t.afbeelding.takeIf { t.regels.isEmpty() } ?: ""}${t.isLinks}", bitmap = { d: Float -> dripBitmap(t, t.isLinks, d) })
     }
     return uit
 }

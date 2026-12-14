@@ -109,7 +109,7 @@ export function behoudLuchtvaart(nieuw, oud, now = Date.now()) {
 }
 export async function fetchLuchtvaart({ alles = false } = {}) {
   const keuze = luchtKeuze();
-  const metLucht = alles || [...keuze].some((k) => k !== "trauma" && k !== "politie");
+  const metLucht = alles || [...keuze].some((k) => k !== "trauma" && k !== "politie" && k !== "buitenland");
   const [h, l] = await Promise.all([fetchHelikopters(), metLucht ? fetchLucht() : Promise.resolve([])]);
   luchtLast.helis = behoudLuchtvaart(h, luchtLast.helis);
   if (metLucht) luchtLast.lucht = behoudLuchtvaart(l, luchtLast.lucht);
@@ -812,11 +812,22 @@ export async function fetchWegBeeld(q) {
     return data;
   } catch { return null; }
 }
+/** A text sign shows its lines, or (most of them) only its picture: https://api.a-alerts.nl/v1/verkeer/drip/<id>.png?v=… */
+const heeftTekst = (t) => (t.regels || []).length > 0 || Boolean(t.afbeelding);
+const dripSrc = (u) => (String(u).startsWith("/") ? API + u : String(u));
+/** Black DRIP panel: amber lines, or the picture of the sign when there are no lines. */
+function dripHTML(t, groot = false) {
+  if (!(t.regels || []).length && t.afbeelding) {
+    const b = groot ? 192 : 54;
+    return `<div class="weg-drip weg-drip-img"><img src="${esc(dripSrc(t.afbeelding))}" alt="Tekstbord" width="${b}" height="${Math.round(b * 2 / 3)}"></div>`;
+  }
+  return `<div class="weg-drip">${(t.regels || []).slice(0, groot ? 8 : 4).map((r) => `<span>${esc(r)}</span>`).join("")}</div>`;
+}
 const wegKm = (km) => (Number(km) || 0).toFixed(1).replace(".", ",");
 const isLi = (z) => String(z || "").toLowerCase().startsWith("l");
 /** Nothing active (any more): no posts, no matrix sign with a picture, no text, no jam. */
 export const wegLeeg = (w) => !w || (!(w.palen || []).length && !(w.matrix || []).some((m) => (m.rijstroken || []).some((r) => r.beeld !== "leeg"))
-  && !(w.tekstborden || []).some((t) => (t.regels || []).length) && !(w.file || []).some((f) => (f.lijn || []).length > 1));
+  && !(w.tekstborden || []).some(heeftTekst) && !(w.file || []).some((f) => (f.lijn || []).length > 1));
 /** Is something of the motorway within [km] of this spot (alert within 300 m of a motorway)? */
 export function wegDichtBij(w, lat, lon, km = 0.3) {
   if (!w) return false;
@@ -893,7 +904,7 @@ export function wegKeuzeTekst(k) {
   }
   if (k.soort === "tekst") {
     const t = k.item;
-    return { titel: `Tekstbord${t.weg ? ` ${t.weg}` : ""}${t.zijde ? ` ${t.zijde}` : ""}${t.km != null ? ` ${wegKm(t.km)}` : ""}`, drip: t.regels || [], regels: [k.tijd].filter(Boolean), afbeelding: t.afbeelding };
+    return { titel: `Tekstbord${t.weg ? ` ${t.weg}` : ""}${t.zijde ? ` ${t.zijde}` : ""}${t.km != null ? ` ${wegKm(t.km)}` : ""}`, drip: t.regels || [], bord: t, regels: [k.tijd].filter(Boolean), afbeelding: t.afbeelding };
   }
   if (k.soort === "file") {
     const f = k.item;
@@ -907,7 +918,7 @@ export function wegKeuzeTekst(k) {
 /** Body of the info about a tapped sign or jam (without the title). */
 export function wegInfoHTML(k) {
   const t = wegKeuzeTekst(k);
-  return `${t.drip ? `<div class="weg-drip">${t.drip.map((r) => `<span>${esc(r)}</span>`).join("")}</div>` : ""}
+  return `${t.bord ? dripHTML(t.bord, true) : ""}
     ${t.regels.map((r) => `<small>${esc(r)}</small>`).join("")}
     <small class="weg-bron">Bron: Rijkswaterstaat via NDW</small>`;
 }
@@ -988,9 +999,9 @@ export function wegBeeldLaag(mk, map, { onSelect } = {}) {
         const links = isLi(m.zijde);
         anns.push(bord(m.lat, m.lon, m.richting, links, links ? matrixSVG(m) + `<i class="weg-paaltje"></i>` : `<i class="weg-paaltje"></i>` + matrixSVG(m), { soort: "matrix", item: m, tijd }));
       }
-      for (const t of (w.tekstborden || []).filter((x) => (x.regels || []).length)) {
+      for (const t of (w.tekstborden || []).filter(heeftTekst)) {
         const links = isLi(t.zijde);
-        const drip = `<div class="weg-drip">${t.regels.slice(0, 4).map((r) => `<span>${esc(r)}</span>`).join("")}</div>`;
+        const drip = dripHTML(t);
         anns.push(bord(t.lat, t.lon, t.richting, links, links ? drip + `<i class="weg-paaltje"></i>` : `<i class="weg-paaltje"></i>` + drip, { soort: "tekst", item: t, tijd }));
       }
       if (ovs.length) map.addOverlays(ovs);

@@ -144,7 +144,7 @@ fun MapScreen(nav: Nav) {
         val v = wegVak ?: run { wegBeeld = null; wegKeuze = null; return@LaunchedEffect }
         delay(400)
         while (true) {
-            Api.verkeerWeg(v[1], v[2], v[3], v[4])?.let { wegBeeld = it.takeIf { b -> !b.isLeeg } }
+            Api.verkeerWeg(v[1], v[2], v[3], v[4])?.let { laadDripPlaatjes(it); wegBeeld = it.takeIf { b -> !b.isLeeg } }
             delay(60_000)
         }
     }
@@ -154,7 +154,8 @@ fun MapScreen(nav: Nav) {
         while (weerNLAan) { Store.refreshWeerNL(); delay(300_000) }
     }
     // Defence and government aircraft: only loaded while that layer is on.
-    val defensieAan = KaartLaag.HELIKOPTERS.key in Settings.kaartLagen && Settings.luchtSoorten.any { it != "trauma" && it != "politie" }
+    // The foreign trauma helicopters come with /v1/helikopters, like Lifeliner and Zulu.
+    val defensieAan = KaartLaag.HELIKOPTERS.key in Settings.kaartLagen && Settings.luchtSoorten.any { it != "trauma" && it != "politie" && it != "buitenland" }
     LaunchedEffect(defensieAan) {
         while (true) { Store.refreshLucht(defensieAan); if (!defensieAan) break; delay(10_000) }
     }

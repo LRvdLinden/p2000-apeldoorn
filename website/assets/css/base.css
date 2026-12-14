@@ -165,3 +165,7 @@ body.mk #p2000-cookie-btn { display: none; }
 .weg-info-x { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; font-size: 14px; }
 .cluster-panel .weg-drip { align-items: flex-start; justify-self: start; font-size: 13px; padding: 6px 10px; border-radius: 6px; margin: 6px 0; }
 .cluster-panel .weg-bron, .cluster-panel small { display: block; color: var(--muted); }
+.weg-drip-img { padding: 2px; }
+.weg-drip-img img { display: block; width: 54px; height: auto; image-rendering: pixelated; border-radius: 2px; background: #000; }
+.weg-info .weg-drip-img, .cluster-panel .weg-drip-img { padding: 4px; }
+.weg-info .weg-drip-img img, .cluster-panel .weg-drip-img img { width: 192px; max-width: 100%; }

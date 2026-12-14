@@ -151,6 +151,8 @@ data class WegTekstbord(
     val km: Double? = null, val regels: List<String> = emptyList(), val afbeelding: String? = null,
 ) {
     val isLinks: Boolean get() = (zijde ?: "").lowercase().startsWith("l")
+    /** Lines, or (most signs) only a picture. */
+    val heeftTekst: Boolean get() = regels.isNotEmpty() || !afbeelding.isNullOrBlank()
 }
 
 @Serializable
@@ -170,7 +172,7 @@ data class WegBeeld(
     val bijgewerkt: String? = null, val palen: List<WegPaal> = emptyList(), val matrix: List<WegMatrix> = emptyList(),
     val tekstborden: List<WegTekstbord> = emptyList(), val file: List<WegFile> = emptyList(),
 ) {
-    val isLeeg: Boolean get() = palen.isEmpty() && matrix.none { it.zichtbaar } && tekstborden.none { it.regels.isNotEmpty() } && file.none { it.punten.size >= 2 }
+    val isLeeg: Boolean get() = palen.isEmpty() && matrix.none { it.zichtbaar } && tekstborden.none { it.heeftTekst } && file.none { it.punten.size >= 2 }
     /** "20:01" */
     val tijd: String get() = bijgewerkt?.let { runCatching { nl.lrvdlinden.aalerts.Fmt.time(Instant.parse(it)) }.getOrNull() } ?: ""
 
@@ -223,7 +225,7 @@ sealed class WegKeuze {
     }
     data class Tekst(val t: WegTekstbord, val tijd: String) : WegKeuze() {
         override val titel get() = tr("Tekstbord", "Text sign") + (t.weg?.let { " $it" } ?: "") + (t.zijde?.let { " $it" } ?: "") + (t.km?.let { " ${WegBeeld.kmTekst(it)}" } ?: "")
-        override val regels: List<String> get() = t.regels + listOfNotNull(tijd.ifBlank { null })
+        override val regels: List<String> get() = t.regels.ifEmpty { listOf(tr("(afbeelding van het bord)", "(picture of the sign)")) } + listOfNotNull(tijd.ifBlank { null })
     }
     data class File(val f: WegFile) : WegKeuze() {
         override val titel get() = tr("File", "Traffic jam") + " ${f.weg} ${f.zijde}"

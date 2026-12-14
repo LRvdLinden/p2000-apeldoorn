@@ -130,6 +130,14 @@ object Api {
     /** The same for the visible part of the big map (only when zoomed in far, bbox at most ~15×15 km). */
     suspend fun verkeerWeg(minLon: Double, minLat: Double, maxLon: Double, maxLat: Double): WegBeeld? =
         runCatching { AppJson.decodeFromString<WegBeeld>(getText("${base}v1/verkeer/weg?bbox=" + listOf(minLon, minLat, maxLon, maxLat).joinToString(",") { "%.5f".format(java.util.Locale.US, it) })) }.getOrNull()
+    /** Picture of a text sign (DRIP) as PNG bytes; most signs only have this, no text lines. */
+    suspend fun dripPng(url: String): ByteArray? = withContext(Dispatchers.IO) {
+        runCatching {
+            client.newCall(Request.Builder().url(if (url.startsWith("/")) base + url.removePrefix("/") else url).header("Accept", "image/png").build()).execute().use { r ->
+                if (r.isSuccessful) r.body?.bytes() else null
+            }
+        }.getOrNull()
+    }
     /** KNMI warning areas of all of the Netherlands (map layer only, never a push). */
     suspend fun weerLandelijk(): List<WeerCodeGebied>? = runCatching { AppJson.decodeFromString<WeerLandelijk>(getText("${base}v1/weer/landelijk")).items }.getOrNull()
     suspend fun locaties(): List<Locatie> = runCatching { AppJson.decodeFromString<Locaties>(getText("${base}v1/locaties")).let { it.bases + it.ziekenhuizen } }.getOrDefault(emptyList())

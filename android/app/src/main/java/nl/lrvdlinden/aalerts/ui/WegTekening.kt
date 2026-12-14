@@ -150,8 +150,20 @@ fun paalBitmap(p: WegPaal?, m: WegMatrix?, links: Boolean, d: Float): Bitmap {
     return b
 }
 
-/** Text sign (DRIP): black panel with amber monospace lines, on a small post at the road side (same layout rule as above). */
+private val dripPlaatjes = java.util.concurrent.ConcurrentHashMap<String, Bitmap>()
+/** The loaded picture of a text sign without lines (null when it has lines, none, or is not loaded yet). */
+fun dripPlaatje(t: WegTekstbord): Bitmap? = if (t.regels.isEmpty()) t.afbeelding?.let { dripPlaatjes[it] } else null
+/** Loads the pictures of the text signs that only have a picture (most of them); call before showing [w]. */
+suspend fun laadDripPlaatjes(w: nl.lrvdlinden.aalerts.data.WegBeeld) {
+    if (dripPlaatjes.size > 400) dripPlaatjes.clear()
+    w.tekstborden.filter { it.regels.isEmpty() && !it.afbeelding.isNullOrBlank() && !dripPlaatjes.containsKey(it.afbeelding) }.take(40).forEach { t ->
+        nl.lrvdlinden.aalerts.data.Api.dripPng(t.afbeelding!!)?.let { b -> android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size)?.let { dripPlaatjes[t.afbeelding] = it } }
+    }
+}
+
+/** Text sign (DRIP): black panel with amber monospace lines (or its picture), on a small post at the road side (same layout rule as above). */
 fun dripBitmap(t: WegTekstbord, links: Boolean, d: Float): Bitmap {
+    dripPlaatje(t)?.let { return dripPlaatjeBitmap(it, t.afbeelding ?: "", links, d) }
     val regels = t.regels.take(4).ifEmpty { listOf(" ") }
     val key = "drip-${regels.joinToString("|")}-$links-$d"
     wegCache[key]?.let { return it }
@@ -171,6 +183,25 @@ fun dripBitmap(t: WegTekstbord, links: Boolean, d: Float): Bitmap {
     c.drawRoundRect(RectF(0f, top, w, top + ph), 2.5f * d, 2.5f * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt() })
     c.drawRoundRect(RectF(0.5f * d, top + 0.5f * d, w - 0.5f * d, top + ph - 0.5f * d), 2f * d, 2f * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f * d; color = 0xFF3A3A3C.toInt() })
     regels.forEachIndexed { i, r -> c.drawText(r, w / 2f, top + pad + i * regelH - fm.ascent, p) }
+    if (wegCache.size > 300) wegCache.clear()
+    wegCache[key] = b
+    return b
+}
+
+/** A text sign that only has a picture: the picture (about 54×36 dp) in the black panel, on its post. */
+private fun dripPlaatjeBitmap(img: Bitmap, url: String, links: Boolean, d: Float): Bitmap {
+    val key = "dripimg-$url-$links-$d"
+    wegCache[key]?.let { return it }
+    val pad = 2f * d
+    val iw = 54f * d; val ih = iw * img.height / img.width.coerceAtLeast(1)
+    val w = iw + pad * 2; val ph = ih + pad * 2; val paal = 5f * d
+    val b = Bitmap.createBitmap(w.toInt().coerceAtLeast(1), (ph + paal).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+    val c = Canvas(b)
+    val top = if (links) 0f else paal
+    val grijs = Paint().apply { color = 0xFF6B7280.toInt() }
+    if (links) c.drawRect(w / 2f - 1.2f * d, ph - 1f, w / 2f + 1.2f * d, ph + paal, grijs) else c.drawRect(w / 2f - 1.2f * d, 0f, w / 2f + 1.2f * d, paal + 1f, grijs)
+    c.drawRoundRect(RectF(0f, top, w, top + ph), 2.5f * d, 2.5f * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt() })
+    c.drawBitmap(img, null, RectF(pad, top + pad, pad + iw, top + pad + ih), Paint(Paint.FILTER_BITMAP_FLAG))
     if (wegCache.size > 300) wegCache.clear()
     wegCache[key] = b
     return b
