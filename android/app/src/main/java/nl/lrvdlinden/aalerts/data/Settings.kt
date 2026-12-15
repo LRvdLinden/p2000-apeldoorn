@@ -117,6 +117,8 @@ object Settings {
     var appearance by str("appearance", "systeem")
     /** Layer Luchtvaart: the kinds of aircraft shown on the map ("trauma", "politie", "chinook", "f35", "kustwacht_dash8" …). */
     var luchtSoorten by set("luchtSoorten", setOf("trauma", "politie", "buitenland"))
+    /** Layer Veiligheidsregio's: the numbers of the regions switched off ("Regio-indeling"); empty = all of them. */
+    var regiosUit by set("regiosUit", emptySet())
     var kaartLagen by set("kaartLagen", setOf("meldingen", "waarschuwingen", "knmi", "verkeer", "helikopters", "werkgebied", "ziekenhuizen"))
     /** The map opens on the last 6 hours. */
     var kaartPeriode by int("kaartPeriode", 6)

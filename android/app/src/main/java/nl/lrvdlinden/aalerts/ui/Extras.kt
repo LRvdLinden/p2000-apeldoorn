@@ -221,13 +221,14 @@ private fun Keuzes(opties: List<Pair<String, String>>, gekozen: String, onKies: 
 /** "Klopt deze melding niet?": reason, note and (for the location) the right spot. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MeldingFeedbackDialog(m: Melding, onDismiss: () -> Unit) {
+fun MeldingFeedbackDialog(m: Melding, uitleg: Boolean = false, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val redenen = listOf("locatie" to tr("De plek klopt niet", "The location is wrong"), "dienst" to tr("Verkeerde hulpdienst", "Wrong service"),
         "prioriteit" to tr("Verkeerde prioriteit", "Wrong priority"), "dubbel" to tr("Dubbele melding", "Duplicate alert"),
         "test" to tr("Test- of proefalarm", "Test or trial alarm"), "anders" to tr("Iets anders", "Something else"))
-    var reden by remember { mutableStateOf("locatie") }
-    var toelichting by remember { mutableStateOf("") }
+    // From "Klopt de uitleg niet?" in the explanation sheet: "Iets anders", with the subject already filled in.
+    var reden by remember { mutableStateOf(if (uitleg) "anders" else "locatie") }
+    var toelichting by remember { mutableStateOf(if (uitleg) tr("Uitleg klopt niet: ", "Explanation is wrong: ") else "") }
     var plekKiezen by remember { mutableStateOf(false) }
     var midden by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     var status by remember { mutableStateOf<String?>(null) }

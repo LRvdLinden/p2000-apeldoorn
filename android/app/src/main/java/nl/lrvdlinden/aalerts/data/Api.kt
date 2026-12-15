@@ -100,10 +100,14 @@ object Api {
     suspend fun meldToestel(id: String, toelichting: String): Boolean =
         runCatching { send("POST", "v1/helikopters/${enc(id)}/melden", mapOf("toelichting" to toelichting, "platform" to "android")) }.isSuccess
     suspend fun post(id: String): PostCijfers? = runCatching { AppJson.decodeFromString<PostCijfers>(getText("${base}v1/posten/${enc(id)}")) }.getOrNull()
+    /** All 25 safety regions with their borders (layer "Veiligheidsregio's"). Throws on an error. */
+    suspend fun veiligheidsregios(): VeiligheidsregiosAntwoord = AppJson.decodeFromString(getText("${base}v1/veiligheidsregios"))
     suspend fun regio(): List<List<List<Double>>> = runCatching { AppJson.decodeFromString<RegioAntwoord>(getText("${base}v1/veiligheidsregio")).ringen }.getOrDefault(emptyList())
     suspend fun melding(guid: String): Melding? = runCatching { AppJson.decodeFromString<Melding>(getText("${base}v1/meldingen/${enc(guid)}")) }.getOrNull()
     suspend fun addView(guid: String) { runCatching { send("POST", "v1/meldingen/${enc(guid)}/view") } }
     suspend fun routes(guid: String): RoutesAntwoord? = runCatching { AppJson.decodeFromString<RoutesAntwoord>(getText("${base}v1/meldingen/${enc(guid)}/routes")) }.getOrNull()
+    /** "Wat betekent deze melding?": the kind of alert in plain words and every abbreviation in it. Throws on an error. */
+    suspend fun uitleg(guid: String): MeldingUitleg = AppJson.decodeFromString(getText("${base}v1/meldingen/${enc(guid)}/uitleg"))
     suspend fun weather(guid: String): AlertWeather? = runCatching { AppJson.decodeFromString<AlertWeather>(getText("${base}v1/meldingen/${enc(guid)}/weather")) }.getOrNull()
 
     /** kind=1: also AMBER Alert and Vermist Kind Alert (2.0.1); vnog=1: also the incidents of VNOG (build 100). */

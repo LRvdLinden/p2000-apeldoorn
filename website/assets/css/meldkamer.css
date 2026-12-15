@@ -28,6 +28,10 @@ body.mk {
 .latest-card h2 { margin: .1em 0; font-size: 1.45em; line-height: 1.2; font-weight: 800; }
 .latest-card .where { color: var(--muted); font-weight: 500; }
 .latest-card .pr { font-weight: 700; color: var(--c); }
+.latest-card { position: relative; }
+.latest-a { color: inherit; text-decoration: none; }
+.latest-a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.latest-card .uitleg-link { position: relative; z-index: 1; font-size: .95em; color: #f87171; }
 @keyframes rise { from { opacity: 0; transform: translateY(24px); } }
 
 .controls { position: absolute; right: 1.1em; bottom: 1.2em; display: flex; flex-direction: column; gap: .45em; z-index: 6; }

@@ -15,6 +15,14 @@ object Store {
     /** The border of the safety region as rings of [lon, lat] (the order the map wants), asked once. */
     var regio by mutableStateOf<List<List<List<Double>>>>(emptyList()); private set
     suspend fun laadRegio() { if (regio.isEmpty()) regio = Api.regio().map { ring -> ring.filter { it.size == 2 }.map { listOf(it[1], it[0]) } } }
+    /** The 25 safety regions (layer "Veiligheidsregio's"), rings already as [lon, lat]; asked until it worked once. */
+    var veiligheidsregios by mutableStateOf<List<VeiligheidsRegio>>(emptyList()); private set
+    suspend fun laadVeiligheidsregios() {
+        if (veiligheidsregios.isNotEmpty()) return
+        runCatching { Api.veiligheidsregios().regios }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { l ->
+            veiligheidsregios = l.sortedBy { it.nr }.map { r -> r.copy(vlakken = r.vlakken.map { ring -> ring.filter { it.size >= 2 }.map { listOf(it[1], it[0]) } }) }
+        }
+    }
     /** Alerts of an opened incident that the server knows but the list does not hold (any more). */
     var incidentExtra by mutableStateOf<List<Melding>>(emptyList()); private set
     /** The list plus those extra alerts: what the timeline of an alert is built from. */

@@ -75,6 +75,8 @@ private fun MeldingContent(m: Melding, weer: AlertWeather?, weerKlaar: Boolean, 
     val ctx = LocalContext.current
     var toonFeedback by remember(m.guid) { mutableStateOf(false) }
     var toonAfbeelding by remember(m.guid) { mutableStateOf(false) }
+    var toonUitleg by remember(m.guid) { mutableStateOf(false) }
+    var feedbackOverUitleg by remember(m.guid) { mutableStateOf(false) }
     LaunchedEffect(Unit) { Afkortingen.laad(ctx) }
     var now by remember { mutableStateOf(Instant.now()) }
     LaunchedEffect(Unit) { while (true) { delay(5_000); now = Instant.now() } }
@@ -164,6 +166,7 @@ private fun MeldingContent(m: Melding, weer: AlertWeather?, weerKlaar: Boolean, 
                     }
                     if (m.isGrootIncident) GrootIncidentBadge(m)
                     AfkortingTekst(m.title, MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+                    UitlegLink { toonUitleg = true }
                     // Tap the place: every alert there, with its figures.
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { nav.open(MeldingFilter.Plaats(m.plaatsNaam).route) }.padding(vertical = 2.dp)
                         .semantics(mergeDescendants = true) { contentDescription = tr("Alle meldingen in ${m.plaatsNaam}", "All alerts in ${m.plaatsNaam}") },
@@ -207,7 +210,6 @@ private fun MeldingContent(m: Melding, weer: AlertWeather?, weerKlaar: Boolean, 
                         Text(it, fontFamily = FontFamily.Monospace, fontSize = 13.sp)
                     }
                 }
-                AfkortingenInMelding(m, nav)
                 if (routes.isNotEmpty()) SectionCard(tr("Kazernes en aanrijtijd", "Stations and arrival"), Icons.Outlined.LocalFireDepartment) {
                     routes.forEach { r ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -336,13 +338,17 @@ private fun MeldingContent(m: Melding, weer: AlertWeather?, weerKlaar: Boolean, 
                 val bronOpen = androidx.compose.ui.platform.LocalUriHandler.current
                 Text(tr("Bron: p2000.page", "Source: p2000.page"), color = Muted, fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().clickable { bronOpen.openUri("https://p2000.page") }.padding(vertical = 4.dp))
-                OutlinedButton(onClick = { toonFeedback = true }, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { feedbackOverUitleg = false; toonFeedback = true }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Outlined.Feedback, null); Spacer(Modifier.width(8.dp)); Text(tr("Klopt deze melding niet?", "Is this alert wrong?"))
                 }
                 Spacer(Modifier.height(24.dp))
             }
         }
-        if (toonFeedback) MeldingFeedbackDialog(m) { toonFeedback = false }
+        if (toonFeedback) MeldingFeedbackDialog(m, uitleg = feedbackOverUitleg) { toonFeedback = false }
+        if (toonUitleg) UitlegSheet(m,
+            onAfkortingen = { toonUitleg = false; nav.open("afkortingen") },
+            onFeedback = { toonUitleg = false; feedbackOverUitleg = true; toonFeedback = true },
+            onDismiss = { toonUitleg = false })
         if (toonAfbeelding) DeelAfbeeldingDialog(m) { toonAfbeelding = false }
         // Floating top bar over the map
         // Bar behind the status bar once the content scrolls over the map.

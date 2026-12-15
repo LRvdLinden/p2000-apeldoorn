@@ -75,6 +75,61 @@ object Afkortingen {
     }
 }
 
+// MARK: "Wat betekent deze melding?" (GET /v1/meldingen/{guid}/uitleg, same as iOS and the website)
+
+@Serializable
+data class UitlegSoort(
+    val dienst: String? = null,
+    val groep: String? = null,
+    val titel: String = "",
+    val uitleg: String = "",
+    @SerialName("groep_en") val groepEn: String? = null,
+    @SerialName("titel_en") val titelEn: String? = null,
+    @SerialName("uitleg_en") val uitlegEn: String? = null,
+) {
+    val groepTekst: String? get() = if (!isDutch && !groepEn.isNullOrBlank()) groepEn else groep
+    val titelTekst: String get() = if (!isDutch && !titelEn.isNullOrBlank()) titelEn else titel
+    val uitlegTekst: String get() = if (!isDutch && !uitlegEn.isNullOrBlank()) uitlegEn else uitleg
+}
+
+@Serializable
+data class UitlegAfkorting(val id: String = "", val term: String = "", val uitleg: String = "", @SerialName("uitleg_en") val uitlegEn: String? = null) {
+    val tekst: String get() = if (!isDutch && !uitlegEn.isNullOrBlank()) uitlegEn else uitleg
+}
+
+/** One piece of the pager text; with [id] it is an abbreviation (underlined, tappable). */
+@Serializable
+data class UitlegDeel(val t: String = "", val id: String? = null)
+
+@Serializable
+data class MeldingUitleg(
+    val soort: UitlegSoort? = null,
+    val afkortingen: List<UitlegAfkorting> = emptyList(),
+    val delen: List<UitlegDeel> = emptyList(),
+    val bron: String? = null,
+    @SerialName("bron_en") val bronEn: String? = null,
+) {
+    val bronTekst: String? get() = if (!isDutch && !bronEn.isNullOrBlank()) bronEn else bron
+
+    companion object {
+        /** Without the server: only the abbreviations from the list on the device, in the pager text as it came. */
+        fun lokaal(tekst: String, lijst: List<Afkorting> = Afkortingen.items): MeldingUitleg {
+            val treffers = Afkortingen.zoek(tekst, lijst)
+            val delen = mutableListOf<UitlegDeel>()
+            var i = 0
+            treffers.forEach { t ->
+                if (t.start > i) delen += UitlegDeel(tekst.substring(i, t.start))
+                delen += UitlegDeel(tekst.substring(t.start, t.end), "a:" + t.afkorting.term.lowercase())
+                i = t.end
+            }
+            if (i < tekst.length) delen += UitlegDeel(tekst.substring(i))
+            val afk = treffers.map { it.afkorting }.distinctBy { it.term.lowercase() }
+                .map { UitlegAfkorting("a:" + it.term.lowercase(), it.term, it.uitleg, it.uitlegEn) }
+            return MeldingUitleg(null, afk, delen)
+        }
+    }
+}
+
 @Serializable
 data class StatDag(val datum: String = "", val totaal: Int = 0, @SerialName("per_dienst") val perDienst: Map<String, Int> = emptyMap()) {
     val date: LocalDate? get() = runCatching { LocalDate.parse(datum.take(10)) }.getOrNull()

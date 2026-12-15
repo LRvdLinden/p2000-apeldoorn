@@ -30,11 +30,11 @@
 <link rel="manifest" href="/site.webmanifest">
 <link rel="icon" href="../assets/img/aalerts-icon-32.png">
 <link rel="apple-touch-icon" href="../assets/img/aalerts-icon-180.png">
-<link rel="stylesheet" href="../assets/css/base.css?v=63">
-<link rel="stylesheet" href="../assets/css/meldkamer.css?v=60">
+<link rel="stylesheet" href="../assets/css/base.css?v=64">
+<link rel="stylesheet" href="../assets/css/meldkamer.css?v=61">
 <script src="../config.js?v=63"></script>
 <script src="../assets/js/consent.js?v=59" defer></script>
-<script type="module" src="../assets/js/meldkamer.js?v=87"></script>
+<script type="module" src="../assets/js/meldkamer.js?v=88"></script>
 </head>
 <body class="mk" data-maps>
 <h1 class="sr-only">Meldkamer: live kaart van de gemeente Apeldoorn</h1>
@@ -54,6 +54,7 @@
     <div class="helis" id="helis" hidden></div>
     <div class="latest" id="latest" aria-live="polite"></div>
     <div class="controls">
+      <div class="regio-pil" id="regioPil" aria-live="polite" hidden></div>
       <button id="btnTour" class="ctl on" title="Kaart gaat zelf langs de meldingen"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7zm0 4.5A2.5 2.5 0 1 0 12 11.5 2.5 2.5 0 0 0 12 6.5z" fill="currentColor"/></svg><span>Rondleiding</span></button>
       <button id="btnSound" class="ctl" title="Geluid bij nieuwe meldingen"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zm12 .5a4 4 0 0 1 0 5M18.5 7a7.5 7.5 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Geluid uit</span></button>
       <button id="btnUrgent" class="ctl" title="Alarmscherm alleen bij spoed (A1/P1)"><svg viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3zm0 6v5m0 3v.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Alarm: alles</span></button>

@@ -15,7 +15,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -74,25 +73,6 @@ fun AfkortingTekst(tekst: String, style: TextStyle, modifier: Modifier = Modifie
     gekozen?.let { a ->
         AlertDialog(onDismissRequest = { gekozen = null }, confirmButton = { TextButton(onClick = { gekozen = null }) { Text("OK") } },
             title = { Text(a.term, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold) }, text = { Text(a.tekst) })
-    }
-}
-
-/** "Afkortingen in deze melding": every explained term once, also readable for TalkBack. */
-@Composable
-fun AfkortingenInMelding(m: Melding, nav: Nav) {
-    val lijst = remember(m.guid, Afkortingen.items) {
-        Afkortingen.zoek(listOfNotNull(m.title, m.fullMelding).joinToString(" ")).map { it.afkorting }.distinctBy { it.term }
-    }
-    if (lijst.isEmpty()) return
-    SectionCard(tr("Afkortingen in deze melding", "Abbreviations in this alert"), Icons.AutoMirrored.Outlined.MenuBook) {
-        lijst.forEach { a ->
-            Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.Top) {
-                Text(a.term, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = Color(0xFFDC2626), fontSize = 14.sp, modifier = Modifier.widthIn(min = 56.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(a.tekst, color = Muted, fontSize = 14.sp)
-            }
-        }
-        TextButton(onClick = { nav.open("afkortingen") }) { Text(tr("Alle afkortingen", "All abbreviations")) }
     }
 }
 

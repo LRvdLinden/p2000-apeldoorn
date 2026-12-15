@@ -141,6 +141,7 @@ fun AAlertsRoot(activity: MainActivity) {
                     composable("content/{name}") { ContentScreen(it.arguments?.getString("name") ?: "privacy", nav) }
                     composable("changelog") { ChangelogScreen(nav) }
                     composable("afkortingen") { AfkortingenScreen(nav) }
+                    composable("regio-indeling") { RegioIndelingScreen(nav) }
                     composable("lijst/{soort}/{waarde}/{naam}") {
                         val waarde = dec(it.arguments?.getString("waarde") ?: "")
                         val naam = dec(it.arguments?.getString("naam") ?: "-").takeIf { n -> n != "-" }

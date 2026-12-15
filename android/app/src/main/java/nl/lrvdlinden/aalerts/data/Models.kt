@@ -605,6 +605,29 @@ data class PostCijfers(val inzetten: Int = 0, val sinds: String? = null, val laa
 /** The border of the safety region (GET /v1/veiligheidsregio): rings of [lat, lon]. */
 @Serializable
 data class RegioAntwoord(val ringen: List<List<List<Double>>> = emptyList())
+/** One of the 25 safety regions (GET /v1/veiligheidsregios): areas as rings of [lat, lon], a label point and its own colour. */
+@Serializable
+data class VeiligheidsRegio(val nr: Int = 0, val naam: String = "", val kleur: String = "#6B7280", val lat: Double? = null, val lon: Double? = null,
+    val vlakken: List<List<List<Double>>> = emptyList()) {
+    /** The name without "Veiligheidsregio" in front. */
+    val kortNaam: String get() = naam.removePrefix("Veiligheidsregio ").trim()
+    /** Whether a spot lies in this region (even-odd over all rings, so holes count). Rings as [lon, lat] (after Store). */
+    fun bevat(lat: Double, lon: Double): Boolean {
+        var binnen = false
+        vlakken.forEach { ring ->
+            var j = ring.size - 1
+            for (i in ring.indices) {
+                val (xi, yi) = ring[i][0] to ring[i][1]; val (xj, yj) = ring[j][0] to ring[j][1]
+                if ((yi > lat) != (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) binnen = !binnen
+                j = i
+            }
+        }
+        return binnen
+    }
+    val argb: Long get() = runCatching { 0xFF000000L or kleur.removePrefix("#").take(6).toLong(16) }.getOrDefault(0xFF6B7280L)
+}
+@Serializable
+data class VeiligheidsregiosAntwoord(val regios: List<VeiligheidsRegio> = emptyList(), val bron: String? = null)
 @Serializable
 data class Mededeling(val id: String = "", val titel: String = "", val tekst: String = "")
 

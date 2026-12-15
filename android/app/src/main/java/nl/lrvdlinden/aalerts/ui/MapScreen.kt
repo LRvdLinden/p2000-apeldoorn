@@ -14,11 +14,14 @@ import androidx.compose.ui.graphics.compositeOver
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -26,6 +29,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.outlined.Notifications
@@ -96,17 +100,18 @@ private val LAAG_GROEPEN get() = listOf(
     tr("Lucht", "Air") to listOf(KaartLaag.HELIKOPTERS),
     tr("Verkeer", "Traffic") to listOf(KaartLaag.VERKEER, KaartLaag.VERKEER_NL, KaartLaag.FLITSERS),
     tr("Posten en ziekenhuizen", "Stations and hospitals") to listOf(KaartLaag.KAZERNES, KaartLaag.ZIEKENHUIZEN),
-    tr("Kaart", "Map") to listOf(KaartLaag.WERKGEBIED, KaartLaag.REGIO, KaartLaag.BUIENRADAR),
+    tr("Kaart", "Map") to listOf(KaartLaag.WERKGEBIED, KaartLaag.REGIO, KaartLaag.VEILIGHEIDSREGIOS, KaartLaag.BUIENRADAR),
 )
 
 enum class KaartLaag(val key: String) {
-    MELDINGEN("meldingen"), WAARSCHUWINGEN("waarschuwingen"), KNMI("knmi"), HELIKOPTERS("helikopters"), KAZERNES("kazernes"), ZIEKENHUIZEN("ziekenhuizen"), VERKEER("verkeer"), FLITSERS("flitsers"), WERKGEBIED("werkgebied"), BUIENRADAR("buienradar"), REGIO("regio"), KNMI_NL("knmiNL"), VERKEER_NL("verkeerNL");
+    MELDINGEN("meldingen"), WAARSCHUWINGEN("waarschuwingen"), KNMI("knmi"), HELIKOPTERS("helikopters"), KAZERNES("kazernes"), ZIEKENHUIZEN("ziekenhuizen"), VERKEER("verkeer"), FLITSERS("flitsers"), WERKGEBIED("werkgebied"), BUIENRADAR("buienradar"), REGIO("regio"), KNMI_NL("knmiNL"), VERKEER_NL("verkeerNL"), VEILIGHEIDSREGIOS("veiligheidsregios");
     val label get() = when (this) {
         MELDINGEN -> tr("Meldingen", "Alerts"); WAARSCHUWINGEN -> "NL-Alert & Burgernet"; KNMI -> tr("KNMI-codes", "KNMI codes")
         HELIKOPTERS -> tr("Luchtvaart (live)", "Aviation (live)"); KAZERNES -> tr("Kazernes en posten (brandweer, ambulance, politie)", "Stations (fire, ambulance, police)")
         ZIEKENHUIZEN -> tr("Ziekenhuizen en vliegbases", "Hospitals and air bases"); WERKGEBIED -> tr("Gemeentegrens", "Municipal border")
         BUIENRADAR -> tr("Buienradar (KNMI)", "Rain radar (KNMI)")
         REGIO -> tr("Grens veiligheidsregio", "Border of the safety region")
+        VEILIGHEIDSREGIOS -> tr("Veiligheidsregio's", "Safety regions")
         VERKEER -> tr("Verkeer (NDW)", "Traffic (NDW)"); FLITSERS -> tr("Flitsers (vast)", "Speed cameras (fixed)")
         KNMI_NL -> tr("Weercodes in heel Nederland", "Weather codes in all of the Netherlands"); VERKEER_NL -> tr("Verkeer in heel Nederland", "Traffic in all of the Netherlands")
     }
@@ -167,6 +172,8 @@ fun MapScreen(nav: Nav) {
     // The border of the safety region is asked once, when its layer is switched on.
     val regioAan = KaartLaag.REGIO.key in Settings.kaartLagen
     LaunchedEffect(regioAan) { if (regioAan) Store.laadRegio() }
+    val regiosAan = KaartLaag.VEILIGHEIDSREGIOS.key in Settings.kaartLagen
+    LaunchedEffect(regiosAan) { if (regiosAan) Store.laadVeiligheidsregios() }
     LaunchedEffect(Unit) {
         while (true) { Store.refreshHelikopters(); delay(10_000) }
     }
@@ -246,6 +253,10 @@ fun MapScreen(nav: Nav) {
     val points = mutableListOf<MapPoint>()
     val areas = mutableListOf<MapArea>()
     if (KaartLaag.WERKGEBIED.key in lagen) areas += MapArea("werkgebied", Werkgebied.gemeenteGebied, 0xFFCF0A1E, 0.03, width = 1.5)
+    // All 25 safety regions, each in its own colour: only the border line, no fill and no name.
+    if (regiosAan) Store.veiligheidsregios.filter { "${it.nr}" !in Settings.regiosUit }.forEach { r ->
+        areas += MapArea("vr:${r.nr}", r.vlakken, r.argb, 0.0, width = 2.0)
+    }
     // The border of the safety region (CBS, via PDOK): a solid teal line, hardly any fill.
     if (KaartLaag.REGIO.key in lagen && Store.regio.isNotEmpty()) areas += MapArea("regio", Store.regio, 0xFF0F766E, 0.0, width = 2.5)
     if (KaartLaag.KNMI_NL.key in lagen) Store.weerNL.forEach { g ->
@@ -417,6 +428,21 @@ fun MapScreen(nav: Nav) {
             }
         }
 
+        // Layer Veiligheidsregio's, zoomed in far enough: the region of the middle of the map as a pill (no labels on the map).
+        val midden = kijkvak?.takeIf { it[0] >= 10.0 }?.let { (it[2] + it[4]) / 2 to (it[1] + it[3]) / 2 }
+        val regioHier = remember(midden, regiosAan, Store.veiligheidsregios, Settings.regiosUit) {
+            if (!regiosAan || midden == null) null
+            else Store.veiligheidsregios.firstOrNull { "${it.nr}" !in Settings.regiosUit && it.bevat(midden.first, midden.second) }
+        }
+        if (regioHier != null && selected == null) Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 64.dp)) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(9.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(regioHier.argb)))
+                Spacer(Modifier.width(6.dp))
+                Text(tr("Regio ", "Region ") + regioHier.kortNaam, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+
         // Preview of the selection
         val sel = selected
         val wk = wegKeuze
@@ -582,6 +608,7 @@ fun MapScreen(nav: Nav) {
                     }
                 }
             }
+            if (regiosAan) NavRow(tr("Regio-indeling", "Region layout"), tr("Bekijk de grenzen van veiligheidsregio's", "View the borders of the safety regions")) { showLayers = false; nav.open("regio-indeling") }
             if (KaartLaag.BUIENRADAR.key in Settings.kaartLagen) Text(
                 if (radar?.beschikbaar == false) tr("De buienradar is nog niet beschikbaar.", "The rain radar is not available yet.") else tr("Buienradar: KNMI, elke 5 minuten nieuw.", "Rain radar: KNMI, updated every 5 minutes."),
                 color = Muted, fontSize = 12.sp)
@@ -743,5 +770,37 @@ private fun KaartChip(on: Boolean, color: Color, label: String, onClick: () -> U
         border = if (on) androidx.compose.foundation.BorderStroke(1.dp, color) else null,
         modifier = Modifier.alpha(if (on) 1f else 0.55f).semantics { contentDescription = label }) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, content = content)
+    }
+}
+
+/** "Regio-indeling": which safety regions the layer shows. "Alle regio's" and a list of all 25 with a tick (kept). */
+@Composable
+fun RegioIndelingScreen(nav: Nav) {
+    LaunchedEffect(Unit) { Store.laadVeiligheidsregios() }
+    val regios = Store.veiligheidsregios
+    val uit = Settings.regiosUit
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { BackBar(tr("Regio-indeling", "Region layout"), nav) }) { pad ->
+        LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+            item {
+                Text(tr("Bekijk de grenzen van veiligheidsregio's", "View the borders of the safety regions"), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
+                SwitchRow(tr("Alle regio's", "All regions"), checked = uit.isEmpty()) { aan ->
+                    Settings.regiosUit = if (aan) emptySet() else regios.map { "${it.nr}" }.toSet().ifEmpty { (1..25).map { "$it" }.toSet() }
+                }
+                HorizontalDivider(Modifier.padding(vertical = 6.dp))
+            }
+            if (regios.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+            items(regios, key = { it.nr }) { r ->
+                val aan = "${r.nr}" !in uit
+                Row(Modifier.fillMaxWidth().clickable { Settings.regiosUit = uit.toggle("${r.nr}") }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(12.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(r.argb)))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(r.naam, fontSize = 15.sp)
+                        Text(tr("Veiligheidsregio ${r.nr}", "Safety region ${r.nr}"), color = Muted, fontSize = 12.sp)
+                    }
+                    if (aan) Icon(Icons.Filled.Check, tr("Aan", "On"), tint = androidx.compose.ui.graphics.Color(0xFFDC2626))
+                }
+            }
+        }
     }
 }

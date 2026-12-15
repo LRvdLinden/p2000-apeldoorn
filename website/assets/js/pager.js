@@ -12,6 +12,9 @@ import {
   CODES, isOpgeheven, isKind, isVnog, wShareUrl, mShareUrl, routeLinks, weergave, zetWeergave, kaartKleur, volgKaartKleur, isGrootIncident, radarLaag, meldingFeedback, reistijdenHTML,
   fetchWegBeeld, wegBeeldLaag, wegLeeg, wegDichtBij, toonWegInfo, wegKijkvak, wegInfoHTML, wegInfoTitel } from "./aalerts.js?v=92";
 
+import { uitlegLinkHTML, openUitleg } from "./uitleg.js?v=1";
+import { regioLijnen, openRegioIndeling, toonRegioPil } from "./regios.js?v=1";
+
 const $ = (id) => document.getElementById(id);
 trackVisit();
 const shell = $("shell");
@@ -523,6 +526,7 @@ function renderDetail(m) {
         <h1>${esc(m.title)}</h1>
         <button class="share" id="shareBtn" aria-label="Delen">${ICO.share}</button>
       </div>
+      ${uitlegLinkHTML()}
       <div class="info"><span class="ico" style="background:#3b82f6">${ICO.pin}</span><div><b>${esc(paal ? paal.tekst : hasStreet(m) ? m.locatie : stad)}</b><small>${m.plaatscentrum ? "Marker: woonplaatscentrum · incidentlocatie onbekend" : paal || hasStreet(m) ? esc(stad) : "Specifieke locatie niet bekend"}</small></div>${paal ? hmBord(paal) : ""}</div>
       <div class="info"><span class="ico" style="background:${isUrgent(m) ? "#DC2626" : "#f59e0b"}">${ICO.warn}</span><div><b>${esc(m.categorie || dienst.label)}</b><small>${m.prioriteit ? `Prioriteit ${esc(m.prioriteit)}` : "Prioriteit onbekend"}</small></div></div>
       <div class="info"><span class="ico" style="background:#ec4899">${ICO.clock}</span><div><b>${esc(fmtDateTime(d))}</b><small>${esc(ago(d))}</small></div></div>
@@ -575,6 +579,20 @@ function renderDetail(m) {
 
   $("detail").querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => closeDetail()));
   $("fbOpen").addEventListener("click", () => { $("fbForm").hidden = !$("fbForm").hidden; });
+  // "Klopt de uitleg niet?" in the explanation panel: the same report form, with "Iets anders" and the subject filled in.
+  const fbUitleg = () => {
+    const f = $("fbForm");
+    if (!f) return;
+    f.hidden = false;
+    f.reden.value = "anders";
+    if (!f.toelichting.value) f.toelichting.value = "Uitleg klopt niet: ";
+    f.scrollIntoView({ behavior: "smooth", block: "center" });
+    f.toelichting.focus();
+  };
+  $("detail").querySelector("[data-uitleg]")?.addEventListener("click", () => openUitleg(m, { onFeedback: fbUitleg }));
+  // From the meldkamer: ?feedback=uitleg opens the form right away (once).
+  const zoek = new URLSearchParams(location.search);
+  if (zoek.get("feedback") === "uitleg") { zoek.delete("feedback"); history.replaceState(history.state, "", `?${zoek}${location.hash}`); setTimeout(fbUitleg, 300); }
   $("fbForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -990,6 +1008,7 @@ const LAGEN = [
   ["ziekenhuizen", "Ziekenhuizen", "locatie_trauma", "#DC2626", "Posten"],
   ["werkgebied", "Grens", "aalerts-icon-32", "#DC2626", "Kaart"],
   ["regio", "Veiligheidsregio", "icon_brandweer", "#0F766E", "Kaart"],
+  ["veiligheidsregios", "Veiligheidsregio's", "icon_brandweer", "#2F6FDE", "Kaart"],
   ["buienradar", "Buien", "icon_knmi", "#2563EB", "Kaart"],
 ];
 function renderMapChips() {
@@ -1027,13 +1046,14 @@ function renderMapChips() {
   const laagChip = ([k, label, img, c]) => {
     const n = k === "helikopters" ? state.helis.length + state.lucht.length : k === "waarschuwingen" ? mapWarnings().length
       : k === "knmi" ? state.warnings.filter((w) => w.bron === "knmi" && isActief(w)).length : "";
-    return `<button class="chip${state.lagen.has(k) ? "" : " off"}" data-laag="${k}" title="${({ waarschuwingen: "NL-Alert en Burgernet", knmi: "KNMI-weerwaarschuwingen", helikopters: "Luchtvaart: Lifeliners, politiehelikopters, buitenlandse traumaheli's en de toestellen die je kiest bij Weergave (Defensie, Kustwacht, Marechaussee, regering)", regio: "De grens van de veiligheidsregio Noord- en Oost-Gelderland", kazernes: "Brandweerkazernes, ambulanceposten en politiebureaus; tik op een post voor zijn cijfers", ziekenhuizen: "Ziekenhuizen en helikopterbases", verkeer: "Verkeer (NDW): afsluitingen, werk, ongevallen, pech en files", verkeerNL: "Verkeer in heel Nederland (met de laag Verkeer aan)", knmiNL: "Weercodes van het KNMI in heel Nederland", flitsers: "Vaste flitsers en trajectcontroles (OpenStreetMap)", werkgebied: "Grens van het werkgebied (gemeente Apeldoorn en Teuge)", buienradar: "Buienradar (KNMI), elke 5 minuten nieuw" })[k]}" aria-pressed="${state.lagen.has(k)}" style="--c:${c}"><img src="${asset(`assets/img/${img}.png${img.startsWith("verkeer_") ? "?v=2" : ""}`)}" alt="">${label}${n ? ` <small>${n}</small>` : ""}</button>`;
+    return `<button class="chip${state.lagen.has(k) ? "" : " off"}" data-laag="${k}" title="${({ waarschuwingen: "NL-Alert en Burgernet", knmi: "KNMI-weerwaarschuwingen", helikopters: "Luchtvaart: Lifeliners, politiehelikopters, buitenlandse traumaheli's en de toestellen die je kiest bij Weergave (Defensie, Kustwacht, Marechaussee, regering)", regio: "De grens van de veiligheidsregio Noord- en Oost-Gelderland", veiligheidsregios: "De grenzen van alle 25 veiligheidsregio's, elke regio een eigen kleur", kazernes: "Brandweerkazernes, ambulanceposten en politiebureaus; tik op een post voor zijn cijfers", ziekenhuizen: "Ziekenhuizen en helikopterbases", verkeer: "Verkeer (NDW): afsluitingen, werk, ongevallen, pech en files", verkeerNL: "Verkeer in heel Nederland (met de laag Verkeer aan)", knmiNL: "Weercodes van het KNMI in heel Nederland", flitsers: "Vaste flitsers en trajectcontroles (OpenStreetMap)", werkgebied: "Grens van het werkgebied (gemeente Apeldoorn en Teuge)", buienradar: "Buienradar (KNMI), elke 5 minuten nieuw" })[k]}" aria-pressed="${state.lagen.has(k)}" style="--c:${c}"><img src="${asset(`assets/img/${img}.png${img.startsWith("verkeer_") ? "?v=2" : ""}`)}" alt="">${label}${n ? ` <small>${n}</small>` : ""}</button>`;
   };
   const cats = [...new Set(LAGEN.map((l) => l[4]))];
-  $("mapLagen").innerHTML = `<div class="lg-paneel">` + cats.map((cat) => `<div class="lg-rij"><span class="lg-kop">${cat}</span><div class="lg-chips">${LAGEN.filter((l) => l[4] === cat).map(laagChip).join("")}${cat === "Kaart" ? `<button class="chip" data-weergave title="Kaart en helikopters" style="--c:#64748B">⚙︎ Weergave</button>` : ""}</div></div>`).join("") + `</div>`;
+  $("mapLagen").innerHTML = `<div class="lg-paneel">` + cats.map((cat) => `<div class="lg-rij"><span class="lg-kop">${cat}</span><div class="lg-chips">${LAGEN.filter((l) => l[4] === cat).map(laagChip).join("")}${cat === "Kaart" && state.lagen.has("veiligheidsregios") ? `<button class="chip" data-regio-indeling title="Regio-indeling: bekijk de grenzen van veiligheidsregio's" style="--c:#2F6FDE">⚙︎ Regio-indeling</button>` : ""}${cat === "Kaart" ? `<button class="chip" data-weergave title="Kaart en helikopters" style="--c:#64748B">⚙︎ Weergave</button>` : ""}</div></div>`).join("") + `</div>`;
 }
 $("mapLagen").addEventListener("click", (e) => {
   if (e.target.closest("[data-weergave]")) { openWeergave(); return; }
+  if (e.target.closest("[data-regio-indeling]")) { openRegioIndeling(() => renderMap()); return; }
   const k = e.target.closest("[data-laag]")?.dataset.laag;
   if (!k) return;
   state.lagen.has(k) ? state.lagen.delete(k) : state.lagen.add(k);
@@ -1169,6 +1189,8 @@ async function renderMap() {
       // Motorway picture when zoomed in far (latitudeDelta < 0.03) with the traffic layer on: after every move and every 60 s.
       bigWeg = wegBeeldLaag(mk, bigMap, { onSelect: openWeg });
       bigMap.addEventListener("region-change-end", () => { clearTimeout(bigWegTimer); bigWegTimer = setTimeout(vernieuwBigWeg, 400); });
+      // Layer Veiligheidsregio's, zoomed in far enough: the region of the middle of the map as a pill.
+      bigMap.addEventListener("region-change-end", () => toonRegioPil(bigMap, $("regioPil"), state.lagen.has("veiligheidsregios")));
       setInterval(() => { if (state.tab === "kaart" && !document.hidden) vernieuwBigWeg(); }, 60_000);
       // A tap on the map outside a fanned-out group closes it.
       bigMap.addEventListener("single-tap", () => { if (state.openGroep) { state.openGroep = null; renderMap(); } });
@@ -1232,6 +1254,8 @@ async function renderMap() {
   }
   if (state.lagen.has("werkgebied")) bigMap.addOverlays(await werkgebiedOverlays(mk));
   if (state.lagen.has("regio")) bigMap.addOverlays(await regioOverlays(mk));
+  if (state.lagen.has("veiligheidsregios")) bigMap.addOverlays(await regioLijnen(mk));
+  toonRegioPil(bigMap, $("regioPil"), state.lagen.has("veiligheidsregios"));
   await zetRadar(mk);
   groepAnn = null;
   bigMap.addAnnotations([

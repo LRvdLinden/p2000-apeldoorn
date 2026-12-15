@@ -12,6 +12,9 @@ import {
   reistijdenHTML, isBuitenland, luchtSoort, fetchWegBeeld, wegBeeldLaag, toonWegInfo, wegKijkvak,
 } from "./aalerts.js?v=92";
 
+import { uitlegLinkHTML, openUitleg } from "./uitleg.js?v=1";
+import { regioLijnen, openRegioIndeling, toonRegioPil } from "./regios.js?v=1";
+
 const $ = (id) => document.getElementById(id);
 trackVisit();
 
@@ -27,7 +30,7 @@ const state = {
 };
 // Map layers, like the Apple TV control room and the live pager.
 // [key, label, category]: shown per category.
-const LAGEN = [["waarschuwingen", "NL-Alert & Burgernet", "Alerts"], ["knmi", "KNMI", "Alerts"], ["helikopters", "Luchtvaart", "Lucht"], ["verkeer", "Verkeer", "Verkeer"], ["flitsers", "Flitsers", "Verkeer"], ["kazernes", "Kazernes en posten", "Posten"], ["ziekenhuizen", "Ziekenhuizen", "Posten"], ["werkgebied", "Grens", "Kaart"], ["buienradar", "Buienradar", "Kaart"]];
+const LAGEN = [["waarschuwingen", "NL-Alert & Burgernet", "Alerts"], ["knmi", "KNMI", "Alerts"], ["helikopters", "Luchtvaart", "Lucht"], ["verkeer", "Verkeer", "Verkeer"], ["flitsers", "Flitsers", "Verkeer"], ["kazernes", "Kazernes en posten", "Posten"], ["ziekenhuizen", "Ziekenhuizen", "Posten"], ["werkgebied", "Grens", "Kaart"], ["veiligheidsregios", "Veiligheidsregio's", "Kaart"], ["buienradar", "Buienradar", "Kaart"]];
 const icon = (m) => asset(`assets/img/${dienstOf(m).icon}.png`);
 const marker = (m) => rondSrc(m);
 const inWindow = () => state.list.filter((m) => Date.now() - date(m).getTime() < WINDOW_MS);
@@ -71,6 +74,8 @@ const mapReady = loadMapKit().then((kit) => {
   wegLaag = wegBeeldLaag(mk, map, { onSelect: (k) => toonWegInfo(host, k) });
   let t = null;
   map.addEventListener("region-change-end", () => { clearTimeout(t); t = setTimeout(vernieuwWeg, 400); });
+  // Layer Veiligheidsregio's, zoomed in far enough: the region of the middle of the map as a pill.
+  map.addEventListener("region-change-end", () => toonRegioPil(map, $("regioPil"), state.lagen.has("veiligheidsregios")));
   setInterval(() => { if (!document.hidden) vernieuwWeg(); }, 60_000);
   return mk;
 });
@@ -147,6 +152,7 @@ async function renderExtra(kit) {
     ...(L.has("knmi") ? actief.filter((w) => w.bron === "knmi").flatMap((w) => warnOverlays(kit, w)) : []),
     ...(L.has("waarschuwingen") ? dag.flatMap((w) => warnOverlays(kit, w)) : []),
     ...(L.has("werkgebied") ? await werkgebiedLijnen(kit) : []),
+    ...(L.has("veiligheidsregios") ? await regioLijnen(kit) : []),
     ...(L.has("helikopters") ? [...state.helis, ...state.lucht.filter(isBuitenland)].map((h) => spoorOverlay(kit, state.sporen.get(h.id) || [], h)).filter(Boolean) : []),
     ...(L.has("helikopters") ? state.helis.map((h) => voorspellingOverlay(kit, h)).filter(Boolean) : []),
     ...(L.has("verkeer") ? (vk.items || []).map((v) => verkeerOverlay(kit, v)).filter(Boolean) : []),
@@ -217,9 +223,11 @@ $("chips").addEventListener("click", (e) => {
   renderChips();
 });
 function renderLagen() {
-  $("lagen").innerHTML = LAGEN.map(([k, l, cat], i) => `${i === 0 || LAGEN[i - 1][2] !== cat ? `<span class="lg-kop">${cat}</span>` : ""}<button class="laag${state.lagen.has(k) ? " on" : ""}" data-laag="${k}">${l}</button>`).join("");
+  $("lagen").innerHTML = LAGEN.map(([k, l, cat], i) => `${i === 0 || LAGEN[i - 1][2] !== cat ? `<span class="lg-kop">${cat}</span>` : ""}<button class="laag${state.lagen.has(k) ? " on" : ""}" data-laag="${k}">${l}</button>`).join("")
+    + (state.lagen.has("veiligheidsregios") ? `<button class="laag" data-regio-indeling>⚙︎ Regio-indeling</button>` : "");
 }
 $("lagen").addEventListener("click", (e) => {
+  if (e.target.closest("[data-regio-indeling]")) { openRegioIndeling(() => mapReady.then(renderExtra)); return; }
   const k = e.target.closest("[data-laag]")?.dataset.laag;
   if (!k) return;
   state.lagen.has(k) ? state.lagen.delete(k) : state.lagen.add(k);
@@ -227,6 +235,7 @@ $("lagen").addEventListener("click", (e) => {
   renderLagen();
   mapReady.then(renderExtra);
   renderKnmi();
+  toonRegioPil(map, $("regioPil"), state.lagen.has("veiligheidsregios"));
 });
 renderLagen();
 
@@ -326,10 +335,16 @@ function renderLatest() {
   if ($("latest").dataset.guid === m.guid) return;
   $("latest").dataset.guid = m.guid;
   const pr = prioText(m);
-  $("latest").innerHTML = `<a class="latest-card" href="${pagerLink(m)}" style="--c:${dienstOf(m).text}">
+  // The whole card opens the alert in the pager; "Wat betekent deze melding?" opens the explanation here.
+  $("latest").innerHTML = `<div class="latest-card" style="--c:${dienstOf(m).text}">
     <img src="${icon(m)}" alt="">
     <div><div class="meta"><span>${esc(ago(date(m)))} · ${fmtTime(date(m))}</span></div>
-      <h2>${esc(m.title)}</h2><div class="where">${esc(plaatsText(m))}</div>${pr ? `<div class="pr">${esc(pr)}</div>` : ""}</div></a>`;
+      <a class="latest-a" href="${pagerLink(m)}"><h2>${esc(m.title)}</h2></a><div class="where">${esc(plaatsText(m))}</div>${pr ? `<div class="pr">${esc(pr)}</div>` : ""}
+      ${uitlegLinkHTML()}</div></div>`;
+  $("latest").querySelector("[data-uitleg]").addEventListener("click", () => openUitleg(m, {
+    // The meldkamer has no report form of its own: the pager opens it for this alert.
+    onFeedback: () => { location.href = `${pagerLink(m)}&feedback=uitleg`; },
+  }));
 }
 
 const calendarSVG = `<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
