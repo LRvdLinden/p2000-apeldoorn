@@ -151,8 +151,8 @@ final class MeldingStore {
             guard m.datum >= cutoff else { return false }
             // A followed capcode is always shown, also outside the list filters.
             let alles = buitenFilters && !q.isEmpty
-            // A followed capcode does not get past the radius of Heel Nederland with Mijn buurt.
-            guard alles || ((settings.matchesList(m) || (settings.volgtCapcode(m) && settings.binnenLandelijkeStraal(m))) && !settings.isVerborgenSoort(m)) else { return false }
+            // A followed capcode does not get past the radius of Mijn buurt.
+            guard alles || ((settings.matchesList(m) || (settings.volgtCapcode(m) && settings.binnenStraal(m))) && !settings.isVerborgenSoort(m)) else { return false }
             if !alles && settings.hideRead && settings.isRead(m) { return false }
             guard !q.isEmpty else { return true }
             return ([m.title, m.stad ?? "", m.locatie ?? "", m.categorie ?? "", m.capcode ?? "", m.fullMelding ?? ""] + m.eenheden.flatMap { [$0.code ?? "", $0.naam ?? ""] })

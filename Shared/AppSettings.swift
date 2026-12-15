@@ -429,11 +429,9 @@ final class AppSettings {
         return Self.distanceKm(c.lat, c.lon, lat, lon) <= radiusKmInGebruik
     }
 
-    /// Safety net for Heel Nederland with Mijn buurt (nationwide access): only alerts with a spot within the radius.
-    /// True for every other device and setting, so nothing changes there.
-    func binnenLandelijkeStraal(_ m: Melding) -> Bool {
-        Landelijk.effectiefGebied != .straal || withinRadius(m)
-    }
+    /// Mijn buurt on (every device): only alerts with a spot within the radius, also for a followed capcode
+    /// (same rule as the server). True without Mijn buurt, so nothing changes there.
+    func binnenStraal(_ m: Melding) -> Bool { withinRadius(m) }
 
     static func distanceKm(_ lat1: Double, _ lon1: Double, _ lat2: Double, _ lon2: Double) -> Double {
         let r = Double.pi / 180
@@ -452,11 +450,9 @@ final class AppSettings {
         // Nationwide access with Heel Nederland or a radius: the server chose the area, so places and Mijn buurt
         // are skipped here; disciplines, priority and the other filters still apply.
         let gebiedVanServer = Landelijk.plaatsenOverslaan
-        if !gebiedVanServer, !withinRadius(m) { return false }
+        // Mijn buurt on: nothing from outside the radius (also not from an older, cached list); no spot = left out.
+        if !withinRadius(m) { return false }
         if gebiedVanServer, !Landelijk.shared.inGekozenRegio(lat: m.hasCoordinate ? m.lat : nil, lon: m.lon) { return false }
-        // Heel Nederland with Mijn buurt: nothing from outside the radius, also not from an older (cached or regional)
-        // list; an alert without a spot is left out.
-        if !binnenLandelijkeStraal(m) { return false }
         if !diensten.isEmpty, !diensten.contains(m.dienst.rawValue) { return false }
         if !gebiedVanServer, !Werkgebied.shared.matches(m, selected: plaatsen) { return false }
         if !prioriteiten.isEmpty, !prioriteiten.contains((m.prioriteit ?? "").uppercased()) { return false }
@@ -476,11 +472,12 @@ final class AppSettings {
             return false
         }
         if radiusEnabled, let c = radiusCenter {
-            if w.bron == .amber { return true } // all of the Netherlands
-            // A VNOG incident without a known spot: the place filter decides (with Heel Nederland and Mijn buurt: left out).
-            if w.bron == .vnog && w.coordinate == nil { return !landelijkeStraal }
+            if w.bron == .amber { return true } // all of the Netherlands, for everyone
+            // Mijn buurt on (same rule as the server): an area has to touch the circle, a point has to lie within it;
+            // no area and no point (VNOG without a place, …) = left out. Vermist Kind: its search area touches the circle.
+            if w.bron == .vnog && w.coordinate == nil { return false }
             if w.bron == .burgernet || w.gebied == nil {
-                guard let lat = w.lat, let lon = w.lon, Self.distanceKm(c.lat, c.lon, lat, lon) <= radiusKmInGebruik + 2 else { return false }
+                guard let lat = w.lat, let lon = w.lon, Self.distanceKm(c.lat, c.lon, lat, lon) <= radiusKmInGebruik else { return false }
             } else if !w.contains(lat: c.lat, lon: c.lon),
                       !(w.gebied ?? []).contains(where: { Werkgebied.distanceToRingKm($0, c.lat, c.lon) <= radiusKmInGebruik }) {
                 return false
@@ -492,9 +489,10 @@ final class AppSettings {
     /// Whether this alert should produce a notification right now.
     func matchesNotification(_ m: Melding, at date: Date = .now) -> Bool {
         guard notificationsEnabled, !isVerborgenSoort(m) else { return false }
+        // Mijn buurt on: nothing from outside the radius, also not a large incident or a followed capcode.
+        guard withinRadius(m) else { return false }
         if grootIncident, m.isGrootIncident, grootPlaatsen.isEmpty || Werkgebied.shared.matches(m, selected: grootPlaatsen),
            !(isQuiet(at: date) && !(criticalAlerts && m.isUrgent)) { return true }
-        guard withinRadius(m) else { return false }
         if profielen.isEmpty {
             if !notifDiensten.isEmpty, !notifDiensten.contains(m.dienst.rawValue) { return false }
             if !Werkgebied.shared.matches(m, selected: notifPlaatsen) { return false }
@@ -537,16 +535,17 @@ final class AppSettings {
         guard notificationsEnabled else { return L("Pushmeldingen staan uit in Instellingen.") }
         if verbergContact && m.isContactMeldkamer { return L("Je verbergt \"Graag contact meldkamer\" in Instellingen › Meldingen filteren.") }
         if verbergTest && m.isTestOproep { return L("Je verbergt testoproepen in Instellingen › Meldingen filteren.") }
-        if volgtCapcode(m) { return nil }
-        let urgent = m.isUrgent
-        if grootIncident, m.isGrootIncident, grootPlaatsen.isEmpty || Werkgebied.shared.matches(m, selected: grootPlaatsen),
-           !(isQuiet(at: m.datum) && !(criticalAlerts && urgent)) { return nil }
+        // Mijn buurt on: checked first, because it also applies to a followed capcode and a large incident.
         if radiusEnabled, let c = radiusCenter {
-            guard let lat = m.lat, let lon = m.lon else { return Lf("Je gebruikt Mijn buurt (%@ km) en deze melding heeft geen precieze plek.", radiusKmInGebruik.formatted(.number.precision(.fractionLength(0...1)))) }
+            guard let lat = m.lat, let lon = m.lon, m.hasCoordinate else { return Lf("Je gebruikt Mijn buurt (%@ km) en deze melding heeft geen precieze plek.", radiusKmInGebruik.formatted(.number.precision(.fractionLength(0...1)))) }
             if Self.distanceKm(c.lat, c.lon, lat, lon) > radiusKmInGebruik {
                 return Lf("De melding ligt buiten je straal van %@ km (Mijn buurt).", radiusKmInGebruik.formatted(.number.precision(.fractionLength(0...1))))
             }
         }
+        if volgtCapcode(m) { return nil }
+        let urgent = m.isUrgent
+        if grootIncident, m.isGrootIncident, grootPlaatsen.isEmpty || Werkgebied.shared.matches(m, selected: grootPlaatsen),
+           !(isQuiet(at: m.datum) && !(criticalAlerts && urgent)) { return nil }
         if quietMode {
             let c = Calendar.current.dateComponents([.hour, .minute], from: m.datum)
             let t = (c.hour ?? 0) * 60 + (c.minute ?? 0)
