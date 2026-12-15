@@ -25,6 +25,8 @@ data class Afkorting(
     @SerialName("uitleg_en") val uitlegEn: String? = null,
     val dienst: String? = null,
     val hoofdletters: Boolean = false,
+    /** false: only in the list of all abbreviations, never highlighted in an alert text. */
+    @SerialName("in_tekst") val inTekst: Boolean = true,
 ) {
     /** In the language of the app (English when the server has an English text). */
     val tekst: String get() = if (!isDutch && !uitlegEn.isNullOrBlank()) uitlegEn else uitleg
@@ -63,7 +65,7 @@ object Afkortingen {
     /** The abbreviations in a text in the order they appear. Whole words only; longest term first ("OvD-B" before "OvD"). */
     fun zoek(tekst: String, lijst: List<Afkorting> = items): List<Treffer> {
         val uit = mutableListOf<Treffer>()
-        for (a in lijst.sortedByDescending { it.term.length }) {
+        for (a in lijst.filter { it.inTekst }.sortedByDescending { it.term.length }) {
             val opties = if (a.hoofdletters) emptySet() else setOf(RegexOption.IGNORE_CASE)
             val re = Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(a.term) + "(?![\\p{L}\\p{N}])", opties)
             re.findAll(tekst).forEach { m ->

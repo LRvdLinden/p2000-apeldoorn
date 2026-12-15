@@ -24,7 +24,7 @@ async function afkortingen() {
 export function lokaleUitleg(tekst, lijst) {
   const treffers = [];
   const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  for (const a of [...lijst].sort((x, y) => y.term.length - x.term.length)) {
+  for (const a of lijst.filter((x) => x.in_tekst !== false).sort((x, y) => y.term.length - x.term.length)) {
     const re = new RegExp(`(?<![\\p{L}\\p{N}])${escRe(a.term)}(?![\\p{L}\\p{N}])`, a.hoofdletters ? "gu" : "giu");
     for (const m of tekst.matchAll(re)) {
       const s = m.index, e = s + m[0].length;

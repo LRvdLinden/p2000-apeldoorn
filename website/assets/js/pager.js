@@ -12,7 +12,7 @@ import {
   CODES, isOpgeheven, isKind, isVnog, wShareUrl, mShareUrl, routeLinks, weergave, zetWeergave, kaartKleur, volgKaartKleur, isGrootIncident, radarLaag, meldingFeedback, reistijdenHTML,
   fetchWegBeeld, wegBeeldLaag, wegLeeg, wegDichtBij, toonWegInfo, wegKijkvak, wegInfoHTML, wegInfoTitel } from "./aalerts.js?v=92";
 
-import { uitlegLinkHTML, openUitleg } from "./uitleg.js?v=1";
+import { uitlegLinkHTML, openUitleg } from "./uitleg.js?v=2";
 import { regioLijnen, openRegioIndeling, toonRegioPil } from "./regios.js?v=1";
 
 const $ = (id) => document.getElementById(id);

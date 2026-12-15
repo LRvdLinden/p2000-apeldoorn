@@ -12,7 +12,7 @@ import {
   reistijdenHTML, isBuitenland, luchtSoort, fetchWegBeeld, wegBeeldLaag, toonWegInfo, wegKijkvak,
 } from "./aalerts.js?v=92";
 
-import { uitlegLinkHTML, openUitleg } from "./uitleg.js?v=1";
+import { uitlegLinkHTML, openUitleg } from "./uitleg.js?v=2";
 import { regioLijnen, openRegioIndeling, toonRegioPil } from "./regios.js?v=1";
 
 const $ = (id) => document.getElementById(id);

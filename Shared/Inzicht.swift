@@ -32,12 +32,14 @@ struct Afkorting: Codable, Hashable, Identifiable, Sendable {
     var dienst: String?
     /// Only in capitals counts ("TS" yes, "ts" no).
     var hoofdletters: Bool
+    /// false: only in the list of all abbreviations, never highlighted in an alert text (short vehicle codes such as "BE" or "OR").
+    var inTekst: Bool = true
 
     var id: String { term }
     /// In the language of the app (English when the server has an English text).
     var tekst: String { Config.uiLanguage.hasPrefix("en") ? (uitlegEN?.isEmpty == false ? uitlegEN! : uitleg) : uitleg }
 
-    enum CodingKeys: String, CodingKey { case term, uitleg, uitlegEN = "uitleg_en", dienst, hoofdletters }
+    enum CodingKeys: String, CodingKey { case term, uitleg, uitlegEN = "uitleg_en", dienst, hoofdletters, inTekst = "in_tekst" }
 
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -46,6 +48,7 @@ struct Afkorting: Codable, Hashable, Identifiable, Sendable {
         uitlegEN = try? c.decodeIfPresent(String.self, forKey: .uitlegEN)
         dienst = try? c.decodeIfPresent(String.self, forKey: .dienst)
         hoofdletters = (try? c.decodeIfPresent(Bool.self, forKey: .hoofdletters)) ?? false
+        inTekst = (try? c.decodeIfPresent(Bool.self, forKey: .inTekst)) ?? true
     }
 }
 
@@ -97,7 +100,7 @@ final class AfkortingenStore {
     nonisolated static func zoek(in tekst: String, items: [Afkorting]) -> [(range: Range<String.Index>, afkorting: Afkorting)] {
         var uit: [(range: Range<String.Index>, afkorting: Afkorting)] = []
         // Longest terms first, so "OvD-B" wins from "OvD".
-        for a in items.sorted(by: { $0.term.count > $1.term.count }) {
+        for a in items.filter(\.inTekst).sorted(by: { $0.term.count > $1.term.count }) {
             let escaped = NSRegularExpression.escapedPattern(for: a.term)
             let patroon = #"(?<![\p{L}\p{N}])"# + escaped + #"(?![\p{L}\p{N}])"#
             guard let re = try? NSRegularExpression(pattern: patroon, options: a.hoofdletters ? [] : [.caseInsensitive]) else { continue }
