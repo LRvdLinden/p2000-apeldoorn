@@ -96,6 +96,15 @@ final class MeldingStore {
         }
     }
 
+    /// The area changed (nationwide access: region, all of the Netherlands or a radius): fetch the list again.
+    /// The known IDs are forgotten first, so the alerts of the new area do not count as new (no alarm for each of them).
+    func gebiedGewijzigd() {
+        knownIDs = []
+        incidentExtra = []
+        guard pollTask != nil || bezig != nil || !meldingen.isEmpty else { return }
+        Task { await refresh(opnieuw: true) }
+    }
+
     /// Starts polling every 15 seconds; call when the scene becomes active.
     func startPolling() {
         pollTask?.cancel()

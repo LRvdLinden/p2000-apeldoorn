@@ -77,6 +77,7 @@ struct RootView: View {
             store.onNew = { InAppAlarm.shared.handle($0) }
             store.startPolling()
             InstallPing.send()
+            await Landelijk.shared.controleer()
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
@@ -85,6 +86,7 @@ struct RootView: View {
                 WaarschuwingStore.shared.startPolling()
                 location.start()
                 Task { await account.verifyCredential() }
+                Task { await Landelijk.shared.controleer() }
                 InstallPing.send()
                 if lock.isLocked { Task { await lock.unlock() } }
                 scheduleReview()

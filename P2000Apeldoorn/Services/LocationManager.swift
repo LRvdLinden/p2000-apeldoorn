@@ -23,16 +23,32 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
     /// Location is needed for "Huidige locatie" (distances) and for a radius around the current position.
     var isNeeded: Bool {
         let s = AppSettings.shared
-        return s.useLocation || (s.radiusEnabled && s.radiusMode == "huidig")
+        return s.useLocation || (s.radiusEnabled && s.radiusMode == "huidig") || Landelijk.shared.straalActief
     }
 
     func start() {
+        volgStraal()
         guard isNeeded else { return }
         if manager.authorizationStatus == .notDetermined {
             manager.requestWhenInUseAuthorization()
         } else {
             manager.requestLocation()
         }
+    }
+
+    @ObservationIgnored private var volgtStraal = false
+
+    /// Nationwide radius: follow larger moves with the significant-change service (low power). With "while using the
+    /// app" permission it only delivers while the app is in use; on opening the app the location is asked anyway.
+    func volgStraal() {
+        #if os(iOS)
+        let aan = Landelijk.shared.straalActief
+            && (manager.authorizationStatus == .authorizedWhenInUse || manager.authorizationStatus == .authorizedAlways)
+            && CLLocationManager.significantLocationChangeMonitoringAvailable()
+        guard aan != volgtStraal else { return }
+        volgtStraal = aan
+        if aan { manager.startMonitoringSignificantLocationChanges() } else { manager.stopMonitoringSignificantLocationChanges() }
+        #endif
     }
 
     func stop() {
@@ -53,6 +69,7 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
             #else
             if status == .authorizedWhenInUse || status == .authorizedAlways { self.manager.requestLocation() }
             #endif
+            self.volgStraal()
         }
     }
 
@@ -71,6 +88,7 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
                 s.currentLat = lat
                 s.currentLon = lon
                 if s.radiusEnabled && s.radiusMode == "huidig" { PushManager.syncDevice() }
+                Landelijk.shared.locatieBijgewerkt()
             }
         }
     }

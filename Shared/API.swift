@@ -24,6 +24,12 @@ struct P2000API: Sendable {
         }
     }
 
+    /// Headers of every call to the API: the access token and this install's ID (X-AAlerts-Installatie).
+    static func zetHeaders(_ request: inout URLRequest) async {
+        if let token = await Config.geldigToken() { request.setValue(token, forHTTPHeaderField: "X-AAlerts-Token") }
+        if let id = Installatie.voorAPI { request.setValue(id, forHTTPHeaderField: Installatie.header) }
+    }
+
     private func url(_ path: String, query: [String: String] = [:]) -> URL {
         var comps = URLComponents(url: Config.apiBase.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
         if !query.isEmpty { comps.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) } }
@@ -32,7 +38,7 @@ struct P2000API: Sendable {
 
     private func get<T: Decodable>(_ url: URL, as type: T.Type) async throws -> T {
         var request = URLRequest(url: url)
-        if let token = await Config.geldigToken() { request.setValue(token, forHTTPHeaderField: "X-AAlerts-Token") }
+        await Self.zetHeaders(&request)
         let (data, response) = try await session.data(for: request)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw APIError.badStatus(http.statusCode)
@@ -58,7 +64,7 @@ struct P2000API: Sendable {
     private func send(_ method: String, _ url: URL, json: [String: Any]? = nil) async throws -> Data {
         var request = URLRequest(url: url)
         request.httpMethod = method
-        if let token = await Config.geldigToken() { request.setValue(token, forHTTPHeaderField: "X-AAlerts-Token") }
+        await Self.zetHeaders(&request)
         if let json {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONSerialization.data(withJSONObject: json)
@@ -78,8 +84,23 @@ struct P2000API: Sendable {
     // MARK: - Alerts
 
     /// Latest alerts, newest first.
+    /// With nationwide access the chosen area goes along (gebied=nl, or gebied=straal with lat/lon/km); otherwise
+    /// the request is exactly as before and the server returns the working area.
     func meldingen(limit: Int = 300) async throws -> [Melding] {
-        try await get(url("v1/meldingen", query: ["limit": String(limit)]), as: [Melding].self)
+        var query = Landelijk.meldingenQuery
+        query["limit"] = String(limit)
+        return try await get(url("v1/meldingen", query: query), as: [Melding].self)
+    }
+
+    /// GET /v1/toegang: may this install see all of the Netherlands? nil when the server could not be reached
+    /// (keep the last answer); false for any other answer, also when the endpoint does not exist (404).
+    func toegang() async -> Bool? {
+        struct Antwoord: Decodable { let landelijk: Bool? }
+        var request = URLRequest(url: url("v1/toegang"))
+        await Self.zetHeaders(&request)
+        guard let (data, response) = try? await session.data(for: request), let http = response as? HTTPURLResponse else { return nil }
+        guard (200..<300).contains(http.statusCode) else { return http.statusCode >= 500 ? nil : false }
+        return (try? JSONDecoder().decode(Antwoord.self, from: data))?.landelijk ?? false
     }
 
     func melding(guid: String) async throws -> Melding? {

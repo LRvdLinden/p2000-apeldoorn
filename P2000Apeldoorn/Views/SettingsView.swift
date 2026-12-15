@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreLocation
 import AuthenticationServices
 import StoreKit
 
@@ -446,6 +447,9 @@ struct FilterSettingsView: View {
             } footer: {
                 Text(L("Niets aan = alle disciplines."))
             }
+            if Landelijk.shared.toegang {
+                GebiedSection()
+            }
             Section {
                 NavigationLink {
                     MultiSelectView(title: L("Plaatsen"), options: Config.plaatsen, selection: $settings.plaatsen,
@@ -491,6 +495,91 @@ struct FilterSettingsView: View {
                 }
             }
         }
+    }
+}
+
+/// Filteren › Gebied: only for a device with nationwide access. Mijn regio (default), Heel Nederland, or a radius
+/// of 5–150 km around the current location. Device-only; the list, the map, the widgets and the pushes follow it.
+struct GebiedSection: View {
+    @Environment(LocationManager.self) private var location
+    @State private var plaats: String?
+
+    private var landelijk: Landelijk { Landelijk.shared }
+
+    private var geweigerd: Bool { location.authorization == .denied || location.authorization == .restricted }
+
+    /// Where the device is: the fresh fix of this session, otherwise the last one kept (rounded to ~100 m).
+    private var coordinaat: CLLocationCoordinate2D? {
+        location.location?.coordinate ?? Landelijk.huidigeLocatie.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
+    }
+
+    var body: some View {
+        @Bindable var landelijk = landelijk
+        Section {
+            Picker(selection: Binding(get: { landelijk.gebied }, set: { g in
+                landelijk.gebied = g
+                location.start()
+            })) {
+                Text(L("Mijn regio")).tag(Gebied.regio)
+                Text(L("Heel Nederland")).tag(Gebied.nl)
+                Text(L("Straal vanaf huidige locatie")).tag(Gebied.straal)
+            } label: {
+                Text(L("Gebied"))
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+
+            if landelijk.gebied == .straal {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(L("Straal"))
+                        Spacer()
+                        Text(Lf("%@ km", landelijk.straalKm.formatted(.number.precision(.fractionLength(0)))))
+                            .font(AppFont.body(17, .semibold, relativeTo: .body).monospacedDigit())
+                            .foregroundStyle(Theme.red)
+                    }
+                    Slider(value: $landelijk.straalKm, in: Landelijk.straalBereik, step: 5) {
+                        Text(L("Straal"))
+                    } minimumValueLabel: { Text(verbatim: "5") } maximumValueLabel: { Text(verbatim: "150") }
+                }
+                if geweigerd {
+                    Text(L("A-Alerts mag je locatie niet gebruiken. Zet locatietoegang aan in de instellingen van je toestel; tot die tijd zie je je regio."))
+                        .foregroundStyle(.red)
+                    #if os(iOS)
+                    Button(L("Open Instellingen")) {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    }
+                    #endif
+                } else if coordinaat == nil {
+                    Text(L("Je locatie is nog niet bekend. Tot die tijd zie je je regio."))
+                        .foregroundStyle(.secondary)
+                } else {
+                    LabeledContent(L("Huidige plaats"), value: plaats ?? "…")
+                }
+            }
+        } header: {
+            Text(L("Gebied"))
+        } footer: {
+            switch landelijk.gebied {
+            case .regio: Text(L("Meldingen uit je eigen regio, met je keuze van plaatsen."))
+            case .nl: Text(L("Alle P2000-meldingen van Nederland. Plaatsen en Mijn buurt gelden dan niet; disciplines, prioriteit en de andere filters wel."))
+            case .straal: Text(L("Alle meldingen binnen de straal rond waar je nu bent; de straal schuift mee als je verplaatst. Plaatsen en Mijn buurt gelden dan niet."))
+            }
+        }
+        .onAppear { if landelijk.gebied == .straal { location.start() } }
+        .task(id: locatieSleutel) { await zoekPlaats() }
+    }
+
+    private var locatieSleutel: String {
+        guard landelijk.gebied == .straal, let c = coordinaat else { return "" }
+        return String(format: "%.2f,%.2f", c.latitude, c.longitude)
+    }
+
+    /// Name of the place where the device is now (Apple's reverse geocoding; only for this screen).
+    private func zoekPlaats() async {
+        guard landelijk.gebied == .straal, let c = coordinaat else { return }
+        let marks = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: c.latitude, longitude: c.longitude))
+        if let p = marks?.first { plaats = p.locality ?? p.subAdministrativeArea ?? p.name }
     }
 }
 

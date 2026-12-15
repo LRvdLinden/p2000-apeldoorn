@@ -241,12 +241,18 @@ enum PushManager {
         // Helicopter zones and large incidents (older servers ignore these).
         settings["heli"] = s.heliServerJSON
         settings["groot"] = s.grootServerJSON
-        if s.radiusEnabled, let c = s.radiusCenter {
-            settings["radius_km"] = s.radiusKm
-            settings["lat"] = c.lat
-            settings["lon"] = c.lon
+        let gebied = Landelijk.shared.pushVelden
+        if gebied.isEmpty || gebied["gebied"] as? String == Gebied.regio.rawValue {
+            if s.radiusEnabled, let c = s.radiusCenter {
+                settings["radius_km"] = s.radiusKm
+                settings["lat"] = c.lat
+                settings["lon"] = c.lon
+            }
         }
-        return [
+        // Nationwide access only: the area ("regio", "nl" or "straal" with radius_km/lat/lon). Without access nothing
+        // is added and the registration is exactly as before.
+        settings.merge(gebied) { $1 }
+        var body: [String: Any] = [
             "token": token,
             "platform": platform,
             "environment": environment,
@@ -255,6 +261,8 @@ enum PushManager {
             "install_id": InstallPing.installID,
             "settings": settings,
         ]
+        if let g = gebied["gebied"] { body["gebied"] = g }
+        return body
     }
 
     /// Last APNs registration error (shown with the test button).

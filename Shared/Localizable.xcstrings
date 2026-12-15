@@ -17765,6 +17765,210 @@
           }
         }
       }
+    },
+    "Heel Nederland": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All of the Netherlands"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heel Nederland"
+          }
+        }
+      }
+    },
+    "Mijn regio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My region"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mijn regio"
+          }
+        }
+      }
+    },
+    "Straal vanaf huidige locatie": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Radius from current location"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Straal vanaf huidige locatie"
+          }
+        }
+      }
+    },
+    "Straal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Radius"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Straal"
+          }
+        }
+      }
+    },
+    "Huidige plaats": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current place"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Huidige plaats"
+          }
+        }
+      }
+    },
+    "Open Instellingen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Settings"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Instellingen"
+          }
+        }
+      }
+    },
+    "Alle P2000-meldingen van Nederland op de meldkamer. De keuze van plaatsen geldt dan niet; disciplines en prioriteit wel.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All P2000 alerts in the Netherlands on the control room screen. Your choice of places does not apply then; disciplines and priority do."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle P2000-meldingen van Nederland op de meldkamer. De keuze van plaatsen geldt dan niet; disciplines en prioriteit wel."
+          }
+        }
+      }
+    },
+    "A-Alerts mag je locatie niet gebruiken. Zet locatietoegang aan in de instellingen van je toestel; tot die tijd zie je je regio.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A-Alerts may not use your location. Turn on location access in your device's settings; until then you see your region."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A-Alerts mag je locatie niet gebruiken. Zet locatietoegang aan in de instellingen van je toestel; tot die tijd zie je je regio."
+          }
+        }
+      }
+    },
+    "Je locatie is nog niet bekend. Tot die tijd zie je je regio.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your location is not known yet. Until then you see your region."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je locatie is nog niet bekend. Tot die tijd zie je je regio."
+          }
+        }
+      }
+    },
+    "Meldingen uit je eigen regio, met je keuze van plaatsen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alerts from your own region, with your choice of places."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meldingen uit je eigen regio, met je keuze van plaatsen."
+          }
+        }
+      }
+    },
+    "Alle P2000-meldingen van Nederland. Plaatsen en Mijn buurt gelden dan niet; disciplines, prioriteit en de andere filters wel.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All P2000 alerts in the Netherlands. Places and My area do not apply then; disciplines, priority and the other filters do."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle P2000-meldingen van Nederland. Plaatsen en Mijn buurt gelden dan niet; disciplines, prioriteit en de andere filters wel."
+          }
+        }
+      }
+    },
+    "Alle meldingen binnen de straal rond waar je nu bent; de straal schuift mee als je verplaatst. Plaatsen en Mijn buurt gelden dan niet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All alerts within the radius around where you are now; the radius moves along when you move. Places and My area do not apply then."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle meldingen binnen de straal rond waar je nu bent; de straal schuift mee als je verplaatst. Plaatsen en Mijn buurt gelden dan niet."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

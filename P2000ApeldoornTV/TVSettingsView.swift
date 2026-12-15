@@ -29,6 +29,16 @@ struct TVSettingsView: View {
                         Text(L("Satelliet")).tag("satellite")
                     }
                 }
+                if Landelijk.shared.toegang {
+                    Section {
+                        Toggle(L("Heel Nederland"), isOn: Binding(get: { Landelijk.shared.gebied == .nl },
+                                                                  set: { Landelijk.shared.gebied = $0 ? .nl : .regio }))
+                    } header: {
+                        Text(L("Gebied"))
+                    } footer: {
+                        Text(L("Alle P2000-meldingen van Nederland op de meldkamer. De keuze van plaatsen geldt dan niet; disciplines en prioriteit wel."))
+                    }
+                }
                 ForEach(KaartLaagGroep.allCases) { groep in
                     Section {
                         // The TV map shows the region only: no layers for all of the Netherlands.

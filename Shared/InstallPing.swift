@@ -8,14 +8,9 @@ import UIKit
 @MainActor
 enum InstallPing {
     private static let defaults = UserDefaults.standard
-    private static let idKey = "install.id", lastKey = "install.lastPing", stateKey = "install.lastState"
+    private static let lastKey = "install.lastPing", stateKey = "install.lastState"
 
-    static var installID: String {
-        if let id = defaults.string(forKey: idKey) { return id }
-        let id = UUID().uuidString.lowercased()
-        defaults.set(id, forKey: idKey)
-        return id
-    }
+    static var installID: String { Installatie.eigenID }
 
     /// "Toestel-ID" for support: the first 8 characters of the install ID, e.g. "3F9A-12BC".
     static var toestelID: String {

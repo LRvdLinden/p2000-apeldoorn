@@ -107,12 +107,14 @@ struct TVRootView: View {
             store.startPolling()
             WaarschuwingStore.shared.startPolling()
             InstallPing.send()
+            await Landelijk.shared.controleer()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 store.startPolling()
                 WaarschuwingStore.shared.startPolling()
                 InstallPing.send()
+                Task { await Landelijk.shared.controleer() }
             } else if phase == .background {
                 store.stopPolling()
                 WaarschuwingStore.shared.stopPolling()

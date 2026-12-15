@@ -432,9 +432,12 @@ final class AppSettings {
 
     func matchesList(_ m: Melding) -> Bool {
         if isVerborgenSoort(m) { return false }
-        if !withinRadius(m) { return false }
+        // Nationwide access with Heel Nederland or a radius: the server chose the area, so places and Mijn buurt
+        // are skipped here; disciplines, priority and the other filters still apply.
+        let gebiedVanServer = Landelijk.plaatsenOverslaan
+        if !gebiedVanServer, !withinRadius(m) { return false }
         if !diensten.isEmpty, !diensten.contains(m.dienst.rawValue) { return false }
-        if !Werkgebied.shared.matches(m, selected: plaatsen) { return false }
+        if !gebiedVanServer, !Werkgebied.shared.matches(m, selected: plaatsen) { return false }
         if !prioriteiten.isEmpty, !prioriteiten.contains((m.prioriteit ?? "").uppercased()) { return false }
         return true
     }
