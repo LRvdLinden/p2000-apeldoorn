@@ -249,7 +249,8 @@ fun MapScreen(nav: Nav) {
     val meldingen = remember(Store.meldingen, periode, Settings.diensten, Settings.plaatsen, Settings.prioriteiten, Settings.radiusEnabled, nl.lrvdlinden.aalerts.data.Landelijk.effectief) {
         Store.meldingen.filter { it.millis >= cutoff && it.hasCoordinate && it.hasStreet && Settings.matchesList(it) }
     }.filter { it.soort.key !in verborgen }
-    val warns = Store.waarschuwingen.filter { (it.startAt.toEpochMilli() >= cutoff || it.isActief) }
+    // Nationwide (access per device): the same area, regions and Mijn buurt radius as the list.
+    val warns = Store.waarschuwingen.filter { (it.startAt.toEpochMilli() >= cutoff || it.isActief) && (!Landelijk.actief || Settings.matchesList(it)) }
     val points = mutableListOf<MapPoint>()
     val areas = mutableListOf<MapArea>()
     if (KaartLaag.WERKGEBIED.key in lagen) areas += MapArea("werkgebied", Werkgebied.gemeenteGebied, 0xFFCF0A1E, 0.03, width = 1.5)

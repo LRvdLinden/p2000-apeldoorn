@@ -108,6 +108,19 @@ data class Reistijd(
     }
 }
 
+/** One item that fails to decode (nationwide there are many) is skipped, never the whole layer. */
+internal fun verkeerLijst(json: String): VerkeerResponse {
+    val o = AppJson.parseToJsonElement(json) as? kotlinx.serialization.json.JsonObject ?: return VerkeerResponse()
+    fun <T> lijst(k: String, f: (kotlinx.serialization.json.JsonElement) -> T): List<T> =
+        (o[k] as? kotlinx.serialization.json.JsonArray).orEmpty().mapNotNull { runCatching { f(it) }.getOrNull() }
+    return VerkeerResponse(
+        items = lijst("items") { AppJson.decodeFromJsonElement(VerkeerItem.serializer(), it) },
+        flitsers = lijst("flitsers") { AppJson.decodeFromJsonElement(Flitser.serializer(), it) },
+        reistijden = lijst("reistijden") { AppJson.decodeFromJsonElement(Reistijd.serializer(), it) },
+        bijgewerkt = (o["bijgewerkt"] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content,
+    )
+}
+
 @Serializable
 data class VerkeerResponse(val items: List<VerkeerItem> = emptyList(), val flitsers: List<Flitser> = emptyList(),
                            val reistijden: List<Reistijd> = emptyList(), val bijgewerkt: String? = null)

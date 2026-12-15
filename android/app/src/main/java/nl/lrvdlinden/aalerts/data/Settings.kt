@@ -219,14 +219,15 @@ object Settings {
         if (!notificationsEnabled) return tr("Pushmeldingen staan uit in Instellingen.", "Notifications are off in Settings.")
         if (verbergContact && m.isContactMeldkamer) return tr("Je verbergt \"Graag contact meldkamer\" in de filters.", "You hide \"Graag contact meldkamer\" in the filters.")
         if (verbergTest && m.isTestOproep) return tr("Je verbergt testoproepen in de filters.", "You hide test calls in the filters.")
-        if (volgtCapcode(m)) return null
-        if (grootWanted(m)) return null
+        // Mijn buurt on: nothing from outside the radius, also not for a followed capcode or a large incident (as the server).
         val km = if (radiusKm % 1.0 == 0.0) radiusKm.toInt().toString() else radiusKm.toString()
-        if (radiusEnabled && !Landelijk.actief) radiusCenter?.let { c ->
+        if (radiusEnabled) radiusCenter?.let { c ->
             val la = m.lat; val lo = m.lon
             if (la == null || lo == null) return tr("Je gebruikt Mijn buurt ($km km) en deze melding heeft geen precieze plek.", "You use My area ($km km) and this alert has no exact location.")
             if (Geo.distanceKm(c.first, c.second, la, lo) > radiusKm) return tr("De melding ligt buiten je straal van $km km (Mijn buurt).", "The alert is outside your $km km radius (My area).")
         }
+        if (volgtCapcode(m)) return null
+        if (grootWanted(m)) return null
         val t = java.time.Instant.ofEpochMilli(m.millis).atZone(java.time.ZoneId.of("Europe/Amsterdam"))
         val min = t.hour * 60 + t.minute
         fun hm(x: Int) = "%02d:%02d".format(x / 60, x % 60)
@@ -294,11 +295,13 @@ object Settings {
     fun matchesList(m: Melding): Boolean {
         // Hidden kinds stay hidden everywhere, also for a followed capcode.
         if (isVerborgenSoort(m)) return false
-        // A followed capcode is always shown, also outside the list filters.
+        // Mijn buurt on: nothing from outside the radius (no spot = not shown), also not for a followed capcode.
+        // Also for all of the Netherlands with Mijn buurt (gebied=straal): a safety net for anything the server let through.
+        if (!withinRadius(m)) return false
+        // A followed capcode is always shown, also outside the other list filters.
         if (volgtCapcode(m)) return true
         // All of the Netherlands or a radius (access per device): the server picked the area, the place filter is skipped.
         val landelijk = Landelijk.actief
-        if (!landelijk && !withinRadius(m)) return false
         if (diensten.isNotEmpty() && m.soort.key !in diensten) return false
         if (!landelijk && !Werkgebied.matches(m, plaatsen)) return false
         if (landelijk && !Landelijk.inRegios(m.lat, m.lon)) return false
@@ -309,13 +312,14 @@ object Settings {
     fun matchesList(w: Waarschuwing): Boolean {
         if (waarschuwingFilter.isNotEmpty() && w.filterKey !in waarschuwingFilter && w.bron !in waarschuwingFilter) return false
         // Warnings nationwide or in a radius (access per device): the server picked them, the place filter is skipped.
-        if (Landelijk.actiefVoor("waarschuwingen")) return Landelijk.inRegios(w.lat, w.lon)
-        if (plaatsen.isNotEmpty() && plaatsen.none { w.covers(it) }) return false
+        val landelijk = Landelijk.actiefVoor("waarschuwingen")
+        if (landelijk && !Landelijk.inRegios(w.lat, w.lon)) return false
+        if (!landelijk && plaatsen.isNotEmpty() && plaatsen.none { w.covers(it) }) return false
+        // Mijn buurt on (also nationwide): nothing from outside the radius; without a spot only AMBER Alert.
         val c = radiusCenter
         if (radiusEnabled && c != null) {
             if (w.bron == "amber") return true // all of the Netherlands
-            // A VNOG incident without a known spot: the place filter decides.
-            if (w.bron == "vnog" && !w.hasCoordinate) return true
+            if (w.bron == "vnog" && !w.hasCoordinate) return false
             if (w.bron == "burgernet" || w.gebied == null) {
                 val la = w.lat ?: return false; val lo = w.lon ?: return false
                 if (Geo.distanceKm(c.first, c.second, la, lo) > radiusKm + 2) return false

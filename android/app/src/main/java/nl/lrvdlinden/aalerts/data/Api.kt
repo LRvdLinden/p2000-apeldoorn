@@ -160,7 +160,7 @@ object Api {
     suspend fun heliVluchten(id: String): List<HeliVlucht> = runCatching { AppJson.decodeFromString<HeliVluchten>(getText("${base}v1/helikopters/${enc(id)}/vluchten")).vluchten }.getOrDefault(emptyList())
     suspend fun status(): AppStatus? = runCatching { AppJson.decodeFromString<AppStatus>(getText("${base}v1/status")) }.getOrNull()
     /** landelijk: all of the Netherlands (layer "Verkeer in heel Nederland"); otherwise the region of A-Alerts. */
-    suspend fun verkeer(landelijk: Boolean = false): VerkeerResponse? = runCatching { AppJson.decodeFromString<VerkeerResponse>(getGebied("${base}v1/verkeer" + if (landelijk) "?landelijk=1" else "", "verkeer")) }.getOrNull()
+    suspend fun verkeer(landelijk: Boolean = false): VerkeerResponse? = runCatching { verkeerLijst(getGebied("${base}v1/verkeer" + if (landelijk) "?landelijk=1" else "", "verkeer")) }.getOrNull()
     /** Motorway picture around a spot (alert detail): hectometre posts, matrix and text signs, jams. r in metres (max 6000). */
     suspend fun verkeerWeg(lat: Double, lon: Double, r: Int = 3000): WegBeeld? =
         runCatching { AppJson.decodeFromString<WegBeeld>(getText("${base}v1/verkeer/weg?lat=${"%.5f".format(java.util.Locale.US, lat)}&lon=${"%.5f".format(java.util.Locale.US, lon)}&r=$r")) }.getOrNull()

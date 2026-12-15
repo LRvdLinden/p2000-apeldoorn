@@ -30,7 +30,10 @@ class ReistijdenWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         Settings.init(context.applicationContext)
-        val lijst = Reistijd.gesorteerd(Api.verkeer()?.reistijden.orEmpty())
+        nl.lrvdlinden.aalerts.data.Landelijk.init(context.applicationContext)
+        val alle = Reistijd.gesorteerd(Api.verkeer()?.reistijden.orEmpty())
+        // Nationwide (access per device): many roads, so the largest delays first.
+        val lijst = if (nl.lrvdlinden.aalerts.data.Landelijk.actiefVoor("verkeer")) alle.sortedByDescending { it.vertragingMin } else alle
         val nu = Instant.now()
         provideContent { Content(lijst, nu) }
     }

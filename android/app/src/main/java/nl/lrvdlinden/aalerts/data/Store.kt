@@ -87,7 +87,7 @@ object Store {
     val knmiActief: List<Waarschuwing> get() = waarschuwingen.filter { it.isKind && it.isActief }.sortedByDescending { it.startAt } +
         // A running VNOG incident next: it stays in the bar until VNOG closes it.
         waarschuwingen.filter { it.isVnog && it.isActief && Settings.matchesList(it) }.sortedByDescending { it.startAt } +
-        waarschuwingen.filter { it.bron == "knmi" && !it.isBeeindigd }
+        waarschuwingen.filter { it.bron == "knmi" && !it.isBeeindigd && (!Landelijk.actief || Settings.matchesList(it)) }
 
     fun stats(day: LocalDate): DayStats = DayStats(day, meldingen)
 }
