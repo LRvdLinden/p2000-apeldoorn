@@ -222,7 +222,7 @@ object Settings {
         if (volgtCapcode(m)) return null
         if (grootWanted(m)) return null
         val km = if (radiusKm % 1.0 == 0.0) radiusKm.toInt().toString() else radiusKm.toString()
-        if (radiusEnabled) radiusCenter?.let { c ->
+        if (radiusEnabled && !Landelijk.actief) radiusCenter?.let { c ->
             val la = m.lat; val lo = m.lon
             if (la == null || lo == null) return tr("Je gebruikt Mijn buurt ($km km) en deze melding heeft geen precieze plek.", "You use My area ($km km) and this alert has no exact location.")
             if (Geo.distanceKm(c.first, c.second, la, lo) > radiusKm) return tr("De melding ligt buiten je straal van $km km (Mijn buurt).", "The alert is outside your $km km radius (My area).")
@@ -241,7 +241,7 @@ object Settings {
             return if (p.van < p.tot) min >= p.van && min < p.tot && dag in p.dagen
             else if (min >= p.van) dag in p.dagen else min < p.tot && (if (dag == 1) 7 else dag - 1) in p.dagen
         }
-        fun past(p: MeldingProfiel) = (p.diensten.isEmpty() || m.soort.key in p.diensten) && Werkgebied.matches(m, p.plaatsen) &&
+        fun past(p: MeldingProfiel) = (p.diensten.isEmpty() || m.soort.key in p.diensten) && (Landelijk.actief || Werkgebied.matches(m, p.plaatsen)) &&
             (p.prioriteiten.isEmpty() || (m.prioriteit ?: "").uppercase() in p.prioriteiten)
         val actief = profielen.filter { geldt(it) }
         if (actief.isEmpty()) return tr("Geen van je meldingsprofielen was actief op dat moment (tijden of dagen).", "None of your notification profiles was active at that time (times or days).")
@@ -296,15 +296,18 @@ object Settings {
         if (isVerborgenSoort(m)) return false
         // A followed capcode is always shown, also outside the list filters.
         if (volgtCapcode(m)) return true
-        if (!withinRadius(m)) return false
+        // All of the Netherlands or a radius (access per device): the server picked the area, the place filter is skipped.
+        val landelijk = Landelijk.actief
+        if (!landelijk && !withinRadius(m)) return false
         if (diensten.isNotEmpty() && m.soort.key !in diensten) return false
-        if (!Werkgebied.matches(m, plaatsen)) return false
+        if (!landelijk && !Werkgebied.matches(m, plaatsen)) return false
         if (prioriteiten.isNotEmpty() && (m.prioriteit ?: "").uppercase() !in prioriteiten) return false
         return true
     }
 
     fun matchesList(w: Waarschuwing): Boolean {
         if (waarschuwingFilter.isNotEmpty() && w.filterKey !in waarschuwingFilter && w.bron !in waarschuwingFilter) return false
+        if (Landelijk.actief) return true
         if (plaatsen.isNotEmpty() && plaatsen.none { w.covers(it) }) return false
         val c = radiusCenter
         if (radiusEnabled && c != null) {

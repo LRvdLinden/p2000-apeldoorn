@@ -246,7 +246,7 @@ fun MapScreen(nav: Nav) {
     }
 
     val cutoff = System.currentTimeMillis() - periode * 3600_000L
-    val meldingen = remember(Store.meldingen, periode, Settings.diensten, Settings.plaatsen, Settings.prioriteiten, Settings.radiusEnabled) {
+    val meldingen = remember(Store.meldingen, periode, Settings.diensten, Settings.plaatsen, Settings.prioriteiten, Settings.radiusEnabled, nl.lrvdlinden.aalerts.data.Landelijk.effectief) {
         Store.meldingen.filter { it.millis >= cutoff && it.hasCoordinate && it.hasStreet && Settings.matchesList(it) }
     }.filter { it.soort.key !in verborgen }
     val warns = Store.waarschuwingen.filter { (it.startAt.toEpochMilli() >= cutoff || it.isActief) }

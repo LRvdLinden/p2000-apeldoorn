@@ -15,6 +15,8 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import nl.lrvdlinden.aalerts.data.InstallPing
+import nl.lrvdlinden.aalerts.data.Landelijk
+import nl.lrvdlinden.aalerts.data.Store
 import nl.lrvdlinden.aalerts.data.Settings
 import nl.lrvdlinden.aalerts.push.Push
 import nl.lrvdlinden.aalerts.ui.AAlertsRoot
@@ -58,6 +60,13 @@ class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // Access per device (start and back in the foreground, cached 10 minutes); with "straal" also the location.
+        lifecycleScope.launch {
+            val voor = Landelijk.query
+            Landelijk.check()
+            val verplaatst = Landelijk.volgLocatie(applicationContext, vers = true)
+            if (verplaatst || voor != Landelijk.query) Store.refresh()
+        }
         // Lock again after 30 seconds in the background.
         if (Settings.appLock && lastBackground > 0 && System.currentTimeMillis() - lastBackground > 30_000) locked = true
     }

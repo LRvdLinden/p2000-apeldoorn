@@ -105,8 +105,12 @@ fun AAlertsRoot(activity: MainActivity) {
 
         // Refresh alerts and warnings every 15 seconds while the app is open.
         LaunchedEffect(Unit) {
-            while (true) { Store.refresh(); delay(15_000) }
+            while (true) { nl.lrvdlinden.aalerts.data.Landelijk.volgLocatie(activity.applicationContext); Store.refresh(); delay(15_000) }
         }
+        // Another area (only with access per device): fetch the list again at once.
+        val gebiedSleutel = nl.lrvdlinden.aalerts.data.Landelijk.effectief + nl.lrvdlinden.aalerts.data.Landelijk.km
+        var eersteGebied by remember { mutableStateOf(true) }
+        LaunchedEffect(gebiedSleutel) { if (eersteGebied) eersteGebied = false else Store.refresh() }
 
         // Push, widget or share link → the right screen.
         val dest = activity.bestemming

@@ -1,6 +1,7 @@
 package nl.lrvdlinden.aalerts.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -42,7 +43,7 @@ fun PagerScreen(nav: Nav) {
 
     val gelezen = Settings.gelezen
     val items: List<TimelineItem> = remember(Store.meldingen, Store.waarschuwingen, Settings.diensten, Settings.plaatsen, Settings.prioriteiten,
-        Settings.waarschuwingFilter, Settings.radiusEnabled, Settings.radiusKm, Settings.hideRead, Settings.verbergContact, Settings.verbergTest, query, gelezen.size, Settings.zoekBuitenFilters) {
+        Settings.waarschuwingFilter, Settings.radiusEnabled, Settings.radiusKm, Landelijk.effectief, Settings.hideRead, Settings.verbergContact, Settings.verbergTest, query, gelezen.size, Settings.zoekBuitenFilters) {
         val q = query.trim().lowercase()
         // While searching, "also outside my filters" finds alerts that the list filters would hide.
         val alles = q.isNotEmpty() && Settings.zoekBuitenFilters
@@ -170,7 +171,9 @@ fun FilterSheet(onDismiss: () -> Unit) {
                         .forEach { (k, l) -> SelectChip(l, k in Settings.waarschuwingFilter) { Settings.waarschuwingFilter = Settings.waarschuwingFilter.toggle(k) } }
                 }
             }
+            if (Landelijk.toegang) GebiedKeuze()
             SectionCard(tr("Plaatsen", "Places")) {
+                if (Landelijk.actief) Text(tr("Geldt niet bij Heel Nederland of een straal.", "Does not apply to All of the Netherlands or a radius."), color = Muted, fontSize = 12.sp)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Werkgebied.namen.forEach { p -> SelectChip(p, p in Settings.plaatsen) { Settings.plaatsen = Settings.plaatsen.toggle(p) } }
                 }
@@ -189,6 +192,55 @@ fun FilterSheet(onDismiss: () -> Unit) {
             }
             TextButton(onClick = { Settings.diensten = emptySet(); Settings.plaatsen = emptySet(); Settings.prioriteiten = emptySet(); Settings.waarschuwingFilter = emptySet(); Settings.radiusEnabled = false }) {
                 Text(tr("Alle filters wissen", "Clear all filters"))
+            }
+        }
+    }
+}
+
+/** "Gebied" (only for a device with access to all of the Netherlands): own region, all of the Netherlands, or a radius. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GebiedKeuze() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val heeftRecht = { androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+    var geweigerd by remember { mutableStateOf(false) }
+    val locPerm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) {
+        geweigerd = !heeftRecht()
+        updateLocation(ctx)
+        scope.launch { Landelijk.volgLocatie(ctx.applicationContext, vers = true); Store.refresh() }
+    }
+    val straal = Landelijk.gebied == "straal"
+    val plek = Landelijk.locatie
+    val plaats by produceState<String?>(null, plek, straal) { value = if (straal && plek != null) Landelijk.plaatsNaam(ctx) else null }
+    var km by remember { mutableStateOf(Landelijk.km.toFloat()) }
+    SectionCard(tr("Gebied", "Area")) {
+        listOf("regio" to tr("Mijn regio", "My region"), "nl" to tr("Heel Nederland", "All of the Netherlands"), "straal" to tr("Straal vanaf huidige locatie", "Radius from current location"))
+            .forEach { (k, l) ->
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
+                    Landelijk.gebied = k
+                    if (k == "straal") {
+                        if (heeftRecht()) scope.launch { Landelijk.volgLocatie(ctx.applicationContext, vers = true); Store.refresh() }
+                        else locPerm.launch(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION, android.Manifest.permission.ACCESS_FINE_LOCATION))
+                    }
+                }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = Landelijk.gebied == k, onClick = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(l)
+                }
+            }
+        if (straal) {
+            Text(tr("Straal: ${km.toInt()} km", "Radius: ${km.toInt()} km"), fontWeight = FontWeight.Medium)
+            Slider(km, { km = (Math.round(it / 5f) * 5).toFloat() }, onValueChangeFinished = { Landelijk.km = km.toInt() },
+                valueRange = Landelijk.MIN_KM.toFloat()..Landelijk.MAX_KM.toFloat(), steps = (Landelijk.MAX_KM - Landelijk.MIN_KM) / 5 - 1)
+            when {
+                plek == null && (geweigerd || !heeftRecht()) -> {
+                    Text(tr("A-Alerts heeft je locatie nodig voor de straal. Die blijft op je toestel; de server krijgt alleen een afgeronde positie (±100 m).",
+                        "A-Alerts needs your location for the radius. It stays on your device; the server only gets a rounded position (±100 m)."), color = Muted, fontSize = 13.sp)
+                    Button(onClick = { locPerm.launch(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION, android.Manifest.permission.ACCESS_FINE_LOCATION)) }) { Text(tr("Locatie gebruiken", "Use location")) }
+                }
+                plek == null -> Text(tr("Huidige locatie wordt bepaald…", "Finding your current location…"), color = Muted, fontSize = 13.sp)
+                else -> Text(tr("Rond ", "Around ") + (plaats ?: tr("je huidige locatie", "your current location")), color = Muted, fontSize = 13.sp)
             }
         }
     }

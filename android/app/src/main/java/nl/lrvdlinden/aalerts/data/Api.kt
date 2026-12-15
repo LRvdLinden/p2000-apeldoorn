@@ -13,6 +13,10 @@ import java.util.concurrent.TimeUnit
 
 /** Client for the A-Alerts API (Cloudflare Worker): the same API the Apple apps and the website use. */
 object Api {
+    /** The install id of this device (X-AAlerts-Installatie on every call to the A-Alerts API); set at app start. */
+    @Volatile var installId: String? = null
+    private val apiHost: String? = runCatching { java.net.URI(BuildConfig.API_BASE).host }.getOrNull()
+
     /** Signed token for X-AAlerts-Token (soort a, valid 10 minutes); null without a key. */
     private fun token(): String? {
         val key = BuildConfig.API_KEY
@@ -28,6 +32,7 @@ object Api {
         .addInterceptor { chain ->
             chain.proceed(chain.request().newBuilder()
                 .apply { token()?.let { header("X-AAlerts-Token", it) } }
+                .apply { installId?.takeIf { chain.request().url.host == apiHost }?.let { header("X-AAlerts-Installatie", it) } }
                 .header("Accept", "application/json")
                 .header("X-App-Client", "A-Alerts-Android/${BuildConfig.VERSION_NAME}")
                 .header("User-Agent", "A-Alerts-Android/${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
@@ -73,7 +78,14 @@ object Api {
 
     internal fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
-    suspend fun meldingen(limit: Int = 300): List<Melding> = AppJson.decodeFromString(getText("${base}v1/meldingen?limit=$limit"))
+    /** The list: regional, or (only for a device with access) all of the Netherlands / a radius ([Landelijk.query]). */
+    suspend fun meldingen(limit: Int = 300): List<Melding> =
+        AppJson.decodeFromString(getText("${base}v1/meldingen?limit=$limit" + (Landelijk.query?.let { "&$it" } ?: "")))
+    /** GET /v1/toegang: true when this install may see all of the Netherlands; false on any answer that is not a yes
+     *  (also when the server does not know the route yet); null without a connection. */
+    suspend fun toegang(): Boolean? = try {
+        AppJson.parseToJsonElement(getText("${base}v1/toegang")).jsonObject["landelijk"]?.jsonPrimitive?.booleanOrNull ?: false
+    } catch (e: HttpException) { if (e.code >= 500) null else false } catch (e: kotlinx.serialization.SerializationException) { false } catch (e: IllegalArgumentException) { false } catch (e: Exception) { null }
     /** Alerts of one place (?plaats=) or unit (?eenheid=), newest first. */
     suspend fun meldingen(filter: MeldingFilter, limit: Int = 100): List<Melding> =
         AppJson.decodeFromString(getText("${base}v1/meldingen?${filter.query}&limit=$limit"))

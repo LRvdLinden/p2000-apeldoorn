@@ -11,6 +11,8 @@ class AAlertsApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Settings.init(this)
+        nl.lrvdlinden.aalerts.data.Api.installId = nl.lrvdlinden.aalerts.data.InstallPing.id(this)
+        nl.lrvdlinden.aalerts.data.Landelijk.init(this)
         if (Settings.firstUse == 0L) Settings.firstUse = System.currentTimeMillis()
         Werkgebied.load(this)
         nl.lrvdlinden.aalerts.data.InAppAlarm.init(this)
