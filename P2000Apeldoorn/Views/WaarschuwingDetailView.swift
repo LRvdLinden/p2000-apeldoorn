@@ -108,6 +108,16 @@ struct WaarschuwingDetailView: View {
         }
     }
 
+    /// Last part of the id; a KNMI warning per province ("knmi:<event>:<start>:<provincie>") shows the part before the province.
+    static func korteID(_ w: Waarschuwing) -> String {
+        let delen = w.id.split(separator: ":").map(String.init)
+        guard let laatste = delen.last else { return "" }
+        if w.bron == .knmi, delen.count >= 4, laatste.range(of: #"^[a-z-]+$"#, options: .regularExpression) != nil {
+            return delen[delen.count - 2]
+        }
+        return laatste
+    }
+
     private func content(_ w: Waarschuwing) -> some View {
         ScrollView {
             VStack(spacing: 16) {
@@ -115,7 +125,7 @@ struct WaarschuwingDetailView: View {
                 if w.isOpgeheven { opgehevenCard(w) }
                 if w.bron == .nlalert && w.isActief { notice(L("A-Alerts is aanvullend op NL-Alert. Volg altijd het advies in het NL-Alert-bericht.")) }
                 HStack {
-                    Text(verbatim: "\(MeldingDetailView.bronNaam(w.bron)) \(w.id.split(separator: ":").last.map(String.init) ?? "")")
+                    Text(verbatim: "\(MeldingDetailView.bronNaam(w.bron)) \(Self.korteID(w))")
                     Spacer()
                     Text(w.statusLabel)
                 }
