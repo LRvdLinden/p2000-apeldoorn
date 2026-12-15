@@ -124,3 +124,5 @@ table.tabel th, table.tabel td { text-align: left; padding: 8px 6px; border-top:
 table.tabel th { color: var(--muted, #6b7280); font-weight: 600; font-size: .78rem; border-top: 0; }
 @media (max-width: 700px) { table.tabel th:nth-child(3), table.tabel td:nth-child(3) { display: none; } }
 .tag.green { background: rgba(22,163,74,.15); color: #16A34A; }
+.switch-label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-weight: 600; font-size: .85rem; cursor: pointer; }
+.switch-label input { width: 18px; height: 18px; accent-color: var(--red); margin: 0; }

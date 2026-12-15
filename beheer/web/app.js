@@ -78,7 +78,7 @@ $("logout").addEventListener("click", logout);
 
 // ------------------------------------------------------------------ routing
 
-const VIEWS = { dashboard: ["Dashboard", dashboard], status: ["Status", statusView], bronnen: ["Bronnen", bronnenView], meldingen: ["Meldingen", meldingen], waarschuwingen: ["Waarschuwingen", waarschuwingen], nieuws: ["Nieuws", nieuws], widgets: ["Widgets", widgets], fouten: ["Gemelde fouten", fouten], toestel: ["Toestel zoeken", toestel], push: ["Push", push], teksten: ["Teksten", teksten], instellingen: ["Instellingen", instellingen] };
+const VIEWS = { dashboard: ["Dashboard", dashboard], status: ["Status", statusView], bronnen: ["Bronnen", bronnenView], meldingen: ["Meldingen", meldingen], waarschuwingen: ["Waarschuwingen", waarschuwingen], nieuws: ["Nieuws", nieuws], widgets: ["Widgets", widgets], fouten: ["Gemelde fouten", fouten], toestel: ["Toestel zoeken", toestel], toestellen: ["Alle toestellen", toestellen], push: ["Push", push], teksten: ["Teksten", teksten], instellingen: ["Instellingen", instellingen] };
 let current = null, timer = null;
 
 function route() {
@@ -783,6 +783,85 @@ async function toestel(el) {
   };
   $("tzForm").onsubmit = (e) => { e.preventDefault(); zoek(); };
   if (laatsteCode) zoek();
+}
+
+// Alle toestellen, met per toestel de schakelaar Heel Nederland (landelijke toegang, alleen via het beheer).
+// GET /v1/beheer/toestellen?zoek=&landelijk=0|1&limit=100&offset=0, POST /v1/beheer/toestellen/landelijk {id, aan}
+const TS = { zoek: "", landelijk: false, lijst: [], totaal: 0, gen: 0 };
+const PLATFORM_ICON = { ios: "📱", ipados: "📱", macos: "💻", android: "🤖", tvos: "📺", watchos: "⌚️" };
+async function toestellen(el) {
+  el.innerHTML = `<div class="card"><div class="toolbar" style="align-items:center;margin-bottom:6px">
+      <input type="search" id="tsZoek" placeholder="Zoek op code, model of platform" value="${esc(TS.zoek)}" autocomplete="off">
+      <label class="switch-label"><input type="checkbox" id="tsLand" ${TS.landelijk ? "checked" : ""}> Alleen landelijk</label></div>
+    <p class="muted" style="font-size:.8rem;margin:0">Met Heel Nederland krijgt een toestel alle P2000-meldingen van Nederland en kiest de gebruiker in de app het gebied. Andere toestellen merken niets.</p></div>
+    <div class="card" style="padding:0"><div id="tsKop" class="muted" style="padding:12px 14px;font-size:.8rem"></div><div id="tsLijst"></div>
+    <div style="padding:12px 14px;text-align:center"><button class="btn" id="tsMeer" hidden>Meer laden</button></div></div>`;
+  let timerZoek = null;
+  $("tsZoek").oninput = () => { clearTimeout(timerZoek); timerZoek = setTimeout(() => { TS.zoek = $("tsZoek").value.trim(); laad(true); }, 400); };
+  $("tsZoek").onkeydown = (e) => { if (e.key === "Enter") { clearTimeout(timerZoek); TS.zoek = $("tsZoek").value.trim(); laad(true); } };
+  $("tsLand").onchange = () => { TS.landelijk = $("tsLand").checked; laad(true); };
+  $("tsMeer").onclick = () => laad(false);
+
+  const rij = (t) => {
+    const [naam] = PLATFORM[t.platform] || [t.platform || "?"];
+    const sinds = t.landelijk && t.landelijk_sinds ? ` · landelijk sinds ${dt(t.landelijk_sinds)}` : "";
+    return `<div class="item" style="cursor:default" data-tsid="${esc(t.id)}">
+      <div style="font-size:1.4rem;width:28px;text-align:center" title="${esc(naam)}">${PLATFORM_ICON[t.platform] || "❔"}</div>
+      <div class="grow" style="flex:1;min-width:0">
+        <div><b style="font-family:monospace;font-size:1rem">${esc(t.code)}</b>
+          <button class="link" data-tscopy="${esc(t.code)}" title="Kopieer code">⧉</button>
+          ${t.landelijk ? `<span class="tag">Landelijk</span>` : ""}</div>
+        <div>${esc(naam)} ${esc(t.os || "")}${t.model ? ` · ${esc(t.model)}` : ""}</div>
+        <small>A-Alerts ${esc(t.app_version || "?")} (${esc(t.build || "?")}) · push ${t.push ? "aan" : "uit"} · laatst gezien ${ago(t.laatst)}${sinds}</small>
+      </div>
+      <label class="switch-label" title="Alle P2000-meldingen van Nederland voor dit toestel"><input type="checkbox" data-tsland="${esc(t.id)}" ${t.landelijk ? "checked" : ""}> Heel Nederland</label>
+    </div>`;
+  };
+  const teken = () => {
+    $("tsKop").textContent = `${TS.lijst.length} van ${TS.totaal} toestellen`;
+    $("tsLijst").innerHTML = TS.lijst.length ? TS.lijst.map(rij).join("")
+      : `<p class="muted" style="padding:0 14px 12px">${TS.zoek ? "Geen toestel gevonden met deze zoekterm." : "Er zijn nog geen toestellen."}</p>`;
+    $("tsMeer").hidden = TS.lijst.length >= TS.totaal;
+    $("tsLijst").querySelectorAll("[data-tscopy]").forEach((b) => (b.onclick = async () => {
+      try { await navigator.clipboard.writeText(b.dataset.tscopy); toast("Code gekopieerd"); } catch { toast(b.dataset.tscopy); }
+    }));
+    $("tsLijst").querySelectorAll("[data-tsland]").forEach((c) => (c.onchange = async () => {
+      const id = c.dataset.tsland, aan = c.checked;
+      const i = TS.lijst.findIndex((x) => x.id === id);
+      if (i < 0) return;
+      const oud = TS.lijst[i];
+      TS.lijst[i] = { ...oud, landelijk: aan }; // optimistisch
+      c.disabled = true;
+      try {
+        TS.lijst[i] = await api("POST", "/v1/beheer/toestellen/landelijk", { id, aan });
+        toast(`${oud.code}: Heel Nederland ${aan ? "aan" : "uit"}`);
+      } catch (e) {
+        TS.lijst[i] = oud;
+        toast(`Heel Nederland ${aan ? "aanzetten" : "uitzetten"} mislukt: ${e.message}`);
+      }
+      teken();
+    }));
+  };
+  const laad = async (opnieuw) => {
+    const gen = ++TS.gen;
+    const q = new URLSearchParams({ limit: "100", offset: String(opnieuw ? 0 : TS.lijst.length) });
+    if (TS.zoek) q.set("zoek", TS.zoek);
+    if (TS.landelijk) q.set("landelijk", "1");
+    $("tsMeer").disabled = true;
+    try {
+      const r = await api("GET", `/v1/beheer/toestellen?${q}`);
+      if (gen !== TS.gen) return;
+      const bekend = new Set(opnieuw ? [] : TS.lijst.map((x) => x.id));
+      TS.lijst = opnieuw ? r.toestellen : TS.lijst.concat(r.toestellen.filter((x) => !bekend.has(x.id)));
+      TS.totaal = r.totaal;
+      teken();
+      $("updated").textContent = "Bijgewerkt " + new Date().toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" });
+      $("error").hidden = true;
+    } catch (e) {
+      if (gen === TS.gen) { $("error").textContent = e.message; $("error").hidden = false; }
+    } finally { if (gen === TS.gen && $("tsMeer")) $("tsMeer").disabled = false; }
+  };
+  await laad(true);
 }
 
 async function push(el) {

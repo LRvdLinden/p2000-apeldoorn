@@ -13,6 +13,7 @@ Beide praten met het beheerdeel van de API (Cloudflare Worker in `../worker`), a
 - **Dashboard:** status (feed, cron, APNs, WeatherKit, Apple Maps), actieve app-gebruikers, **wel/niet ingelogd met Apple**, push aan/uit, platforms, versies, nieuwe en actieve gebruikers per dag, **websitebezoekers** (zonder cookies), populairste pagina's, meest bekeken meldingen, meldingen vandaag vs. gisteren.
 - **Meldingen:** zoeken, verbergen, titel/categorie/locatie/coördinaten corrigeren of terugdraaien.
 - **Push:** eigen bericht naar iedereen of naar gebruikers van bepaalde plaatsen, met geschiedenis.
+- **Alle toestellen:** lijst van alle installaties (toestel-ID, platform, OS-versie, model, appversie en build, push, laatst gezien) met zoeken, filter *Alleen landelijk*, meer laden en per toestel de schakelaar *Heel Nederland* (landelijke toegang, `GET /v1/beheer/toestellen`, `POST /v1/beheer/toestellen/landelijk`).
 - **Teksten:** privacyverklaring, cookies, voorwaarden, disclaimer en changelog bewerken (direct live in app en website).
 - **Waarschuwingen (A-Alerts):** NL-Alert, Burgernet en KNMI zoeken en filteren, verbergen in apps en website, of handmatig beëindigen (brongegevens blijven ongewijzigd).
 - **Dashboard (A-Alerts):** status van NL-Alert, Burgernet, KNMI en adsb.lol, helikopters in de lucht, waarschuwingen per bron en het gebruik van de notificatieprofielen.
