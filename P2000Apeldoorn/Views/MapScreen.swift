@@ -447,7 +447,7 @@ struct MapScreen: View {
 
     @MapContentBuilder private var radiusLaag: some MapContent {
         if settings.radiusActive, let c = settings.radiusCenter {
-            MapCircle(center: CLLocationCoordinate2D(latitude: c.lat, longitude: c.lon), radius: settings.radiusKm * 1000)
+            MapCircle(center: CLLocationCoordinate2D(latitude: c.lat, longitude: c.lon), radius: settings.radiusKmInGebruik * 1000)
                 .foregroundStyle(Theme.red.opacity(0.08))
                 .stroke(Theme.red, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
         }

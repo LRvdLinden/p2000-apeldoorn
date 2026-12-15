@@ -26,7 +26,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     /// Alerts within this distance give a pop-up (the radius of "Mijn buurt" when that is on).
     private var buurtKm: Double {
         let s = AppSettings.shared
-        return s.radiusEnabled ? s.radiusKm : 5
+        return s.radiusEnabled ? s.radiusKmInGebruik : 5
     }
 
     // MARK: - Scene

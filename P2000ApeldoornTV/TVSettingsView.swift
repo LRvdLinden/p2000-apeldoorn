@@ -31,8 +31,7 @@ struct TVSettingsView: View {
                 }
                 if Landelijk.shared.toegang {
                     Section {
-                        Toggle(L("Heel Nederland"), isOn: Binding(get: { Landelijk.shared.gebied == .nl },
-                                                                  set: { Landelijk.shared.gebied = $0 ? .nl : .regio }))
+                        Toggle(L("Heel Nederland"), isOn: Bindable(Landelijk.shared).heelNL)
                     } header: {
                         Text(L("Gebied"))
                     } footer: {

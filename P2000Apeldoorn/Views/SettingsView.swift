@@ -1,5 +1,4 @@
 import SwiftUI
-import CoreLocation
 import AuthenticationServices
 import StoreKit
 
@@ -88,7 +87,7 @@ struct SettingsView: View {
                     RadiusSettingsView()
                 } label: {
                     SettingsRow(icon: "scope", color: .red, title: L("Mijn buurt"),
-                                value: settings.radiusEnabled ? Lf("%@ km", settings.radiusKm.formatted(.number.precision(.fractionLength(0...1)))) : L("Uit"))
+                                value: settings.radiusEnabled ? Lf("%@ km", settings.radiusKmInGebruik.formatted(.number.precision(.fractionLength(0...1)))) : L("Uit"))
                 }
                 Toggle(isOn: Binding(get: { settings.useLocation }, set: { on in
                     settings.useLocation = on
@@ -370,9 +369,12 @@ struct MultiSelectView: View {
     var footer: String = L("Tip: niets geselecteerd = alles tonen")
     /// Optional grouping (e.g. "Plaatsen en dorpen" and "Buurtschappen"); the footer goes under the last group.
     var groups: [(titel: String, opties: [String])]? = nil
+    /// Place filter of a device with nationwide access: "Heel Nederland" on top.
+    var heelNederland = false
 
     var body: some View {
         List {
+            if heelNederland { HeelNederlandSection() }
             if let groups {
                 ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
                     Section {
@@ -447,16 +449,14 @@ struct FilterSettingsView: View {
             } footer: {
                 Text(L("Niets aan = alle disciplines."))
             }
-            if Landelijk.shared.toegang {
-                GebiedSection()
-            }
             Section {
                 NavigationLink {
                     MultiSelectView(title: L("Plaatsen"), options: Config.plaatsen, selection: $settings.plaatsen,
                                     footer: L("Niets geselecteerd = alle plaatsen. Buurtschappen herken je aan de straat van de melding; meldingen zonder straat staan onder de plaats zelf."),
-                                    groups: Config.plaatsGroepen)
+                                    groups: Config.plaatsGroepen, heelNederland: Landelijk.shared.toegang)
                 } label: {
-                    LabeledContent(L("Plaatsen"), value: AppSettings.summary(settings.plaatsen) { $0 })
+                    LabeledContent(L("Plaatsen"), value: Landelijk.shared.toegang && Landelijk.shared.heelNL
+                                   ? L("Heel Nederland") : AppSettings.summary(settings.plaatsen) { $0 })
                 }
                 NavigationLink {
                     MultiSelectView(title: L("Prioriteit"), options: Config.prioriteiten, selection: $settings.prioriteiten)
@@ -470,7 +470,7 @@ struct FilterSettingsView: View {
                 NavigationLink {
                     RadiusSettingsView()
                 } label: {
-                    LabeledContent(L("Mijn buurt"), value: settings.radiusEnabled ? Lf("%@ km", settings.radiusKm.formatted(.number.precision(.fractionLength(0...1)))) : L("Uit"))
+                    LabeledContent(L("Mijn buurt"), value: settings.radiusEnabled ? Lf("%@ km", settings.radiusKmInGebruik.formatted(.number.precision(.fractionLength(0...1)))) : L("Uit"))
                 }
             }
             WaarschuwingFilterSection()
@@ -498,88 +498,79 @@ struct FilterSettingsView: View {
     }
 }
 
-/// Filteren › Gebied: only for a device with nationwide access. Mijn regio (default), Heel Nederland, or a radius
-/// of 5–150 km around the current location. Device-only; the list, the map, the widgets and the pushes follow it.
-struct GebiedSection: View {
-    @Environment(LocationManager.self) private var location
-    @State private var plaats: String?
-
+/// "Heel Nederland" on top of the place filter, only for a device with nationwide access. Ticked: alerts (and, where
+/// the server offers them, warnings, news, traffic and aviation) from all of the Netherlands, or within Mijn buurt
+/// through the whole country; the places below do not apply then. With it, an optional choice of safety regions.
+struct HeelNederlandSection: View {
     private var landelijk: Landelijk { Landelijk.shared }
-
-    private var geweigerd: Bool { location.authorization == .denied || location.authorization == .restricted }
-
-    /// Where the device is: the fresh fix of this session, otherwise the last one kept (rounded to ~100 m).
-    private var coordinaat: CLLocationCoordinate2D? {
-        location.location?.coordinate ?? Landelijk.huidigeLocatie.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
-    }
 
     var body: some View {
         @Bindable var landelijk = landelijk
         Section {
-            Picker(selection: Binding(get: { landelijk.gebied }, set: { g in
-                landelijk.gebied = g
-                location.start()
-            })) {
-                Text(L("Mijn regio")).tag(Gebied.regio)
-                Text(L("Heel Nederland")).tag(Gebied.nl)
-                Text(L("Straal vanaf huidige locatie")).tag(Gebied.straal)
-            } label: {
-                Text(L("Gebied"))
+            Toggle(isOn: $landelijk.heelNL) {
+                Label(L("Heel Nederland"), systemImage: "map")
             }
-            .pickerStyle(.inline)
-            .labelsHidden()
-
-            if landelijk.gebied == .straal {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text(L("Straal"))
-                        Spacer()
-                        Text(Lf("%@ km", landelijk.straalKm.formatted(.number.precision(.fractionLength(0)))))
-                            .font(AppFont.body(17, .semibold, relativeTo: .body).monospacedDigit())
-                            .foregroundStyle(Theme.red)
-                    }
-                    Slider(value: $landelijk.straalKm, in: Landelijk.straalBereik, step: 5) {
-                        Text(L("Straal"))
-                    } minimumValueLabel: { Text(verbatim: "5") } maximumValueLabel: { Text(verbatim: "150") }
-                }
-                if geweigerd {
-                    Text(L("A-Alerts mag je locatie niet gebruiken. Zet locatietoegang aan in de instellingen van je toestel; tot die tijd zie je je regio."))
-                        .foregroundStyle(.red)
-                    #if os(iOS)
-                    Button(L("Open Instellingen")) {
-                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                    }
-                    #endif
-                } else if coordinaat == nil {
-                    Text(L("Je locatie is nog niet bekend. Tot die tijd zie je je regio."))
-                        .foregroundStyle(.secondary)
-                } else {
-                    LabeledContent(L("Huidige plaats"), value: plaats ?? "…")
+            if landelijk.heelNL {
+                NavigationLink {
+                    VeiligheidsregioKeuzeView()
+                } label: {
+                    LabeledContent(L("Veiligheidsregio's"), value: VeiligheidsregioKeuzeView.samenvatting(landelijk.regios))
                 }
             }
-        } header: {
-            Text(L("Gebied"))
         } footer: {
-            switch landelijk.gebied {
-            case .regio: Text(L("Meldingen uit je eigen regio, met je keuze van plaatsen."))
-            case .nl: Text(L("Heel Nederland: alle P2000-meldingen en, waar beschikbaar, ook waarschuwingen, nieuws, verkeer en luchtvaart. Plaatsen en Mijn buurt gelden dan niet; disciplines, prioriteit en de andere filters wel."))
-            case .straal: Text(L("Alles binnen de straal rond waar je nu bent: meldingen en, waar beschikbaar, waarschuwingen, nieuws, verkeer en luchtvaart. De straal schuift mee als je verplaatst. Plaatsen en Mijn buurt gelden dan niet."))
+            Text(landelijk.heelNL
+                 ? L("Meldingen uit heel Nederland; met Mijn buurt aan alleen binnen je straal. De plaatsen hieronder gelden dan niet.")
+                 : L("Uit: alleen je eigen regio, met je keuze van plaatsen."))
+        }
+    }
+}
+
+/// Multiple choice of the 25 safety regions (GET /v1/veiligheidsregios); none ticked = all of the Netherlands.
+struct VeiligheidsregioKeuzeView: View {
+    @State private var store = VeiligheidsregioStore.shared
+
+    static func samenvatting(_ gekozen: Set<Int>) -> String {
+        if gekozen.isEmpty { return L("Heel Nederland") }
+        if gekozen.count == 1, let nr = gekozen.first, let r = VeiligheidsregioStore.shared.regios.first(where: { $0.nr == nr }) { return r.naam }
+        return Lf("%lld regio's", gekozen.count)
+    }
+
+    var body: some View {
+        let landelijk = Landelijk.shared
+        List {
+            Section {
+                if store.regios.isEmpty {
+                    ProgressView()
+                }
+                ForEach(store.regios, id: \.nr) { r in
+                    Button {
+                        if landelijk.regios.contains(r.nr) { landelijk.regios.remove(r.nr) } else { landelijk.regios.insert(r.nr) }
+                    } label: {
+                        HStack(spacing: 12) {
+                            Circle().fill(r.kleur).frame(width: 12, height: 12)
+                            Text(r.naam).foregroundStyle(.primary)
+                            Spacer()
+                            if landelijk.regios.contains(r.nr) {
+                                Image(systemName: "checkmark").foregroundStyle(Theme.red).fontWeight(.semibold)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            } footer: {
+                Text(L("Niets geselecteerd = heel Nederland. Geldt samen met Mijn buurt als die aan staat."))
             }
         }
-        .onAppear { if landelijk.gebied == .straal { location.start() } }
-        .task(id: locatieSleutel) { await zoekPlaats() }
-    }
-
-    private var locatieSleutel: String {
-        guard landelijk.gebied == .straal, let c = coordinaat else { return "" }
-        return String(format: "%.2f,%.2f", c.latitude, c.longitude)
-    }
-
-    /// Name of the place where the device is now (Apple's reverse geocoding; only for this screen).
-    private func zoekPlaats() async {
-        guard landelijk.gebied == .straal, let c = coordinaat else { return }
-        let marks = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: c.latitude, longitude: c.longitude))
-        if let p = marks?.first { plaats = p.locality ?? p.subAdministrativeArea ?? p.name }
+        .navigationTitle(L("Veiligheidsregio's"))
+        .toolbar {
+            if !landelijk.regios.isEmpty {
+                ToolbarItem(placement: .primaryAction) {
+                    Button(L("Wis keuze")) { landelijk.regios = [] }
+                }
+            }
+        }
+        .task { await store.laad() }
     }
 }
 
@@ -652,7 +643,7 @@ struct NotificationSettingsView: View {
                     NavigationLink {
                         RadiusSettingsView()
                     } label: {
-                        LabeledContent(L("Mijn buurt"), value: settings.radiusEnabled ? Lf("%@ km", settings.radiusKm.formatted(.number.precision(.fractionLength(0...1)))) : L("Uit"))
+                        LabeledContent(L("Mijn buurt"), value: settings.radiusEnabled ? Lf("%@ km", settings.radiusKmInGebruik.formatted(.number.precision(.fractionLength(0...1)))) : L("Uit"))
                     }
                 } footer: {
                     Text(L("Met Mijn buurt krijg je voor alle profielen alleen meldingen binnen de gekozen afstand."))

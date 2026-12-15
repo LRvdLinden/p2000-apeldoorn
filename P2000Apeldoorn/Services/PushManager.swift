@@ -244,12 +244,13 @@ enum PushManager {
         let gebied = Landelijk.shared.pushVelden
         if gebied.isEmpty || gebied["gebied"] as? String == Gebied.regio.rawValue {
             if s.radiusEnabled, let c = s.radiusCenter {
-                settings["radius_km"] = s.radiusKm
+                settings["radius_km"] = s.radiusKmInGebruik
                 settings["lat"] = c.lat
                 settings["lon"] = c.lon
             }
         }
-        // Nationwide access only: the area ("regio", "nl" or "straal" with radius_km/lat/lon). Without access nothing
+        // Nationwide access only: the area ("regio", "nl" or "straal" with radius_km/lat/lon, and veiligheidsregios
+        // for nl/straal). Without access nothing
         // is added and the registration is exactly as before.
         settings.merge(gebied) { $1 }
         var body: [String: Any] = [
@@ -262,6 +263,7 @@ enum PushManager {
             "settings": settings,
         ]
         if let g = gebied["gebied"] { body["gebied"] = g }
+        if let r = gebied["veiligheidsregios"] { body["veiligheidsregios"] = r }
         return body
     }
 

@@ -46,14 +46,14 @@ struct RadiusSettingsView: View {
                         HStack {
                             Text(L("Radius"))
                             Spacer()
-                            Text(Lf("%@ km", settings.radiusKm.formatted(.number.precision(.fractionLength(settings.radiusKm < 10 ? 1 : 0)))))
+                            Text(Lf("%@ km", settings.radiusKmInGebruik.formatted(.number.precision(.fractionLength(settings.radiusKmInGebruik < 10 ? 1 : 0)))))
                                 .font(AppFont.body(17, .semibold, relativeTo: .body).monospacedDigit())
                                 .foregroundStyle(Theme.red)
                         }
-                        Slider(value: Binding(get: { settings.radiusKm }, set: { settings.radiusKm = $0; recenter() }),
-                               in: 0.5...25, step: 0.5) {
+                        Slider(value: Binding(get: { settings.radiusKmInGebruik }, set: { settings.radiusKm = $0; recenter() }),
+                               in: (settings.radiusMax > 25 ? 1 : 0.5)...settings.radiusMax, step: settings.radiusMax > 25 ? 1 : 0.5) {
                             Text(L("Radius"))
-                        } minimumValueLabel: { Text("0,5") } maximumValueLabel: { Text("25") }
+                        } minimumValueLabel: { Text(verbatim: settings.radiusMax > 25 ? "1" : "0,5") } maximumValueLabel: { Text(verbatim: settings.radiusMax.formatted(.number.precision(.fractionLength(0)))) }
                     }
                 } header: {
                     Text(L("Mijn buurt"))
@@ -112,7 +112,7 @@ struct RadiusSettingsView: View {
         MapReader { proxy in
             Map(position: $position) {
                 if let center {
-                    MapCircle(center: center, radius: settings.radiusKm * 1000)
+                    MapCircle(center: center, radius: settings.radiusKmInGebruik * 1000)
                         .foregroundStyle(Theme.red.opacity(0.14))
                         .stroke(Theme.red, lineWidth: 2)
                     Annotation(L("Middelpunt"), coordinate: center, anchor: .center) {
@@ -143,7 +143,7 @@ struct RadiusSettingsView: View {
 
     private func recenter() {
         let c = center ?? CLLocationCoordinate2D(latitude: Config.center.lat, longitude: Config.center.lon)
-        let meters = max(settings.radiusKm, 1) * 2600
+        let meters = max(settings.radiusKmInGebruik, 1) * 2600
         withAnimation {
             position = .region(MKCoordinateRegion(center: c, latitudinalMeters: meters, longitudinalMeters: meters))
         }

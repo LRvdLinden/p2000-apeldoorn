@@ -38,7 +38,7 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
 
     @ObservationIgnored private var volgtStraal = false
 
-    /// Nationwide radius: follow larger moves with the significant-change service (low power). With "while using the
+    /// Heel Nederland with Mijn buurt around the current location: follow larger moves with the significant-change service (low power). With "while using the
     /// app" permission it only delivers while the app is in use; on opening the app the location is asked anyway.
     func volgStraal() {
         #if os(iOS)
@@ -88,7 +88,7 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
                 s.currentLat = lat
                 s.currentLon = lon
                 if s.radiusEnabled && s.radiusMode == "huidig" { PushManager.syncDevice() }
-                Landelijk.shared.locatieBijgewerkt()
+                Landelijk.shared.buurtBijgewerkt()
             }
         }
     }

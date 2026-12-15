@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import CoreLocation
 #if canImport(WidgetKit) && !os(tvOS)
 import WidgetKit
 #endif
@@ -34,13 +35,13 @@ enum Installatie {
     }
 }
 
-/// The area the list, the map and the pushes cover. Only a device that has been given access in beheer can choose
-/// anything other than `regio`; every other device keeps the working area, exactly as before.
+/// The area the list, the map and the pushes cover. Derived, never chosen directly: `regio` (as before), `nl` (Heel
+/// Nederland ticked) or `straal` (Heel Nederland ticked and Mijn buurt on: its radius and centre, through the country).
 enum Gebied: String, CaseIterable, Sendable {
     case regio, nl, straal
 }
 
-/// Parts of the app that the server can deliver for the chosen area (field `onderdelen` of GET /v1/toegang; missing =
+/// Parts of the app that the server can deliver for the area (field `onderdelen` of GET /v1/toegang; missing =
 /// only `p2000`). Only these are asked with `gebied`; the rest stays regional.
 enum Onderdeel: String, CaseIterable, Sendable {
     case p2000, waarschuwingen, nieuws, verkeer, lucht
@@ -48,77 +49,83 @@ enum Onderdeel: String, CaseIterable, Sendable {
 
 /// Access to all P2000 alerts in the Netherlands for this device (GET /v1/toegang). Device-only: kept in the App Group
 /// (so the widgets follow it), never synced through iCloud, because the access belongs to this one install.
+/// With access, the place filter gets the option "Heel Nederland" on top; only when that is ticked does anything change.
 @MainActor
 @Observable
 final class Landelijk {
     static let shared = Landelijk()
 
-    nonisolated static let straalBereik: ClosedRange<Double> = 5...150
-    nonisolated static let straalStandaard: Double = 25
+    /// Highest Mijn buurt radius for a device with access (other devices keep their own maximum).
+    nonisolated static let maxKm: Double = 150
 
     private enum Sleutel {
         static let toegang = "landelijk.toegang", gecontroleerd = "landelijk.gecontroleerd", onderdelen = "landelijk.onderdelen"
-        static let gebied = "landelijk.gebied", straalKm = "landelijk.straalKm"
-        static let ankerLat = "landelijk.ankerLat", ankerLon = "landelijk.ankerLon"
+        static let serverRegios = "landelijk.serverRegios"
+        static let heelNL = "landelijk.heelNL", regios = "landelijk.regios"
+        static let ankerLat = "landelijk.ankerLat", ankerLon = "landelijk.ankerLon", ankerKm = "landelijk.ankerKm"
     }
     nonisolated private static var d: UserDefaults { AppGroup.defaults }
 
     /// True when this install may see the whole country (answer of the server, cached 10 minutes).
     private(set) var toegang: Bool = false
-    /// The choice in Filteren › Gebied (only shown with access).
-    var gebied: Gebied = .regio {
+    /// "Heel Nederland" at the top of the place filter (only shown with access).
+    var heelNL: Bool = false {
         didSet {
-            guard !laden, gebied != oldValue else { return }
-            Self.d.set(gebied.rawValue, forKey: Sleutel.gebied)
+            guard !laden, heelNL != oldValue else { return }
+            Self.d.set(heelNL, forKey: Sleutel.heelNL)
+            if heelNL { Task { await VeiligheidsregioStore.shared.laad() } }
             pasToe()
         }
     }
-    /// Radius around the current location for `straal` (5–150 km).
-    var straalKm: Double = Landelijk.straalStandaard {
+    /// Safety regions (numbers of /v1/veiligheidsregios) within Heel Nederland; empty = the whole country.
+    var regios: Set<Int> = [] {
         didSet {
-            guard !laden, straalKm != oldValue else { return }
-            Self.d.set(straalKm, forKey: Sleutel.straalKm)
-            straalTaak?.cancel()
-            straalTaak = Task { [weak self] in
-                // A slider sends many values: fetch once it stands still.
-                try? await Task.sleep(for: .seconds(0.8))
-                guard !Task.isCancelled, let self, self.effectief == .straal else { return }
-                self.verversen()
-            }
+            guard !laden, regios != oldValue else { return }
+            Self.d.set(regios.sorted(), forKey: Sleutel.regios)
+            if Self.effectiefGebied != .regio { verversen() }
         }
     }
 
     @ObservationIgnored private var laden = true
-    @ObservationIgnored private var straalTaak: Task<Void, Never>?
     @ObservationIgnored private var bezig = false
     @ObservationIgnored private var laatsteEffectief: Gebied = .regio
 
     private init() {
         toegang = Self.d.bool(forKey: Sleutel.toegang)
-        gebied = Gebied(rawValue: Self.d.string(forKey: Sleutel.gebied) ?? "") ?? .regio
-        let km = Self.d.double(forKey: Sleutel.straalKm)
-        straalKm = km > 0 ? min(max(km, Self.straalBereik.lowerBound), Self.straalBereik.upperBound) : Self.straalStandaard
-        laatsteEffectief = effectief
+        heelNL = Self.d.bool(forKey: Sleutel.heelNL)
+        regios = Set((Self.d.array(forKey: Sleutel.regios) as? [Int]) ?? [])
+        laatsteEffectief = Self.effectiefGebied
         laden = false
     }
 
-    /// What is in use now: `regio` without access, and also for `straal` while the location is not known yet.
+    /// What is in use now.
     var effectief: Gebied { Self.effectiefGebied }
 
-    var straalActief: Bool { toegang && gebied == .straal }
+    /// Heel Nederland is on with Mijn buurt around the current location: the location has to be followed.
+    var straalActief: Bool { Self.effectiefGebied == .straal && Self.d.string(forKey: "settings.radiusMode") != "vast" }
 
     // MARK: - Read from any thread (P2000API, filters, widgets)
 
+    nonisolated static var heeftToegang: Bool { d.bool(forKey: Sleutel.toegang) }
+
     nonisolated static var effectiefGebied: Gebied {
-        guard d.bool(forKey: Sleutel.toegang) else { return .regio }
-        let g = Gebied(rawValue: d.string(forKey: Sleutel.gebied) ?? "") ?? .regio
-        if g == .straal && huidigeLocatie == nil { return .regio }
-        return g
+        guard heeftToegang, d.bool(forKey: Sleutel.heelNL) else { return .regio }
+        return d.bool(forKey: "settings.radiusEnabled") && straalCentrum != nil ? .straal : .nl
     }
 
-    nonisolated static var effectiefStraalKm: Double {
-        let km = d.double(forKey: Sleutel.straalKm)
-        return min(max(km > 0 ? km : straalStandaard, straalBereik.lowerBound), straalBereik.upperBound)
+    /// Centre of Mijn buurt (keys of AppSettings): the fixed point, or the last known location of this device.
+    nonisolated static var straalCentrum: (lat: Double, lon: Double)? {
+        if d.string(forKey: "settings.radiusMode") == "vast" {
+            let lat = d.double(forKey: "settings.fixedLat"), lon = d.double(forKey: "settings.fixedLon")
+            return lat == 0 && lon == 0 ? nil : (lat, lon)
+        }
+        return huidigeLocatie
+    }
+
+    /// The Mijn buurt radius in km (1–150).
+    nonisolated static var straalKm: Double {
+        let km = d.double(forKey: "settings.radiusKm")
+        return min(max(km > 0 ? km : 5, 1), maxKm)
     }
 
     /// Last known location of this device (rounded to ~100 m by LocationManager; key of AppSettings.currentLat/Lon).
@@ -127,14 +134,22 @@ final class Landelijk {
         return lat == 0 && lon == 0 ? nil : (lat, lon)
     }
 
+    /// The chosen safety regions (only while Heel Nederland is in use).
+    nonisolated static var gekozenRegios: [Int] {
+        effectiefGebied == .regio ? [] : ((d.array(forKey: Sleutel.regios) as? [Int]) ?? []).sorted()
+    }
+
+    /// True when the server said it filters on `regios` itself; otherwise the app filters by the region polygons.
+    nonisolated static var serverFiltertRegios: Bool { d.bool(forKey: Sleutel.serverRegios) }
+
     /// The parts the server delivers for the area (always at least p2000).
     nonisolated static var onderdelen: Set<Onderdeel> {
         let lijst = (d.stringArray(forKey: Sleutel.onderdelen) ?? []).compactMap(Onderdeel.init(rawValue:))
         return Set(lijst).union([.p2000])
     }
 
-    /// True when this part is asked for the chosen area (nationwide access, nl or straal, and the server offers it).
-    /// Then the local place filters and Mijn buurt of the app are skipped for it: the server chose the area.
+    /// True when this part is asked for the area (access, Heel Nederland ticked, and the server offers the part).
+    /// Then the place filter and Mijn buurt of the app are skipped for it: the server chose the area.
     nonisolated static func actief(_ o: Onderdeel) -> Bool {
         effectiefGebied != .regio && onderdelen.contains(o)
     }
@@ -145,22 +160,26 @@ final class Landelijk {
     /// Extra parameters for GET /v1/meldingen. Empty for the working area (exactly the request of before).
     nonisolated static var meldingenQuery: [String: String] { query(.p2000) }
 
-    /// Extra parameters (gebied, and lat/lon/km for straal) for the endpoint of this part; empty when it stays regional.
+    /// Extra parameters (gebied, lat/lon/km for straal, regios) for the endpoint of this part; empty when regional.
     nonisolated static func query(_ o: Onderdeel) -> [String: String] {
         actief(o) ? gebiedQuery : [:]
     }
 
     nonisolated private static var gebiedQuery: [String: String] {
+        var q: [String: String]
         switch effectiefGebied {
         case .regio:
             return [:]
         case .nl:
-            return ["gebied": "nl"]
+            q = ["gebied": "nl"]
         case .straal:
-            guard let c = huidigeLocatie else { return [:] }
-            return ["gebied": "straal", "lat": String(format: "%.3f", c.lat), "lon": String(format: "%.3f", c.lon),
-                    "km": String(Int(effectiefStraalKm.rounded()))]
+            guard let c = straalCentrum else { return ["gebied": "nl"] }
+            q = ["gebied": "straal", "lat": String(format: "%.3f", c.lat), "lon": String(format: "%.3f", c.lon),
+                 "km": String(format: "%g", (straalKm * 10).rounded() / 10)]
         }
+        let r = gekozenRegios
+        if !r.isEmpty { q["regios"] = r.map(String.init).joined(separator: ",") }
+        return q
     }
 
     // MARK: - Access
@@ -175,17 +194,20 @@ final class Landelijk {
         guard let antwoord = await P2000API.shared.toegang() else { return } // no connection: keep what we had
         Self.d.set(Date.now.timeIntervalSince1970, forKey: Sleutel.gecontroleerd)
         let nieuweOnderdelen = antwoord.landelijk ? (antwoord.onderdelen ?? []).sorted() : []
-        let onderdelenAnders = nieuweOnderdelen != (Self.d.stringArray(forKey: Sleutel.onderdelen) ?? []).sorted()
+        let anders = nieuweOnderdelen != (Self.d.stringArray(forKey: Sleutel.onderdelen) ?? []).sorted()
+            || antwoord.regios != Self.serverFiltertRegios
         Self.d.set(nieuweOnderdelen, forKey: Sleutel.onderdelen)
+        Self.d.set(antwoord.landelijk && antwoord.regios, forKey: Sleutel.serverRegios)
+        if antwoord.landelijk, heelNL { Task { await VeiligheidsregioStore.shared.laad() } }
         guard antwoord.landelijk != toegang else {
             // Same access, but the server now delivers more (or fewer) parts: fetch them for the area.
-            if onderdelenAnders, effectief != .regio { verversen() }
+            if anders, effectief != .regio { verversen() }
             return
         }
         toegang = antwoord.landelijk
         Self.d.set(antwoord.landelijk, forKey: Sleutel.toegang)
-        if !antwoord.landelijk, gebied != .regio {
-            gebied = .regio // calls pasToe()
+        if !antwoord.landelijk, heelNL {
+            heelNL = false // calls pasToe()
         } else {
             pasToe()
         }
@@ -193,31 +215,41 @@ final class Landelijk {
 
     // MARK: - Changes
 
-    /// The current location moved (called by LocationManager). With `straal` the list and the push registration follow
-    /// it once it moved more than a tenth of the radius (at least 1 km).
-    func locatieBijgewerkt() {
-        guard toegang else { return }
+    /// Mijn buurt or the location changed (called by AppSettings and LocationManager). With Heel Nederland and Mijn buurt
+    /// the list and the push registration follow it once it moved more than a tenth of the radius (at least 1 km).
+    func buurtBijgewerkt() {
+        guard toegang, heelNL else { return }
         if laatsteEffectief != effectief { pasToe(); return }
-        guard effectief == .straal, let c = Self.huidigeLocatie else { return }
+        guard effectief == .straal, let c = Self.straalCentrum else { return }
         let lat = Self.d.double(forKey: Sleutel.ankerLat), lon = Self.d.double(forKey: Sleutel.ankerLon)
+        let km = Self.d.double(forKey: Sleutel.ankerKm)
         let verplaatst = lat == 0 && lon == 0 ? Double.infinity : AppSettings.distanceKm(lat, lon, c.lat, c.lon)
-        guard verplaatst > max(1, Self.effectiefStraalKm / 10) else { return }
-        verversen()
+        guard verplaatst > max(1, Self.straalKm / 10) || abs(km - Self.straalKm) >= 0.5 else { return }
+        buurtTaak?.cancel()
+        buurtTaak = Task { [weak self] in
+            // A slider sends many values: fetch once it stands still.
+            try? await Task.sleep(for: .seconds(0.8))
+            guard !Task.isCancelled else { return }
+            self?.verversen()
+        }
     }
+    @ObservationIgnored private var buurtTaak: Task<Void, Never>?
 
     private func pasToe() {
         let nu = effectief
-        guard nu != laatsteEffectief || nu == .straal else { return }
+        guard nu != laatsteEffectief else { return }
         laatsteEffectief = nu
         verversen()
     }
 
-    /// Fetches the list again for the new area and re-registers for push.
+    /// Fetches everything again for the new area and re-registers for push.
     private func verversen() {
-        if let c = Self.huidigeLocatie {
+        laatsteEffectief = effectief
+        if let c = Self.straalCentrum {
             Self.d.set(c.lat, forKey: Sleutel.ankerLat)
             Self.d.set(c.lon, forKey: Sleutel.ankerLon)
         }
+        Self.d.set(Self.straalKm, forKey: Sleutel.ankerKm)
         MeldingStore.shared.gebiedGewijzigd()
         // The other parts follow the area too (each one only when the server offers it; otherwise the same request).
         Task {
@@ -232,19 +264,35 @@ final class Landelijk {
         #endif
     }
 
+    // MARK: - Local region filter (until the server filters on `regios` itself)
+
+    /// False when the point lies outside every chosen safety region. Points without a spot, and a region list that
+    /// is not loaded yet, are left to the server.
+    func inGekozenRegio(lat: Double?, lon: Double?) -> Bool {
+        let gekozen = Self.gekozenRegios
+        guard !gekozen.isEmpty, !Self.serverFiltertRegios, let lat, let lon, lat != 0 || lon != 0 else { return true }
+        let store = VeiligheidsregioStore.shared
+        guard !store.regios.isEmpty else { return true }
+        guard let r = store.regio(op: CLLocationCoordinate2D(latitude: lat, longitude: lon)) else { return false }
+        return gekozen.contains(r.nr)
+    }
+
     // MARK: - Push
 
     /// Fields for the push registration (POST /v1/devices). Empty without access: the registration stays as before.
     var pushVelden: [String: Any] {
         guard toegang else { return [:] }
+        var velden: [String: Any]
         switch effectief {
         case .straal:
-            guard let c = Self.huidigeLocatie else { return ["gebied": Gebied.regio.rawValue] }
-            return ["gebied": Gebied.straal.rawValue, "radius_km": min(Self.effectiefStraalKm, 150), "lat": c.lat, "lon": c.lon]
+            guard let c = Self.straalCentrum else { return ["gebied": Gebied.nl.rawValue] }
+            velden = ["gebied": Gebied.straal.rawValue, "radius_km": Self.straalKm, "lat": c.lat, "lon": c.lon]
         case .nl:
-            return ["gebied": Gebied.nl.rawValue]
+            velden = ["gebied": Gebied.nl.rawValue]
         case .regio:
             return ["gebied": Gebied.regio.rawValue]
         }
+        velden["veiligheidsregios"] = Self.gekozenRegios
+        return velden
     }
 }

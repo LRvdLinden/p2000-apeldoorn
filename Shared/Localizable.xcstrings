@@ -17783,176 +17783,6 @@
         }
       }
     },
-    "Mijn regio": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "My region"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mijn regio"
-          }
-        }
-      }
-    },
-    "Straal vanaf huidige locatie": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Radius from current location"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Straal vanaf huidige locatie"
-          }
-        }
-      }
-    },
-    "Straal": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Radius"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Straal"
-          }
-        }
-      }
-    },
-    "Huidige plaats": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Current place"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Huidige plaats"
-          }
-        }
-      }
-    },
-    "Open Instellingen": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open Settings"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open Instellingen"
-          }
-        }
-      }
-    },
-    "A-Alerts mag je locatie niet gebruiken. Zet locatietoegang aan in de instellingen van je toestel; tot die tijd zie je je regio.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A-Alerts may not use your location. Turn on location access in your device's settings; until then you see your region."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A-Alerts mag je locatie niet gebruiken. Zet locatietoegang aan in de instellingen van je toestel; tot die tijd zie je je regio."
-          }
-        }
-      }
-    },
-    "Je locatie is nog niet bekend. Tot die tijd zie je je regio.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your location is not known yet. Until then you see your region."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Je locatie is nog niet bekend. Tot die tijd zie je je regio."
-          }
-        }
-      }
-    },
-    "Meldingen uit je eigen regio, met je keuze van plaatsen.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alerts from your own region, with your choice of places."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Meldingen uit je eigen regio, met je keuze van plaatsen."
-          }
-        }
-      }
-    },
-    "Heel Nederland: alle P2000-meldingen en, waar beschikbaar, ook waarschuwingen, nieuws, verkeer en luchtvaart. Plaatsen en Mijn buurt gelden dan niet; disciplines, prioriteit en de andere filters wel.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All of the Netherlands: all P2000 alerts and, where available, warnings, news, traffic and aviation too. Places and My area do not apply then; disciplines, priority and the other filters do."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Heel Nederland: alle P2000-meldingen en, waar beschikbaar, ook waarschuwingen, nieuws, verkeer en luchtvaart. Plaatsen en Mijn buurt gelden dan niet; disciplines, prioriteit en de andere filters wel."
-          }
-        }
-      }
-    },
-    "Alles binnen de straal rond waar je nu bent: meldingen en, waar beschikbaar, waarschuwingen, nieuws, verkeer en luchtvaart. De straal schuift mee als je verplaatst. Plaatsen en Mijn buurt gelden dan niet.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Everything within the radius around where you are now: alerts and, where available, warnings, news, traffic and aviation. The radius moves along when you move. Places and My area do not apply then."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alles binnen de straal rond waar je nu bent: meldingen en, waar beschikbaar, waarschuwingen, nieuws, verkeer en luchtvaart. De straal schuift mee als je verplaatst. Plaatsen en Mijn buurt gelden dan niet."
-          }
-        }
-      }
-    },
     "Alle P2000-meldingen van Nederland op de meldkamer en, waar beschikbaar, ook waarschuwingen en verkeer. De keuze van plaatsen geldt dan niet; disciplines en prioriteit wel.": {
       "extractionState": "manual",
       "localizations": {
@@ -17966,6 +17796,91 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alle P2000-meldingen van Nederland op de meldkamer en, waar beschikbaar, ook waarschuwingen en verkeer. De keuze van plaatsen geldt dan niet; disciplines en prioriteit wel."
+          }
+        }
+      }
+    },
+    "%lld regio's": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld regions"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld regio's"
+          }
+        }
+      }
+    },
+    "Niets geselecteerd = heel Nederland. Geldt samen met Mijn buurt als die aan staat.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing selected = all of the Netherlands. Applies together with My area when that is on."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niets geselecteerd = heel Nederland. Geldt samen met Mijn buurt als die aan staat."
+          }
+        }
+      }
+    },
+    "Wis keuze": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear selection"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wis keuze"
+          }
+        }
+      }
+    },
+    "Meldingen uit heel Nederland; met Mijn buurt aan alleen binnen je straal. De plaatsen hieronder gelden dan niet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alerts from all of the Netherlands; with My area on, only within your radius. The places below do not apply then."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meldingen uit heel Nederland; met Mijn buurt aan alleen binnen je straal. De plaatsen hieronder gelden dan niet."
+          }
+        }
+      }
+    },
+    "Uit: alleen je eigen regio, met je keuze van plaatsen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off: only your own region, with your choice of places."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uit: alleen je eigen regio, met je keuze van plaatsen."
           }
         }
       }

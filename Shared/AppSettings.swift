@@ -115,13 +115,24 @@ final class AppSettings {
     var criticalAlerts: Bool = true { didSet { save(.criticalAlerts, criticalAlerts); notificationsChanged() } }
 
     // MARK: Radius ("Mijn buurt")
-    /// Only show and notify alerts within `radiusKm` of the centre.
-    var radiusEnabled: Bool = false { didSet { save(.radiusEnabled, radiusEnabled); notificationsChanged() } }
-    var radiusKm: Double = 5 { didSet { save(.radiusKm, radiusKm); notificationsChanged() } }
+    /// Only show and notify alerts within `radiusKmInGebruik` of the centre.
+    var radiusEnabled: Bool = false { didSet { save(.radiusEnabled, radiusEnabled); notificationsChanged(); buurtGewijzigd() } }
+    var radiusKm: Double = 5 { didSet { save(.radiusKm, radiusKm); notificationsChanged(); buurtGewijzigd() } }
     /// "huidig" = current location of this device, "vast" = a fixed point chosen on the map.
-    var radiusMode: String = "huidig" { didSet { save(.radiusMode, radiusMode); notificationsChanged() } }
-    var fixedLat: Double = 0 { didSet { save(.fixedLat, fixedLat); notificationsChanged() } }
-    var fixedLon: Double = 0 { didSet { save(.fixedLon, fixedLon); notificationsChanged() } }
+    var radiusMode: String = "huidig" { didSet { save(.radiusMode, radiusMode); notificationsChanged(); buurtGewijzigd() } }
+    var fixedLat: Double = 0 { didSet { save(.fixedLat, fixedLat); notificationsChanged(); buurtGewijzigd() } }
+    var fixedLon: Double = 0 { didSet { save(.fixedLon, fixedLon); notificationsChanged(); buurtGewijzigd() } }
+
+    /// Highest Mijn buurt radius: 25 km, or 150 km on a device with nationwide access.
+    var radiusMax: Double { Landelijk.heeftToegang ? Landelijk.maxKm : 25 }
+    /// The radius in use. The value is shared through iCloud, so a device without access never uses more than its own maximum.
+    var radiusKmInGebruik: Double { min(radiusKm, radiusMax) }
+
+    /// With Heel Nederland on, Mijn buurt decides the radius of the area: fetch again when it changes.
+    private func buurtGewijzigd() {
+        guard !isLoading, Landelijk.heeftToegang else { return }
+        Landelijk.shared.buurtBijgewerkt()
+    }
     var fixedName: String = "" { didSet { save(.fixedName, fixedName) } }
     /// Last known location of this device (rounded to ~100 m); device-only.
     var currentLat: Double = 0 { didSet { defaults.set(currentLat, forKey: Key.currentLat.rawValue) } }
@@ -415,7 +426,7 @@ final class AppSettings {
     func withinRadius(_ m: Melding) -> Bool {
         guard radiusEnabled, let c = radiusCenter else { return true }
         guard let lat = m.lat, let lon = m.lon, m.hasCoordinate else { return false }
-        return Self.distanceKm(c.lat, c.lon, lat, lon) <= radiusKm
+        return Self.distanceKm(c.lat, c.lon, lat, lon) <= radiusKmInGebruik
     }
 
     static func distanceKm(_ lat1: Double, _ lon1: Double, _ lat2: Double, _ lon2: Double) -> Double {
@@ -436,6 +447,7 @@ final class AppSettings {
         // are skipped here; disciplines, priority and the other filters still apply.
         let gebiedVanServer = Landelijk.plaatsenOverslaan
         if !gebiedVanServer, !withinRadius(m) { return false }
+        if gebiedVanServer, !Landelijk.shared.inGekozenRegio(lat: m.hasCoordinate ? m.lat : nil, lon: m.lon) { return false }
         if !diensten.isEmpty, !diensten.contains(m.dienst.rawValue) { return false }
         if !gebiedVanServer, !Werkgebied.shared.matches(m, selected: plaatsen) { return false }
         if !prioriteiten.isEmpty, !prioriteiten.contains((m.prioriteit ?? "").uppercased()) { return false }
@@ -446,16 +458,16 @@ final class AppSettings {
     func matchesList(_ w: Waarschuwing) -> Bool {
         if !waarschuwingFilter.isEmpty, !waarschuwingFilter.contains(w.filterKey), !waarschuwingFilter.contains(w.bron.rawValue) { return false }
         // Nationwide access with warnings for the chosen area: the server chose them, places and Mijn buurt are skipped.
-        if Landelijk.actief(.waarschuwingen) { return true }
+        if Landelijk.actief(.waarschuwingen) { return Landelijk.shared.inGekozenRegio(lat: w.lat, lon: w.lon) }
         if !plaatsen.isEmpty, !plaatsen.contains(where: { w.covers(plaats: $0) }) { return false }
         if radiusEnabled, let c = radiusCenter {
             if w.bron == .amber { return true } // all of the Netherlands
             // A VNOG incident without a known spot: the place filter decides.
             if w.bron == .vnog && w.coordinate == nil { return true }
             if w.bron == .burgernet || w.gebied == nil {
-                guard let lat = w.lat, let lon = w.lon, Self.distanceKm(c.lat, c.lon, lat, lon) <= radiusKm + 2 else { return false }
+                guard let lat = w.lat, let lon = w.lon, Self.distanceKm(c.lat, c.lon, lat, lon) <= radiusKmInGebruik + 2 else { return false }
             } else if !w.contains(lat: c.lat, lon: c.lon),
-                      !(w.gebied ?? []).contains(where: { Werkgebied.distanceToRingKm($0, c.lat, c.lon) <= radiusKm }) {
+                      !(w.gebied ?? []).contains(where: { Werkgebied.distanceToRingKm($0, c.lat, c.lon) <= radiusKmInGebruik }) {
                 return false
             }
         }
@@ -515,9 +527,9 @@ final class AppSettings {
         if grootIncident, m.isGrootIncident, grootPlaatsen.isEmpty || Werkgebied.shared.matches(m, selected: grootPlaatsen),
            !(isQuiet(at: m.datum) && !(criticalAlerts && urgent)) { return nil }
         if radiusEnabled, let c = radiusCenter {
-            guard let lat = m.lat, let lon = m.lon else { return Lf("Je gebruikt Mijn buurt (%@ km) en deze melding heeft geen precieze plek.", radiusKm.formatted(.number.precision(.fractionLength(0...1)))) }
-            if Self.distanceKm(c.lat, c.lon, lat, lon) > radiusKm {
-                return Lf("De melding ligt buiten je straal van %@ km (Mijn buurt).", radiusKm.formatted(.number.precision(.fractionLength(0...1))))
+            guard let lat = m.lat, let lon = m.lon else { return Lf("Je gebruikt Mijn buurt (%@ km) en deze melding heeft geen precieze plek.", radiusKmInGebruik.formatted(.number.precision(.fractionLength(0...1)))) }
+            if Self.distanceKm(c.lat, c.lon, lat, lon) > radiusKmInGebruik {
+                return Lf("De melding ligt buiten je straal van %@ km (Mijn buurt).", radiusKmInGebruik.formatted(.number.precision(.fractionLength(0...1))))
             }
         }
         if quietMode {

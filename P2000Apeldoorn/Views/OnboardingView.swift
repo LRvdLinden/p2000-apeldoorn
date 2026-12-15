@@ -106,14 +106,14 @@ struct OnboardingView: View {
                     }
                     .padding(.vertical, 4)
                 }
-                keuze(L("Rond mijn locatie"), sub: Lf("Binnen %@ km van waar je bent", settings.radiusKm.formatted(.number.precision(.fractionLength(0)))), icon: "location.fill", gekozen: gebied == .buurt) {
+                keuze(L("Rond mijn locatie"), sub: Lf("Binnen %@ km van waar je bent", settings.radiusKmInGebruik.formatted(.number.precision(.fractionLength(0)))), icon: "location.fill", gekozen: gebied == .buurt) {
                     gebied = .buurt; settings.notifPlaatsen = []; settings.radiusMode = "huidig"; settings.radiusEnabled = true
                     settings.useLocation = true; location.start()
                 }
                 if gebied == .buurt {
                     HStack {
                         Text(verbatim: "1 km").font(AppFont.body(12)).foregroundStyle(.white.opacity(0.8))
-                        Slider(value: Binding(get: { settings.radiusKm }, set: { settings.radiusKm = $0.rounded() }), in: 1...15, step: 1).tint(.white)
+                        Slider(value: Binding(get: { settings.radiusKmInGebruik }, set: { settings.radiusKm = $0.rounded() }), in: 1...15, step: 1).tint(.white)
                         Text(verbatim: "15 km").font(AppFont.body(12)).foregroundStyle(.white.opacity(0.8))
                     }
                 }
@@ -240,7 +240,7 @@ struct OnboardingView: View {
     }
 
     private var gebiedTekst: String {
-        if settings.radiusEnabled { return Lf("Binnen %@ km van je locatie", settings.radiusKm.formatted(.number.precision(.fractionLength(0)))) }
+        if settings.radiusEnabled { return Lf("Binnen %@ km van je locatie", settings.radiusKmInGebruik.formatted(.number.precision(.fractionLength(0)))) }
         if !settings.notifPlaatsen.isEmpty { return settings.notifPlaatsen.sorted().joined(separator: ", ") }
         return L("De hele gemeente Apeldoorn")
     }
