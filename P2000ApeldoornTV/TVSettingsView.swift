@@ -36,7 +36,7 @@ struct TVSettingsView: View {
                     } header: {
                         Text(L("Gebied"))
                     } footer: {
-                        Text(L("Alle P2000-meldingen van Nederland op de meldkamer. De keuze van plaatsen geldt dan niet; disciplines en prioriteit wel."))
+                        Text(L("Alle P2000-meldingen van Nederland op de meldkamer en, waar beschikbaar, ook waarschuwingen en verkeer. De keuze van plaatsen geldt dan niet; disciplines en prioriteit wel."))
                     }
                 }
                 ForEach(KaartLaagGroep.allCases) { groep in

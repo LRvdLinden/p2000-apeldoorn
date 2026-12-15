@@ -17868,23 +17868,6 @@
         }
       }
     },
-    "Alle P2000-meldingen van Nederland op de meldkamer. De keuze van plaatsen geldt dan niet; disciplines en prioriteit wel.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All P2000 alerts in the Netherlands on the control room screen. Your choice of places does not apply then; disciplines and priority do."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alle P2000-meldingen van Nederland op de meldkamer. De keuze van plaatsen geldt dan niet; disciplines en prioriteit wel."
-          }
-        }
-      }
-    },
     "A-Alerts mag je locatie niet gebruiken. Zet locatietoegang aan in de instellingen van je toestel; tot die tijd zie je je regio.": {
       "extractionState": "manual",
       "localizations": {
@@ -17936,36 +17919,53 @@
         }
       }
     },
-    "Alle P2000-meldingen van Nederland. Plaatsen en Mijn buurt gelden dan niet; disciplines, prioriteit en de andere filters wel.": {
+    "Heel Nederland: alle P2000-meldingen en, waar beschikbaar, ook waarschuwingen, nieuws, verkeer en luchtvaart. Plaatsen en Mijn buurt gelden dan niet; disciplines, prioriteit en de andere filters wel.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "All P2000 alerts in the Netherlands. Places and My area do not apply then; disciplines, priority and the other filters do."
+            "value": "All of the Netherlands: all P2000 alerts and, where available, warnings, news, traffic and aviation too. Places and My area do not apply then; disciplines, priority and the other filters do."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alle P2000-meldingen van Nederland. Plaatsen en Mijn buurt gelden dan niet; disciplines, prioriteit en de andere filters wel."
+            "value": "Heel Nederland: alle P2000-meldingen en, waar beschikbaar, ook waarschuwingen, nieuws, verkeer en luchtvaart. Plaatsen en Mijn buurt gelden dan niet; disciplines, prioriteit en de andere filters wel."
           }
         }
       }
     },
-    "Alle meldingen binnen de straal rond waar je nu bent; de straal schuift mee als je verplaatst. Plaatsen en Mijn buurt gelden dan niet.": {
+    "Alles binnen de straal rond waar je nu bent: meldingen en, waar beschikbaar, waarschuwingen, nieuws, verkeer en luchtvaart. De straal schuift mee als je verplaatst. Plaatsen en Mijn buurt gelden dan niet.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "All alerts within the radius around where you are now; the radius moves along when you move. Places and My area do not apply then."
+            "value": "Everything within the radius around where you are now: alerts and, where available, warnings, news, traffic and aviation. The radius moves along when you move. Places and My area do not apply then."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alle meldingen binnen de straal rond waar je nu bent; de straal schuift mee als je verplaatst. Plaatsen en Mijn buurt gelden dan niet."
+            "value": "Alles binnen de straal rond waar je nu bent: meldingen en, waar beschikbaar, waarschuwingen, nieuws, verkeer en luchtvaart. De straal schuift mee als je verplaatst. Plaatsen en Mijn buurt gelden dan niet."
+          }
+        }
+      }
+    },
+    "Alle P2000-meldingen van Nederland op de meldkamer en, waar beschikbaar, ook waarschuwingen en verkeer. De keuze van plaatsen geldt dan niet; disciplines en prioriteit wel.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All P2000 alerts in the Netherlands on the control room screen and, where available, warnings and traffic too. Your choice of places does not apply then; disciplines and priority do."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle P2000-meldingen van Nederland op de meldkamer en, waar beschikbaar, ook waarschuwingen en verkeer. De keuze van plaatsen geldt dan niet; disciplines en prioriteit wel."
           }
         }
       }

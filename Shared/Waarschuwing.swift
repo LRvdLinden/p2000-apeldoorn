@@ -342,7 +342,8 @@ struct LosseWaarschuwing: Decodable {
 extension P2000API {
     func waarschuwingen() async throws -> [Waarschuwing] {
         // kind=1: also AMBER Alert and Vermist Kind Alert. A kind this version does not know is skipped (never the whole list).
-        try await getJSON("v1/waarschuwingen", query: ["kind": "1", "vnog": "1"], as: [LosseWaarschuwing].self).compactMap(\.waarschuwing)
+        try await getJSON("v1/waarschuwingen", query: Landelijk.query(.waarschuwingen).merging(["kind": "1", "vnog": "1"]) { $1 },
+                          as: [LosseWaarschuwing].self).compactMap(\.waarschuwing)
     }
 
     func waarschuwing(id: String) async throws -> WaarschuwingDetail {
@@ -352,7 +353,8 @@ extension P2000API {
 
     /// NL-Alert, Burgernet and KNMI of the last `days` days (the server keeps up to 30).
     func waarschuwingen(days: Int) async throws -> [Waarschuwing] {
-        try await getJSON("v1/waarschuwingen", query: ["days": String(days), "kind": "1", "vnog": "1"], as: [LosseWaarschuwing].self).compactMap(\.waarschuwing)
+        try await getJSON("v1/waarschuwingen", query: Landelijk.query(.waarschuwingen).merging(["days": String(days), "kind": "1", "vnog": "1"]) { $1 },
+                          as: [LosseWaarschuwing].self).compactMap(\.waarschuwing)
     }
 
     /// Weather at the place and time of the warning (WeatherKit via the Worker, like an alert).

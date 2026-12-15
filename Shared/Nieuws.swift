@@ -225,7 +225,8 @@ private struct LosNieuws: Decodable {
 
 extension P2000API {
     func nieuws(soort: NieuwsItem.Soort? = nil, limit: Int = 60) async throws -> [NieuwsItem] {
-        var q = ["limit": String(limit)]
+        var q = Landelijk.query(.nieuws)
+        q["limit"] = String(limit)
         if let soort { q["soort"] = soort.rawValue }
         return try await getJSON("v1/nieuws", query: q, as: [LosNieuws].self).compactMap(\.item)
     }

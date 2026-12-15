@@ -445,6 +445,8 @@ final class AppSettings {
     /// NL-Alert, Burgernet and KNMI follow the warning filter, the places and the radius.
     func matchesList(_ w: Waarschuwing) -> Bool {
         if !waarschuwingFilter.isEmpty, !waarschuwingFilter.contains(w.filterKey), !waarschuwingFilter.contains(w.bron.rawValue) { return false }
+        // Nationwide access with warnings for the chosen area: the server chose them, places and Mijn buurt are skipped.
+        if Landelijk.actief(.waarschuwingen) { return true }
         if !plaatsen.isEmpty, !plaatsen.contains(where: { w.covers(plaats: $0) }) { return false }
         if radiusEnabled, let c = radiusCenter {
             if w.bron == .amber { return true } // all of the Netherlands

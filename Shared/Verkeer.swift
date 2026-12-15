@@ -245,7 +245,7 @@ struct Reistijd: Codable, Identifiable, Hashable, Sendable {
     }
     /// The four directions from /v1/verkeer (region), in a fixed order: A1, then A50.
     static func laad() async -> [Reistijd]? {
-        guard let r = try? await P2000API.shared.getJSON("/v1/verkeer", as: VerkeerResponse.self) else { return nil }
+        guard let r = try? await P2000API.shared.getJSON("/v1/verkeer", query: Landelijk.query(.verkeer), as: VerkeerResponse.self) else { return nil }
         let lijst = gesorteerd(r.reistijden)
         if !lijst.isEmpty { schrijfCache(lijst) }
         return lijst
@@ -318,10 +318,21 @@ final class VerkeerStore {
     private(set) var flitsers: [Flitser] = []
     private(set) var reistijden: [Reistijd] = []
     private(set) var bijgewerkt: Date?
+    @ObservationIgnored private var laatsteLandelijk = false
+
+    /// The area changed: fetch again with the last choice of layer (only when something was loaded before).
+    func vernieuwOpnieuw() async {
+        guard bijgewerkt != nil else { return }
+        await vernieuw(landelijk: laatsteLandelijk)
+    }
 
     /// `landelijk`: all of the Netherlands (layer "Verkeer in heel Nederland"); otherwise the region of A-Alerts.
+    /// With nationwide access the chosen area (nl or straal) is asked instead of the region, unless the layer for all
+    /// of the Netherlands is on.
     func vernieuw(landelijk: Bool = false) async {
-        guard let r = try? await P2000API.shared.getJSON("/v1/verkeer", query: landelijk ? ["landelijk": "1"] : [:], as: VerkeerResponse.self) else { return }
+        laatsteLandelijk = landelijk
+        let query = landelijk ? ["landelijk": "1"] : Landelijk.query(.verkeer)
+        guard let r = try? await P2000API.shared.getJSON("/v1/verkeer", query: query, as: VerkeerResponse.self) else { return }
         items = r.items
         flitsers = r.flitsers
         reistijden = Reistijd.gesorteerd(r.reistijden)

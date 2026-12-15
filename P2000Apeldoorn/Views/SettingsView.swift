@@ -562,8 +562,8 @@ struct GebiedSection: View {
         } footer: {
             switch landelijk.gebied {
             case .regio: Text(L("Meldingen uit je eigen regio, met je keuze van plaatsen."))
-            case .nl: Text(L("Alle P2000-meldingen van Nederland. Plaatsen en Mijn buurt gelden dan niet; disciplines, prioriteit en de andere filters wel."))
-            case .straal: Text(L("Alle meldingen binnen de straal rond waar je nu bent; de straal schuift mee als je verplaatst. Plaatsen en Mijn buurt gelden dan niet."))
+            case .nl: Text(L("Heel Nederland: alle P2000-meldingen en, waar beschikbaar, ook waarschuwingen, nieuws, verkeer en luchtvaart. Plaatsen en Mijn buurt gelden dan niet; disciplines, prioriteit en de andere filters wel."))
+            case .straal: Text(L("Alles binnen de straal rond waar je nu bent: meldingen en, waar beschikbaar, waarschuwingen, nieuws, verkeer en luchtvaart. De straal schuift mee als je verplaatst. Plaatsen en Mijn buurt gelden dan niet."))
             }
         }
         .onAppear { if landelijk.gebied == .straal { location.start() } }

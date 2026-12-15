@@ -40,6 +40,12 @@ enum Gebied: String, CaseIterable, Sendable {
     case regio, nl, straal
 }
 
+/// Parts of the app that the server can deliver for the chosen area (field `onderdelen` of GET /v1/toegang; missing =
+/// only `p2000`). Only these are asked with `gebied`; the rest stays regional.
+enum Onderdeel: String, CaseIterable, Sendable {
+    case p2000, waarschuwingen, nieuws, verkeer, lucht
+}
+
 /// Access to all P2000 alerts in the Netherlands for this device (GET /v1/toegang). Device-only: kept in the App Group
 /// (so the widgets follow it), never synced through iCloud, because the access belongs to this one install.
 @MainActor
@@ -51,7 +57,7 @@ final class Landelijk {
     nonisolated static let straalStandaard: Double = 25
 
     private enum Sleutel {
-        static let toegang = "landelijk.toegang", gecontroleerd = "landelijk.gecontroleerd"
+        static let toegang = "landelijk.toegang", gecontroleerd = "landelijk.gecontroleerd", onderdelen = "landelijk.onderdelen"
         static let gebied = "landelijk.gebied", straalKm = "landelijk.straalKm"
         static let ankerLat = "landelijk.ankerLat", ankerLon = "landelijk.ankerLon"
     }
@@ -121,11 +127,30 @@ final class Landelijk {
         return lat == 0 && lon == 0 ? nil : (lat, lon)
     }
 
-    /// True when the place filter of the app does not apply (the server already chose the area).
-    nonisolated static var plaatsenOverslaan: Bool { effectiefGebied != .regio }
+    /// The parts the server delivers for the area (always at least p2000).
+    nonisolated static var onderdelen: Set<Onderdeel> {
+        let lijst = (d.stringArray(forKey: Sleutel.onderdelen) ?? []).compactMap(Onderdeel.init(rawValue:))
+        return Set(lijst).union([.p2000])
+    }
+
+    /// True when this part is asked for the chosen area (nationwide access, nl or straal, and the server offers it).
+    /// Then the local place filters and Mijn buurt of the app are skipped for it: the server chose the area.
+    nonisolated static func actief(_ o: Onderdeel) -> Bool {
+        effectiefGebied != .regio && onderdelen.contains(o)
+    }
+
+    /// True when the place filter of the app does not apply for P2000 (the server already chose the area).
+    nonisolated static var plaatsenOverslaan: Bool { actief(.p2000) }
 
     /// Extra parameters for GET /v1/meldingen. Empty for the working area (exactly the request of before).
-    nonisolated static var meldingenQuery: [String: String] {
+    nonisolated static var meldingenQuery: [String: String] { query(.p2000) }
+
+    /// Extra parameters (gebied, and lat/lon/km for straal) for the endpoint of this part; empty when it stays regional.
+    nonisolated static func query(_ o: Onderdeel) -> [String: String] {
+        actief(o) ? gebiedQuery : [:]
+    }
+
+    nonisolated private static var gebiedQuery: [String: String] {
         switch effectiefGebied {
         case .regio:
             return [:]
@@ -149,10 +174,17 @@ final class Landelijk {
         defer { bezig = false }
         guard let antwoord = await P2000API.shared.toegang() else { return } // no connection: keep what we had
         Self.d.set(Date.now.timeIntervalSince1970, forKey: Sleutel.gecontroleerd)
-        guard antwoord != toegang else { return }
-        toegang = antwoord
-        Self.d.set(antwoord, forKey: Sleutel.toegang)
-        if !antwoord, gebied != .regio {
+        let nieuweOnderdelen = antwoord.landelijk ? (antwoord.onderdelen ?? []).sorted() : []
+        let onderdelenAnders = nieuweOnderdelen != (Self.d.stringArray(forKey: Sleutel.onderdelen) ?? []).sorted()
+        Self.d.set(nieuweOnderdelen, forKey: Sleutel.onderdelen)
+        guard antwoord.landelijk != toegang else {
+            // Same access, but the server now delivers more (or fewer) parts: fetch them for the area.
+            if onderdelenAnders, effectief != .regio { verversen() }
+            return
+        }
+        toegang = antwoord.landelijk
+        Self.d.set(antwoord.landelijk, forKey: Sleutel.toegang)
+        if !antwoord.landelijk, gebied != .regio {
             gebied = .regio // calls pasToe()
         } else {
             pasToe()
@@ -187,6 +219,13 @@ final class Landelijk {
             Self.d.set(c.lon, forKey: Sleutel.ankerLon)
         }
         MeldingStore.shared.gebiedGewijzigd()
+        // The other parts follow the area too (each one only when the server offers it; otherwise the same request).
+        Task {
+            await WaarschuwingStore.shared.refresh()
+            await NieuwsStore.shared.load(force: true)
+            await HeliStore.shared.refresh()
+            await VerkeerStore.shared.vernieuwOpnieuw()
+        }
         AppSettings.shared.onNotificationSettingsChanged?()
         #if canImport(WidgetKit) && !os(tvOS)
         WidgetCenter.shared.reloadAllTimelines()

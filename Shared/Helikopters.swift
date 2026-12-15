@@ -202,16 +202,16 @@ private struct LuchtResponse: Decodable {
 
 extension P2000API {
     func helikopters() async throws -> [Helikopter] {
-        try await getJSON("/v1/helikopters", as: HeliResponse.self).helikopters
+        try await getJSON("/v1/helikopters", query: Landelijk.query(.lucht), as: HeliResponse.self).helikopters
     }
     /// The helicopters with what is known about cancelled call-outs.
     func helikoptersMetInzet() async throws -> (helikopters: [Helikopter], inzet: [HeliInzet]) {
-        let r = try await getJSON("/v1/helikopters", as: HeliResponse.self)
+        let r = try await getJSON("/v1/helikopters", query: Landelijk.query(.lucht), as: HeliResponse.self)
         return (r.helikopters, r.inzet)
     }
     /// Layer "Defensie en overheid": defence, coastguard, Marechaussee and the government aircraft above the Netherlands.
     func lucht() async throws -> [Helikopter] {
-        try await getJSON("/v1/lucht", as: LuchtResponse.self).toestellen
+        try await getJSON("/v1/lucht", query: Landelijk.query(.lucht), as: LuchtResponse.self).toestellen
     }
 }
 

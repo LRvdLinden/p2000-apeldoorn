@@ -94,13 +94,15 @@ struct P2000API: Sendable {
 
     /// GET /v1/toegang: may this install see all of the Netherlands? nil when the server could not be reached
     /// (keep the last answer); false for any other answer, also when the endpoint does not exist (404).
-    func toegang() async -> Bool? {
-        struct Antwoord: Decodable { let landelijk: Bool? }
+    /// `onderdelen`: the parts the server delivers for the area (nil = field missing = only P2000).
+    func toegang() async -> (landelijk: Bool, onderdelen: [String]?)? {
+        struct Antwoord: Decodable { let landelijk: Bool?; let onderdelen: [String]? }
         var request = URLRequest(url: url("v1/toegang"))
         await Self.zetHeaders(&request)
         guard let (data, response) = try? await session.data(for: request), let http = response as? HTTPURLResponse else { return nil }
-        guard (200..<300).contains(http.statusCode) else { return http.statusCode >= 500 ? nil : false }
-        return (try? JSONDecoder().decode(Antwoord.self, from: data))?.landelijk ?? false
+        guard (200..<300).contains(http.statusCode) else { return http.statusCode >= 500 ? nil : (false, nil) }
+        guard let a = try? JSONDecoder().decode(Antwoord.self, from: data) else { return (false, nil) }
+        return (a.landelijk ?? false, a.onderdelen)
     }
 
     func melding(guid: String) async throws -> Melding? {
