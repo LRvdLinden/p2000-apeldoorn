@@ -63,8 +63,15 @@ object Api {
      */
     private suspend fun getGebied(url: String, onderdeel: String): String {
         val q = Landelijk.query(onderdeel) ?: return getText(url)
-        return try { getText(url + (if ('?' in url) "&" else "?") + q) }
-        catch (e: HttpException) { if (e.code in 400..499) getText(url) else throw e }
+        val sep = if ('?' in url) "&" else "?"
+        return try { getText(url + sep + q) }
+        catch (e: HttpException) {
+            if (e.code !in 400..499) throw e
+            // A server that does not know ?regios= yet: the area without it (the app filters the regions), else regional.
+            val zonder = Landelijk.queryZonderRegios(onderdeel)
+            if (zonder != null && zonder != q) runCatching { getText(url + sep + zonder) }.getOrNull()?.let { return it }
+            getText(url)
+        }
     }
 
     private suspend fun send(method: String, path: String, body: Any? = null): String = withContext(Dispatchers.IO) {
@@ -98,7 +105,7 @@ object Api {
         val ja = o["landelijk"]?.jsonPrimitive?.booleanOrNull ?: false
         // Without "onderdelen" the server only knows the P2000 alerts nationwide.
         val onderdelen = (o["onderdelen"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.toSet() ?: setOf("p2000")
-        Toegang(ja, if (ja) onderdelen + "p2000" else emptySet())
+        Toegang(ja, if (ja) onderdelen + "p2000" else emptySet(), ja && o["regios"]?.jsonPrimitive?.booleanOrNull == true)
     } catch (e: HttpException) { if (e.code >= 500) null else Toegang(false) } catch (e: kotlinx.serialization.SerializationException) { Toegang(false) } catch (e: IllegalArgumentException) { Toegang(false) } catch (e: Exception) { null }
     /** Alerts of one place (?plaats=) or unit (?eenheid=), newest first. */
     suspend fun meldingen(filter: MeldingFilter, limit: Int = 100): List<Melding> =

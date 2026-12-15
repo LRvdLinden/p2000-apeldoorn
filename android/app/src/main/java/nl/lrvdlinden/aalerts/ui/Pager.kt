@@ -171,9 +171,8 @@ fun FilterSheet(onDismiss: () -> Unit) {
                         .forEach { (k, l) -> SelectChip(l, k in Settings.waarschuwingFilter) { Settings.waarschuwingFilter = Settings.waarschuwingFilter.toggle(k) } }
                 }
             }
-            if (Landelijk.toegang) GebiedKeuze()
             SectionCard(tr("Plaatsen", "Places")) {
-                if (Landelijk.actief) Text(tr("Geldt niet bij Heel Nederland of een straal.", "Does not apply to All of the Netherlands or a radius."), color = Muted, fontSize = 12.sp)
+                if (Landelijk.toegang) HeelNederlandKeuze()
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Werkgebied.namen.forEach { p -> SelectChip(p, p in Settings.plaatsen) { Settings.plaatsen = Settings.plaatsen.toggle(p) } }
                 }
@@ -197,53 +196,26 @@ fun FilterSheet(onDismiss: () -> Unit) {
     }
 }
 
-/** "Gebied" (only for a device with access to all of the Netherlands): own region, all of the Netherlands, or a radius. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** "Heel Nederland" and the safety regions (only for a device with access to all of the Netherlands). */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GebiedKeuze() {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val scope = rememberCoroutineScope()
-    val heeftRecht = { androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED }
-    var geweigerd by remember { mutableStateOf(false) }
-    val locPerm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) {
-        geweigerd = !heeftRecht()
-        updateLocation(ctx)
-        scope.launch { Landelijk.volgLocatie(ctx.applicationContext, vers = true); Store.refresh() }
+private fun HeelNederlandKeuze() {
+    SwitchRow(tr("Heel Nederland", "All of the Netherlands"),
+        if (Landelijk.heelNL) (if (Settings.radiusEnabled) tr("Mijn buurt (${Settings.radiusKm.toInt()} km) door heel Nederland", "My area (${Settings.radiusKm.toInt()} km) anywhere in the Netherlands") else tr("Alle meldingen in Nederland", "All alerts in the Netherlands"))
+        else tr("Alleen je eigen regio en plaatsen", "Only your own region and places"),
+        checked = Landelijk.heelNL) { Landelijk.heelNL = it }
+    if (!Landelijk.heelNL) return
+    LaunchedEffect(Unit) { Store.laadVeiligheidsregios() }
+    Text(tr("Veiligheidsregio's", "Safety regions"), fontWeight = FontWeight.Medium)
+    Text(tr("Niets gekozen = heel Nederland.", "Nothing chosen = all of the Netherlands."), color = Muted, fontSize = 12.sp)
+    val regios = Store.veiligheidsregios
+    if (regios.isEmpty()) Text(tr("Regio's laden…", "Loading regions…"), color = Muted, fontSize = 12.sp)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SelectChip(tr("Alle regio's", "All regions"), Landelijk.regios.isEmpty()) { Landelijk.regios = emptySet() }
+        regios.forEach { r -> SelectChip(r.kortNaam, r.nr in Landelijk.regios) { Landelijk.regios = if (r.nr in Landelijk.regios) Landelijk.regios - r.nr else Landelijk.regios + r.nr } }
     }
-    val straal = Landelijk.gebied == "straal"
-    val plek = Landelijk.locatie
-    val plaats by produceState<String?>(null, plek, straal) { value = if (straal && plek != null) Landelijk.plaatsNaam(ctx) else null }
-    var km by remember { mutableStateOf(Landelijk.km.toFloat()) }
-    SectionCard(tr("Gebied", "Area")) {
-        listOf("regio" to tr("Mijn regio", "My region"), "nl" to tr("Heel Nederland", "All of the Netherlands"), "straal" to tr("Straal vanaf huidige locatie", "Radius from current location"))
-            .forEach { (k, l) ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
-                    Landelijk.gebied = k
-                    if (k == "straal") {
-                        if (heeftRecht()) scope.launch { Landelijk.volgLocatie(ctx.applicationContext, vers = true); Store.refresh() }
-                        else locPerm.launch(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION, android.Manifest.permission.ACCESS_FINE_LOCATION))
-                    }
-                }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = Landelijk.gebied == k, onClick = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(l)
-                }
-            }
-        if (straal) {
-            Text(tr("Straal: ${km.toInt()} km", "Radius: ${km.toInt()} km"), fontWeight = FontWeight.Medium)
-            Slider(km, { km = (Math.round(it / 5f) * 5).toFloat() }, onValueChangeFinished = { Landelijk.km = km.toInt() },
-                valueRange = Landelijk.MIN_KM.toFloat()..Landelijk.MAX_KM.toFloat(), steps = (Landelijk.MAX_KM - Landelijk.MIN_KM) / 5 - 1)
-            when {
-                plek == null && (geweigerd || !heeftRecht()) -> {
-                    Text(tr("A-Alerts heeft je locatie nodig voor de straal. Die blijft op je toestel; de server krijgt alleen een afgeronde positie (±100 m).",
-                        "A-Alerts needs your location for the radius. It stays on your device; the server only gets a rounded position (±100 m)."), color = Muted, fontSize = 13.sp)
-                    Button(onClick = { locPerm.launch(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION, android.Manifest.permission.ACCESS_FINE_LOCATION)) }) { Text(tr("Locatie gebruiken", "Use location")) }
-                }
-                plek == null -> Text(tr("Huidige locatie wordt bepaald…", "Finding your current location…"), color = Muted, fontSize = 13.sp)
-                else -> Text(tr("Rond ", "Around ") + (plaats ?: tr("je huidige locatie", "your current location")), color = Muted, fontSize = 13.sp)
-            }
-        }
-    }
+    HorizontalDivider()
+    Text(tr("De plaatsen hieronder gelden niet bij Heel Nederland.", "The places below do not apply to All of the Netherlands."), color = Muted, fontSize = 12.sp)
 }
 
 fun Set<String>.toggle(v: String) = if (v in this) this - v else this + v

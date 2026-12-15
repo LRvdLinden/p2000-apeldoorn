@@ -10,95 +10,114 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import kotlin.coroutines.resume
 
+/** Answer of GET /v1/toegang: nationwide or not, which parts the server delivers nationwide, and the region filter. */
+data class Toegang(val landelijk: Boolean, val onderdelen: Set<String> = emptySet(), val regios: Boolean = false)
+
 /**
  * Access per device: the server can give this install access to all of the Netherlands (GET /v1/toegang).
- * Only then the filter shows "Gebied": the own region (default), all of the Netherlands, or a radius around the
- * current location. Without access (or when the server does not know the route yet) everything stays regional.
+ * Only then the place filter shows "Heel Nederland" at the top. Only with that ticked the app works nationwide:
+ * without "Mijn buurt" everything in the Netherlands (gebied=nl), with "Mijn buurt" its radius and centre anywhere in
+ * the Netherlands (gebied=straal), optionally limited to some safety regions. Otherwise everything is exactly as before.
  */
-/** Answer of GET /v1/toegang: nationwide or not, and which parts of the app the server delivers nationwide. */
-data class Toegang(val landelijk: Boolean, val onderdelen: Set<String> = emptySet())
-
 object Landelijk {
     private lateinit var prefs: SharedPreferences
-    private lateinit var app: Context
 
     /** True only when the server said so for this install. */
     var toegang by mutableStateOf(false); private set
     /** Parts the server delivers nationwide: "p2000", "waarschuwingen", "nieuws", "verkeer", "lucht" (missing = only p2000). */
     var onderdelen by mutableStateOf(setOf("p2000")); private set
-    private var gebiedState = mutableStateOf("regio")
-    private var kmState = mutableStateOf(25)
+    /** The server filters on safety regions itself (?regios=); otherwise the app filters what it can. */
+    var serverRegios by mutableStateOf(false); private set
+    private val heelNLState = mutableStateOf(false)
+    private val regiosState = mutableStateOf<Set<Int>>(emptySet())
     private var laatsteCheck = 0L
 
     fun init(ctx: Context) {
         if (::prefs.isInitialized) return
-        app = ctx.applicationContext
-        prefs = app.getSharedPreferences("toegang", Context.MODE_PRIVATE)
+        prefs = ctx.applicationContext.getSharedPreferences("toegang", Context.MODE_PRIVATE)
         toegang = prefs.getBoolean("landelijk", false)
         onderdelen = (prefs.getStringSet("onderdelen", null)?.toSet() ?: emptySet()) + "p2000"
-        gebiedState.value = prefs.getString("gebied", "regio")?.takeIf { it in GEBIEDEN } ?: "regio"
-        kmState.value = prefs.getInt("km", 25).coerceIn(MIN_KM, MAX_KM)
+        serverRegios = prefs.getBoolean("serverRegios", false)
+        heelNLState.value = prefs.getBoolean("heelNL", false)
+        regiosState.value = prefs.getStringSet("regios", null)?.mapNotNull { it.toIntOrNull() }?.toSet() ?: emptySet()
     }
 
-    /** The choice of the user: "regio", "nl" or "straal" (kept also while access is gone). */
-    var gebied: String
-        get() = gebiedState.value
+    /** "Heel Nederland" in the place filter (kept while access is gone, but then it does nothing). */
+    var heelNL: Boolean
+        get() = heelNLState.value
         set(v) {
-            val n = v.takeIf { it in GEBIEDEN } ?: "regio"
-            if (gebiedState.value == n) return
-            gebiedState.value = n
-            if (::prefs.isInitialized) prefs.edit().putString("gebied", n).apply()
+            if (heelNLState.value == v) return
+            heelNLState.value = v
+            if (::prefs.isInitialized) prefs.edit().putBoolean("heelNL", v).apply()
             Settings.onPushSettingsChanged?.invoke()
         }
 
-    /** Radius in km for "straal" (5–150). */
-    var km: Int
-        get() = kmState.value
+    /** Chosen safety regions (numbers of /v1/veiligheidsregios); empty = all of the Netherlands. */
+    var regios: Set<Int>
+        get() = regiosState.value
         set(v) {
-            val n = v.coerceIn(MIN_KM, MAX_KM)
-            if (kmState.value == n) return
-            kmState.value = n
-            if (::prefs.isInitialized) prefs.edit().putInt("km", n).apply()
+            if (regiosState.value == v) return
+            regiosState.value = v
+            if (::prefs.isInitialized) prefs.edit().putStringSet("regios", v.map { it.toString() }.toSet()).apply()
             Settings.onPushSettingsChanged?.invoke()
         }
 
-    /** What applies now: the choice only counts with access. */
-    val effectief: String get() = if (toegang) gebied else "regio"
+    /** Mijn buurt may go up to 150 km for a device with access (others: as before). */
+    val maxBuurtKm: Int get() = if (toegang) MAX_KM else 25
 
-    /** The current location for "straal" (rounded, from the same place as "Mijn buurt"); null when unknown. */
-    val locatie: Pair<Double, Double>? get() = if (Settings.currentLat != 0.0) Settings.currentLat to Settings.currentLon else null
-
-    /** All of the Netherlands or a radius with a known location: the server picks the alerts, the place filter is skipped. */
-    val actief: Boolean get() = when (effectief) {
-        "nl" -> true
-        "straal" -> locatie != null
-        else -> false
+    /** What applies now: "regio" (as before), "nl" or "straal" (Mijn buurt anywhere in the Netherlands). */
+    val effectief: String get() = when {
+        !toegang || !heelNL -> "regio"
+        Settings.radiusActive -> "straal"
+        else -> "nl"
     }
+
+    /** Nationwide or radius: the server picks the area, the place filter and the werkgebied are skipped. */
+    val actief: Boolean get() = effectief != "regio"
 
     /** Nationwide or radius for this part of the app (only when the server offers it nationwide). */
     fun actiefVoor(onderdeel: String): Boolean = actief && onderdeel in onderdelen
 
-    /** Extra parameters for one part ("p2000", "waarschuwingen", "nieuws", "verkeer", "lucht"), or null for regional. */
+    /** Extra parameters for one part ("p2000", "waarschuwingen", "nieuws", "verkeer"), or null for regional. */
     fun query(onderdeel: String): String? = if (onderdeel in onderdelen) query else null
 
-    /** Changes when what the app fetches changes (area, radius, parts): a key to fetch again. */
-    val sleutel: String get() = "$effectief|$km|${onderdelen.sorted().joinToString(",")}"
+    /** The same without the region filter: the fallback when the server refuses ?regios=. */
+    fun queryZonderRegios(onderdeel: String): String? = if (onderdeel in onderdelen) basis() else null
 
-    /** Extra parameters for GET /v1/meldingen, or null for the regional list. */
-    val query: String? get() = when (effectief) {
+    /** Changes when what the app fetches changes (area, radius, regions, parts): a key to fetch again. */
+    val sleutel: String get() = "${query ?: "regio"}|${onderdelen.sorted().joinToString(",")}"
+
+    /** Extra parameters for GET /v1/meldingen and the other lists, or null for the regional list. */
+    val query: String? get() {
+        val b = basis() ?: return null
+        return if (regios.isEmpty()) b else b + "&regios=" + regios.sorted().joinToString(",")
+    }
+
+    private fun basis(): String? = when (effectief) {
         "nl" -> "gebied=nl"
-        "straal" -> locatie?.let { (la, lo) -> "gebied=straal&lat=${f(la)}&lon=${f(lo)}&km=$km" }
+        "straal" -> Settings.radiusCenter?.let { (la, lo) -> "gebied=straal&lat=${f(la)}&lon=${f(lo)}&km=${km()}" }
         else -> null
     }
 
+    private fun km(): Int = Settings.radiusKm.toInt().coerceIn(1, MAX_KM)
     private fun f(d: Double) = String.format(Locale.US, "%.3f", d)
+
+    /**
+     * Safety regions in the app itself, for what the server did not filter (it does not know ?regios= yet, or a part
+     * it does not filter): a spot inside one of the chosen regions. Items without a spot are kept.
+     */
+    fun inRegios(lat: Double?, lon: Double?): Boolean {
+        if (!actief || regios.isEmpty() || serverRegios) return true
+        val la = lat ?: return true; val lo = lon ?: return true
+        val lijst = Store.veiligheidsregios.filter { it.nr in regios }
+        if (lijst.isEmpty()) return true
+        return lijst.any { it.bevat(la, lo) }
+    }
 
     /** GET /v1/toegang at start and back in the foreground (at most every 10 minutes unless forced). */
     suspend fun check(force: Boolean = false) {
@@ -107,42 +126,43 @@ object Landelijk {
         if (!force && nu - laatsteCheck < 10 * 60_000) return
         val t = Api.toegang() ?: return // no connection: keep what we knew
         laatsteCheck = nu
-        val r = t.landelijk
         val o = t.onderdelen + "p2000"
         if (o != onderdelen) { onderdelen = o; prefs.edit().putStringSet("onderdelen", o).apply() }
-        if (r == toegang) return
-        toegang = r
-        prefs.edit().putBoolean("landelijk", r).apply()
-        if (!r) {
-            // Access gone: back to the region.
-            gebiedState.value = "regio"
-            prefs.edit().putString("gebied", "regio").apply()
+        if (t.regios != serverRegios) { serverRegios = t.regios; prefs.edit().putBoolean("serverRegios", t.regios).apply() }
+        if (t.landelijk == toegang) return
+        toegang = t.landelijk
+        prefs.edit().putBoolean("landelijk", t.landelijk).apply()
+        if (!t.landelijk) {
+            // Access gone: "Heel Nederland" off, Mijn buurt back within the normal maximum.
+            heelNLState.value = false
+            prefs.edit().putBoolean("heelNL", false).apply()
+            if (Settings.radiusKm > maxBuurtKm) Settings.radiusKm = maxBuurtKm.toDouble()
         }
         Settings.onPushSettingsChanged?.invoke()
     }
 
-    // ------------------------------------------------------------ location for "straal" (foreground only)
+    // ------------------------------------------------------------ location for Mijn buurt nationwide (foreground only)
 
     private var pushPunt: Pair<Double, Double>? = null
     private var laatsteVers = 0L
 
-    /** The distance after which the list is fetched again and the push registration gets the new spot. */
-    private fun drempelKm() = maxOf(1.0, km * 0.1)
+    /** The distance after which the push registration gets the new spot. */
+    private fun drempelKm() = maxOf(1.0, km() * 0.1)
 
     /**
-     * While "straal" is on: refreshes the location (last known; at most every 2 minutes once a fresh one, never in the
-     * background) and, after a significant move, tells the server so pushes follow. Returns true when the spot moved.
+     * While Mijn buurt runs nationwide around the current location: refreshes that location (last known; at most every
+     * 2 minutes a fresh one, never in the background) and, after a significant move, tells the server so pushes follow.
      */
     suspend fun volgLocatie(ctx: Context, vers: Boolean = false): Boolean {
-        if (effectief != "straal") return false
+        if (!toegang || !heelNL || !Settings.radiusEnabled || Settings.radiusMode == "vast") return false
         if (ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return false
-        val voor = locatie
+        val voor = huidig()
         val nu = System.currentTimeMillis()
         val punt = (if (vers || nu - laatsteVers > 2 * 60_000) { laatsteVers = nu; huidigeLocatie(ctx) } else null) ?: laatstBekend(ctx)
         punt ?: return false
         Settings.currentLat = Math.round(punt.first * 1000) / 1000.0
         Settings.currentLon = Math.round(punt.second * 1000) / 1000.0
-        val na = locatie ?: return false
+        val na = huidig() ?: return false
         val verplaatst = voor == null || Geo.distanceKm(voor.first, voor.second, na.first, na.second) >= drempelKm()
         val p = pushPunt
         if (p == null || Geo.distanceKm(p.first, p.second, na.first, na.second) >= drempelKm()) {
@@ -151,6 +171,8 @@ object Landelijk {
         }
         return verplaatst
     }
+
+    private fun huidig(): Pair<Double, Double>? = if (Settings.currentLat != 0.0) Settings.currentLat to Settings.currentLon else null
 
     @SuppressLint("MissingPermission")
     private fun laatstBekend(ctx: Context): Pair<Double, Double>? {
@@ -177,35 +199,22 @@ object Landelijk {
         }
     }
 
-    /** Name of the place at the current location (on the device), for under the radius. */
-    suspend fun plaatsNaam(ctx: Context): String? {
-        val (la, lo) = locatie ?: return null
-        Werkgebied.plaatsen.firstOrNull { it.woonplaats && it.contains(la, lo) }?.let { return it.naam }
-        return withContext(Dispatchers.IO) { runCatching { geocode(ctx, la, lo) }.getOrNull() }
-    }
-
-    @Suppress("DEPRECATION")
-    private fun geocode(ctx: Context, la: Double, lo: Double): String? {
-        if (!android.location.Geocoder.isPresent()) return null
-        val a = android.location.Geocoder(ctx, Locale("nl", "NL")).getFromLocation(la, lo, 1)?.firstOrNull() ?: return null
-        return a.locality ?: a.subAdminArea
-    }
-
-    /** What the push registration sends: the area, and for "straal" the km and the rounded spot. */
+    /** What the push registration sends: the area, for "straal" the Mijn buurt radius and spot, and the regions. */
     fun pushVelden(): Map<String, Any?> {
         val g = effectief
-        val out = mutableMapOf<String, Any?>("gebied" to if (g == "straal" && locatie == null) "regio" else g)
-        // All of the Netherlands: no radius ("Mijn buurt" does not apply there, as in the list).
-        if (out["gebied"] == "nl") { out["radius_km"] = null; out["lat"] = null; out["lon"] = null }
-        if (out["gebied"] == "straal") locatie?.let { (la, lo) ->
-            out["radius_km"] = km.coerceAtMost(MAX_KM).toDouble()
-            out["lat"] = Math.round(la * 1000) / 1000.0
-            out["lon"] = Math.round(lo * 1000) / 1000.0
+        val out = mutableMapOf<String, Any?>("gebied" to g)
+        when (g) {
+            // All of the Netherlands: no radius.
+            "nl" -> { out["radius_km"] = null; out["lat"] = null; out["lon"] = null }
+            "straal" -> Settings.radiusCenter?.let { (la, lo) ->
+                out["radius_km"] = km().toDouble()
+                out["lat"] = Math.round(la * 1000) / 1000.0
+                out["lon"] = Math.round(lo * 1000) / 1000.0
+            }
         }
+        if (g != "regio") out["veiligheidsregios"] = regios.sorted()
         return out
     }
 
-    const val MIN_KM = 5
     const val MAX_KM = 150
-    private val GEBIEDEN = setOf("regio", "nl", "straal")
 }

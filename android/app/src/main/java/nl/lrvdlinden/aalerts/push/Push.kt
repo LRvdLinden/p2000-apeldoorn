@@ -56,6 +56,7 @@ object Push {
         "install_id" to nl.lrvdlinden.aalerts.data.InstallPing.id(app),
         "settings" to Settings.serverSettings() + nl.lrvdlinden.aalerts.data.Landelijk.pushVelden(),
         "gebied" to nl.lrvdlinden.aalerts.data.Landelijk.pushVelden()["gebied"],
+        "veiligheidsregios" to nl.lrvdlinden.aalerts.data.Landelijk.pushVelden()["veiligheidsregios"],
     )
 
     /** Sends this device's settings to the server (debounced). Notifications off → the device is removed there. */

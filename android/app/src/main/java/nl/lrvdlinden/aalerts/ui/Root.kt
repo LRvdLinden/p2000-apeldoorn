@@ -112,6 +112,8 @@ fun AAlertsRoot(activity: MainActivity) {
         val gebiedSleutel = nl.lrvdlinden.aalerts.data.Landelijk.sleutel
         var eersteGebied by remember { mutableStateOf(true) }
         LaunchedEffect(gebiedSleutel) {
+            // Safety regions chosen and the server does not filter them: the app needs their borders.
+            if (nl.lrvdlinden.aalerts.data.Landelijk.actief && nl.lrvdlinden.aalerts.data.Landelijk.regios.isNotEmpty() && !nl.lrvdlinden.aalerts.data.Landelijk.serverRegios) Store.laadVeiligheidsregios()
             if (eersteGebied) { eersteGebied = false; return@LaunchedEffect }
             Store.refresh()
             Store.refreshAlleWaarschuwingen()

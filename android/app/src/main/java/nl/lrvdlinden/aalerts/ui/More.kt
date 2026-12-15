@@ -142,7 +142,9 @@ fun RadiusScreen(nav: Nav) {
             SectionCard {
                 SwitchRow(tr("Alleen meldingen in mijn buurt", "Only alerts in my area"), tr("Voor de lijst, de kaart en pushmeldingen", "For the list, the map and notifications"), Settings.radiusEnabled) { Settings.radiusEnabled = it }
                 Text(tr("Straal: ${Settings.radiusKm.toInt()} km", "Radius: ${Settings.radiusKm.toInt()} km"), fontWeight = FontWeight.Medium)
-                Slider(Settings.radiusKm.toFloat(), { Settings.radiusKm = it.toInt().toDouble() }, valueRange = 1f..25f, steps = 23)
+                // Up to 150 km for a device with access to all of the Netherlands; otherwise as before (25 km).
+                val max = Landelijk.maxBuurtKm
+                Slider(Settings.radiusKm.toFloat().coerceAtMost(max.toFloat()), { Settings.radiusKm = it.toInt().toDouble() }, valueRange = 1f..max.toFloat(), steps = if (max == 25) 23 else 0)
             }
             SectionCard(tr("Middelpunt", "Centre"), Icons.Outlined.MyLocation) {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {

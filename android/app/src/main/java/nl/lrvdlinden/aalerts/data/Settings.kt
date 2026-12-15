@@ -301,6 +301,7 @@ object Settings {
         if (!landelijk && !withinRadius(m)) return false
         if (diensten.isNotEmpty() && m.soort.key !in diensten) return false
         if (!landelijk && !Werkgebied.matches(m, plaatsen)) return false
+        if (landelijk && !Landelijk.inRegios(m.lat, m.lon)) return false
         if (prioriteiten.isNotEmpty() && (m.prioriteit ?: "").uppercase() !in prioriteiten) return false
         return true
     }
@@ -308,7 +309,7 @@ object Settings {
     fun matchesList(w: Waarschuwing): Boolean {
         if (waarschuwingFilter.isNotEmpty() && w.filterKey !in waarschuwingFilter && w.bron !in waarschuwingFilter) return false
         // Warnings nationwide or in a radius (access per device): the server picked them, the place filter is skipped.
-        if (Landelijk.actiefVoor("waarschuwingen")) return true
+        if (Landelijk.actiefVoor("waarschuwingen")) return Landelijk.inRegios(w.lat, w.lon)
         if (plaatsen.isNotEmpty() && plaatsen.none { w.covers(it) }) return false
         val c = radiusCenter
         if (radiusEnabled && c != null) {
