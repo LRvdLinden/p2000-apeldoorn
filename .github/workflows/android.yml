@@ -89,7 +89,9 @@ jobs:
           path: android/out/
           retention-days: 30
 
+      # Only a-alerts/main publish (android-build branch + website). Other branches (e.g. release/*) only get the artifact.
       - name: Push to branch android-build
+        if: github.ref == 'refs/heads/a-alerts' || github.ref == 'refs/heads/main'
         run: |
           cd out
           git init -q -b android-build
