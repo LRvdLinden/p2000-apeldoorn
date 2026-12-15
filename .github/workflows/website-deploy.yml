@@ -7,6 +7,11 @@ name: Website live (a-alerts.nl)
 
 on:
   workflow_dispatch:
+    inputs:
+      extra:
+        description: 'Extra bestanden onder website/ die altijd mee moeten (spatie-gescheiden, bijv. status/index.html), voor als ze op de server kwijt zijn'
+        required: false
+        default: ''
   push:
     branches: [a-alerts]
     paths: ['.github/workflows/website-deploy.yml', 'website/**', 'worker/content/**', 'tools/ftp.sh', 'tools/ftps.sh']
@@ -66,6 +71,7 @@ jobs:
           FTP_DIR: ${{ secrets.AALERTS_FTP_DIR || secrets.FTP_DIR }}
           FTP_PORT: ${{ secrets.AALERTS_FTP_PORT || secrets.FTP_PORT }}
           GH_TOKEN: ${{ github.token }}
+          EXTRA: ${{ github.event.inputs.extra || '' }}
         run: |
           set -euo pipefail
           # FTPS met gecontroleerd certificaat: de gewone FTP-dataverbinding brak vanaf GitHub halverwege af
@@ -80,6 +86,8 @@ jobs:
           fi
           git cat-file -e "$vorige^{commit}" 2>/dev/null || { echo "::error::Geen bruikbare vorige upload gevonden."; exit 1; }
           git diff --name-only --diff-filter=AMR "$vorige" HEAD -- website/ | sed 's#^website/##' > /tmp/lijst.txt
+          # Handmatig opgegeven bestanden (workflow_dispatch "extra") gaan altijd mee, ook als ze niet gewijzigd zijn.
+          for f in $EXTRA; do case "$f" in *..*|/*) continue;; esac; printf '%s\n' "$f" | grep -Eq '^[A-Za-z0-9._/-]+$' && echo "$f" >> /tmp/lijst.txt; done
           ( cd website && ls data/*.json 2>/dev/null; ls downloads/android.json downloads/A-Alerts.apk android/index.html _private/sleutel.php 2>/dev/null ) >> /tmp/lijst.txt
           sort -u /tmp/lijst.txt | grep -v '^$' > /tmp/lijst2.txt || true
           echo "::notice::Vorige upload $vorige: $(wc -l < /tmp/lijst2.txt) bestanden uploaden (FTPS)."
