@@ -1,5 +1,12 @@
 [
   {
+    "id": "2.1.1",
+    "title": "Nieuwe indeling",
+    "version": "2.1.1",
+    "release_date": "2026-12-16T00:00:00Z",
+    "content": "<ul><li><b>Instellingen</b> zijn overzichtelijker: Meldingen, Wat je ziet, Uiterlijk, Beveiliging en Over deze app, met dezelfde namen op iPhone en Android</li><li><b>Eén filterscherm</b>: disciplines, plaatsen, prioriteit, Mijn buurt en het verbergen van contact- en testoproepen staan nu samen onder Filteren</li><li><b>Mijn buurt</b> stel je op één plek in, bij Filteren. Bij Notificaties zie je je straal met een snelle link</li><li><b>Helikopters in je zone</b> vind je bij Notificaties</li><li><b>Uiterlijk</b>: hier staan nu ook het app-icoon en de kaartkleuren, zoals rustige kleuren en een eigen kleur per helikopter</li><li><b>Kaartlagen</b> samengevoegd: één schakelaar voor Verkeer en één voor KNMI-weer, met de keuze voor je eigen regio of het hele land. De grens van de veiligheidsregio zit nu in de laag Veiligheidsregio's</li><li><b>Nieuws</b>: je ziet alleen filterknoppen voor categorieën waar iets in staat</li><li><b>Android</b>: nieuw scherm Waarschuwingen, net als op iPhone</li><li>Je instellingen blijven gewoon bewaard</li></ul>"
+  },
+  {
     "id": "2.1.0",
     "title": "Snelwegbeeld en buitenlandse traumaheli's",
     "version": "2.1.0",

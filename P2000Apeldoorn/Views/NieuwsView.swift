@@ -74,12 +74,21 @@ struct NieuwsView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 chip(L("Alles"), nil)
-                chip(L("Liveblogs"), .liveblog)
-                chip(L("Politie"), .politie)
-                chip(L("Regio"), .regionaal)
-                chip(L("Weer"), .weer)
+                // Only the categories that have something now (2.1.1); "Alles" always.
+                if heeft(.liveblog) { chip(L("Liveblogs"), .liveblog) }
+                if heeft(.politie) { chip(L("Politie"), .politie) }
+                if heeft(.regionaal) { chip(L("Regio"), .regionaal) }
+                if heeft(.weer) { chip(L("Weer"), .weer) }
             }
         }
+        .onChange(of: store.items.map(\.id)) { _, _ in
+            // The chosen category is empty now: back to Alles.
+            if let f = filter, !heeft(f) { filter = nil }
+        }
+    }
+
+    private func heeft(_ soort: NieuwsItem.Soort) -> Bool {
+        store.items.contains { $0.hoortBij(soort) }
     }
 
     private func chip(_ titel: String, _ soort: NieuwsItem.Soort?) -> some View {

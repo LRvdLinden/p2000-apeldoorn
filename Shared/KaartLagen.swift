@@ -17,9 +17,9 @@ enum KaartLaag: String, CaseIterable, Identifiable {
         case .burgernet: return "Burgernet"
         case .kind: return L("AMBER Alert en Vermist Kind Alert")
         case .vnog: return L("VNOG-incidenten")
-        case .knmi: return L("KNMI-waarschuwingsgebieden")
+        case .knmi: return L("KNMI-weer")
         case .knmiNL: return L("Weercodes in heel Nederland")
-        case .verkeer: return L("Verkeer (NDW)")
+        case .verkeer: return L("Verkeer")
         case .verkeerNL: return L("Verkeer in heel Nederland")
         case .flitsers: return L("Flitsers (vast)")
         case .werkgebied: return L("Grens werkgebied")
@@ -71,11 +71,14 @@ enum KaartLaagGroep: String, CaseIterable, Identifiable {
     }
     var lagen: [KaartLaag] {
         switch self {
-        case .meldingen: return [.p2000, .nlalert, .burgernet, .kind, .vnog, .knmi, .knmiNL]
+        // 2.1.1: one switch per subject. "Weercodes in heel Nederland" and "Verkeer in heel Nederland" are the
+        // choice "Mijn regio / Heel Nederland" under KNMI-weer and Verkeer; "Grens veiligheidsregio" is gone
+        // (Veiligheidsregio's with Regio-indeling does the same).
+        case .meldingen: return [.p2000, .nlalert, .burgernet, .kind, .vnog, .knmi]
         case .lucht: return [.helikopters]
-        case .verkeer: return [.verkeer, .verkeerNL, .flitsers]
+        case .verkeer: return [.verkeer, .flitsers]
         case .posten: return [.kazernes, .ziekenhuizen]
-        case .kaart: return [.werkgebied, .regio, .regios, .buienradar]
+        case .kaart: return [.werkgebied, .regios, .buienradar]
         }
     }
 }
@@ -85,6 +88,73 @@ extension AppSettings {
     func setLaag(_ l: KaartLaag, _ on: Bool) {
         if on { kaartLagen.insert(l.rawValue) } else { kaartLagen.remove(l.rawValue) }
     }
+
+    /// The one switch of a layer in the list (2.1.1). KNMI-weer is on with either the region or the national layer.
+    func laagSchakelaar(_ l: KaartLaag) -> Bool {
+        l == .knmi ? (laag(.knmi) || laag(.knmiNL)) : laag(l)
+    }
+    func setLaagSchakelaar(_ l: KaartLaag, _ on: Bool) {
+        var v = kaartLagen
+        switch (l, on) {
+        case (.knmi, false): v.remove(KaartLaag.knmi.rawValue); v.remove(KaartLaag.knmiNL.rawValue)
+        default: if on { v.insert(l.rawValue) } else { v.remove(l.rawValue) }
+        }
+        kaartLagen = v
+    }
+
+    /// Layers with a choice "Mijn regio / Heel Nederland" and the layer that stands for Heel Nederland.
+    static func landelijkeVariant(van l: KaartLaag) -> KaartLaag? {
+        switch l {
+        case .verkeer: return .verkeerNL
+        case .knmi: return .knmiNL
+        default: return nil
+        }
+    }
+    /// Verkeer: "Heel Nederland" is the existing extra layer verkeerNL (only with Verkeer on, as before).
+    /// KNMI-weer: "Mijn regio" = the warning areas of the region; "Heel Nederland" = the weather codes of the whole
+    /// country, with the warnings of the region kept (they can be tapped).
+    func laagHeelNL(_ l: KaartLaag) -> Bool {
+        guard let nl = Self.landelijkeVariant(van: l) else { return false }
+        return laag(nl)
+    }
+    func setLaagHeelNL(_ l: KaartLaag, _ heelNL: Bool) {
+        guard let nl = Self.landelijkeVariant(van: l) else { return }
+        var v = kaartLagen
+        if heelNL { v.insert(nl.rawValue) } else { v.remove(nl.rawValue) }
+        v.insert(l.rawValue)
+        kaartLagen = v
+    }
+
+    /// 2.1.1: the old layer "Grens veiligheidsregio" (raw value "regio") is gone. Was it on, then the layer
+    /// "Veiligheidsregio's" goes on with only Noord- en Oost-Gelderland ticked (if that layer was not on already).
+    /// Runs whenever "regio" is in the stored layers (also when an older version on another device sets it again).
+    func migreerKaartLagen211() {
+        guard kaartLagen.contains(KaartLaag.regio.rawValue) else { return }
+        var v = kaartLagen
+        v.remove(KaartLaag.regio.rawValue)
+        if !v.contains(KaartLaag.regios.rawValue) {
+            v.insert(KaartLaag.regios.rawValue)
+            verborgenRegios = Set((1...25).filter { $0 != Self.eigenVeiligheidsregio }.map(String.init))
+            // Checked against the names once the regions are loaded (VeiligheidsregioStore.laad).
+            UserDefaults.standard.set(true, forKey: Self.regioControleSleutel)
+        }
+        kaartLagen = v
+    }
+
+    static let regioControleSleutel = "laag.regio.211.controle"
+
+    /// After the migration above: tick only the region whose name is Noord- en Oost-Gelderland, by name, in case
+    /// the server numbers the regions differently.
+    func controleerEigenRegio(_ regios: [Veiligheidsregio]) {
+        guard UserDefaults.standard.bool(forKey: Self.regioControleSleutel), !regios.isEmpty else { return }
+        UserDefaults.standard.removeObject(forKey: Self.regioControleSleutel)
+        guard let eigen = regios.first(where: { $0.naam.localizedCaseInsensitiveContains("Noord- en Oost") }) else { return }
+        let verborgen = Set(regios.map(\.nr).filter { $0 != eigen.nr }.map(String.init))
+        if verborgenRegios != verborgen { verborgenRegios = verborgen }
+    }
+
+    /// Number of the safety region Noord- en Oost-Gelderland in /v1/veiligheidsregios (CBS numbering, VR06).
+    static let eigenVeiligheidsregio = 6
 }
 
 // MARK: - Border of the safety region
@@ -179,6 +249,7 @@ final class VeiligheidsregioStore {
         guard !nieuw.isEmpty else { return }
         regios = nieuw
         geladen = true
+        AppSettings.shared.controleerEigenRegio(nieuw)
         if let url = Self.bestand { try? data.write(to: url, options: .atomic) }
     }
 

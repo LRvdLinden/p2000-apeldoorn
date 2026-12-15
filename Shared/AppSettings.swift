@@ -187,6 +187,7 @@ final class AppSettings {
         cloud.synchronize()
         pullFromCloud()
         migrateToProfielen()
+        migreerKaartLagen211()
     }
 
     /// A-Alerts: the existing notification choices become the first profile ("Standaard"), so nothing is lost.
@@ -246,6 +247,7 @@ final class AppSettings {
             return
         }
         load(from: { self.cloud.object(forKey: $0) })
+        migreerKaartLagen211()
         onNotificationSettingsChanged?()
     }
 

@@ -57,14 +57,6 @@ struct SettingsView: View {
 
             Section {
                 NavigationLink {
-                    MultiSelectView(title: L("Disciplines"), options: Dienst.selectable.map(\.rawValue),
-                                    label: { Dienst(rawValue: $0)?.label ?? $0 }, selection: $settings.diensten,
-                                    icon: { Dienst(rawValue: $0) })
-                } label: {
-                    SettingsRow(icon: "cross.case.fill", color: .orange, title: L("Disciplines"),
-                                value: AppSettings.summary(settings.diensten) { Dienst(rawValue: $0)?.label ?? $0 })
-                }
-                NavigationLink {
                     FilterSettingsView(isSheet: false)
                 } label: {
                     SettingsRow(icon: "line.3.horizontal.decrease", color: .blue, title: L("Filteren"),
@@ -77,28 +69,9 @@ struct SettingsView: View {
                                 value: settings.volgCapcodes.isEmpty ? L("Geen") : "\(settings.volgCapcodes.count)")
                 }
             } header: {
-                Text(L("Disciplines"))
+                Text(L("Wat je ziet"))
             } footer: {
-                Text(L("Let op: niet alle meldingen van politie en ambulance staan in de app, omdat deze niet altijd via het P2000-netwerk worden verstuurd."))
-            }
-
-            Section {
-                NavigationLink {
-                    RadiusSettingsView()
-                } label: {
-                    SettingsRow(icon: "scope", color: .red, title: L("Mijn buurt"),
-                                value: settings.radiusEnabled ? Lf("%@ km", settings.radiusKmInGebruik.formatted(.number.precision(.fractionLength(0...1)))) : L("Uit"))
-                }
-                Toggle(isOn: Binding(get: { settings.useLocation }, set: { on in
-                    settings.useLocation = on
-                    if on { location.start() } else { location.stop() }
-                })) {
-                    SettingsRow(icon: "location.fill", color: .blue, title: L("Afstand tonen"))
-                }
-            } header: {
-                Text(L("Locatie"))
-            } footer: {
-                Text(L("Met 'Mijn buurt' zie je alleen meldingen binnen een straal rond je locatie of een vast punt, ook voor pushmeldingen. Je locatie blijft op je apparaat en wordt alleen afgerond gedeeld voor de radius van je pushmeldingen."))
+                Text(L("Filteren: disciplines, plaatsen, prioriteit, Mijn buurt en welke meldingen je verbergt. Let op: niet alle meldingen van politie en ambulance staan in de app, omdat deze niet altijd via het P2000-netwerk worden verstuurd."))
             }
 
             Section {
@@ -107,8 +80,17 @@ struct SettingsView: View {
                     Text(L("Licht")).tag("licht")
                     Text(L("Donker")).tag("donker")
                 } label: {
-                    SettingsRow(icon: "moon.fill", color: .indigo, title: L("Donkere modus"))
+                    SettingsRow(icon: "moon.fill", color: .indigo, title: L("Weergave"))
                 }
+                #if os(iOS)
+                if UIApplication.shared.supportsAlternateIcons {
+                    NavigationLink {
+                        AppIcoonKeuze()
+                    } label: {
+                        SettingsRow(icon: "app.badge.fill", color: .red, title: L("App-icoon"))
+                    }
+                }
+                #endif
                 Picker(selection: $settings.mapType) {
                     Text(L("Standaard")).tag("standard")
                     Text(L("Satelliet")).tag("satellite")
@@ -116,17 +98,11 @@ struct SettingsView: View {
                 } label: {
                     SettingsRow(icon: "map.fill", color: .green, title: L("Kaarttype"))
                 }
-                Picker(selection: $settings.kaartThema) {
-                    Text(L("Licht")).tag("licht")
-                    Text(L("Donker")).tag("donker")
-                    Text(L("Automatisch")).tag("auto")
-                } label: {
-                    SettingsRow(icon: "circle.lefthalf.filled", color: .teal, title: L("Kaartkleuren"))
-                }
                 NavigationLink {
-                    KaartWeergaveView()
+                    KaartKleurenView()
                 } label: {
-                    SettingsRow(icon: "slider.horizontal.3", color: .orange, title: L("Kaart en helikopters"))
+                    SettingsRow(icon: "circle.lefthalf.filled", color: .teal, title: L("Kaartkleuren"),
+                                value: settings.kaartThema == "donker" ? L("Donker") : settings.kaartThema == "auto" ? L("Automatisch") : L("Licht"))
                 }
                 Toggle(isOn: $settings.groupByDay) {
                     SettingsRow(icon: "calendar", color: .red, title: L("Meldingen groeperen per dag"))
@@ -134,21 +110,16 @@ struct SettingsView: View {
                 Toggle(isOn: $settings.hideRead) {
                     SettingsRow(icon: "eye.slash.fill", color: .gray, title: L("Verberg bekeken meldingen"))
                 }
+                Toggle(isOn: Binding(get: { settings.useLocation }, set: { on in
+                    settings.useLocation = on
+                    if on { location.start() } else { location.stop() }
+                })) {
+                    SettingsRow(icon: "location.fill", color: .blue, title: L("Afstand tonen"))
+                }
             } header: {
                 Text(L("Uiterlijk"))
-            }
-
-            Section {
-                Toggle(isOn: $settings.verbergContact) {
-                    SettingsRow(icon: "phone.down.fill", color: .indigo, title: L("Verberg \"Graag contact meldkamer\""))
-                }
-                Toggle(isOn: $settings.verbergTest) {
-                    SettingsRow(icon: "testtube.2", color: .gray, title: L("Verberg testoproepen"))
-                }
-            } header: {
-                Text(L("Meldingen filteren"))
             } footer: {
-                Text(L("Geldt overal: in de lijst, op de kaart, in widgets, op Apple Watch, Apple TV en CarPlay, en voor je pushmeldingen. Ook bij capcodes die je volgt."))
+                Text(L("Afstand tonen: de afstand van jouw locatie tot de melding. Je locatie blijft op je apparaat."))
             }
 
             if lock.isAvailable {
@@ -172,15 +143,6 @@ struct SettingsView: View {
                     SettingsRow(icon: "star.fill", color: .red, title: L("Schrijf een recensie"), chevron: true)
                 }
                 StatusRij()
-                #if os(iOS)
-                if UIApplication.shared.supportsAlternateIcons {
-                    NavigationLink {
-                        AppIcoonKeuze()
-                    } label: {
-                        SettingsRow(icon: "app.badge.fill", color: .red, title: L("App-icoon"))
-                    }
-                }
-                #endif
                 NavigationLink {
                     ContentPageView(name: "hulp", title: L("Hulp en veelgestelde vragen"))
                 } label: {
@@ -211,6 +173,9 @@ struct SettingsView: View {
                 } label: {
                     SettingsRow(icon: "exclamationmark.shield.fill", color: .orange, title: L("Disclaimer"))
                 }
+                Link(destination: Config.website) {
+                    SettingsRow(icon: "globe", color: .red, title: L("Website"), value: "a-alerts.nl", chevron: true)
+                }
                 ToestelIDRow()
             } header: {
                 Text(L("Over deze app"))
@@ -219,9 +184,6 @@ struct SettingsView: View {
             }
 
             Section {
-                Link(destination: Config.website) {
-                    SettingsRow(icon: "globe", color: .red, title: "a-alerts.nl", chevron: true)
-                }
                 Link(destination: Config.whatsapp) {
                     SettingsRow(icon: "message.fill", color: Color(hex: 0x25D366), title: L("WhatsApp-groep"), chevron: true)
                 }
@@ -466,12 +428,18 @@ struct FilterSettingsView: View {
             } header: {
                 Text(L("Filter op"))
             }
+            MijnBuurtSections()
             Section {
-                NavigationLink {
-                    RadiusSettingsView()
-                } label: {
-                    LabeledContent(L("Mijn buurt"), value: settings.radiusEnabled ? Lf("%@ km", settings.radiusKmInGebruik.formatted(.number.precision(.fractionLength(0...1)))) : L("Uit"))
+                Toggle(isOn: $settings.verbergContact) {
+                    SettingsRow(icon: "phone.down.fill", color: .indigo, title: L("Verberg \"Graag contact meldkamer\""))
                 }
+                Toggle(isOn: $settings.verbergTest) {
+                    SettingsRow(icon: "testtube.2", color: .gray, title: L("Verberg testoproepen"))
+                }
+            } header: {
+                Text(L("Verbergen"))
+            } footer: {
+                Text(L("Geldt overal: in de lijst, op de kaart, in widgets, op Apple Watch, Apple TV en CarPlay, en voor je pushmeldingen. Ook bij capcodes die je volgt."))
             }
             WaarschuwingFilterSection()
             if settings.listFilterActive {
@@ -641,12 +609,16 @@ struct NotificationSettingsView: View {
 
                 Section {
                     NavigationLink {
-                        RadiusSettingsView()
+                        FilterSettingsView(isSheet: false)
                     } label: {
-                        LabeledContent(L("Mijn buurt"), value: settings.radiusEnabled ? Lf("%@ km", settings.radiusKmInGebruik.formatted(.number.precision(.fractionLength(0...1)))) : L("Uit"))
+                        HStack {
+                            Text(Lf("Mijn buurt: %@", settings.radiusEnabled ? Lf("%@ km", settings.radiusKmInGebruik.formatted(.number.precision(.fractionLength(0...1)))) : L("Uit")))
+                            Spacer()
+                            Text(L("Wijzigen")).foregroundStyle(.secondary)
+                        }
                     }
                 } footer: {
-                    Text(L("Met Mijn buurt krijg je voor alle profielen alleen meldingen binnen de gekozen afstand."))
+                    Text(L("Met Mijn buurt krijg je voor alle profielen alleen meldingen binnen de gekozen afstand. Je stelt het in bij Filteren."))
                 }
 
                 Section {

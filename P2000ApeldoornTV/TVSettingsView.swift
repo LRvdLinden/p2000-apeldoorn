@@ -12,7 +12,7 @@ struct TVSettingsView: View {
                 Section(L("Meldkamer")) {
                     Toggle(L("Alarmscherm bij nieuwe melding"), isOn: $tv.alarmScreen)
                     Toggle(L("Alleen bij spoed (A1, P1)"), isOn: $tv.alarmOnlyUrgent).disabled(!tv.alarmScreen)
-                    Toggle(L("Alarmgeluid"), isOn: Bindable(InAppAlarm.shared).soundOn)
+                    Toggle(L("Alarmgeluid in de app"), isOn: Bindable(InAppAlarm.shared).soundOn)
                     Toggle(L("Geluid alleen bij spoed (A1, P1)"), isOn: Bindable(InAppAlarm.shared).onlyUrgent).disabled(!InAppAlarm.shared.soundOn)
                     Button(L("Geluid testen")) { InAppAlarm.shared.preview(urgent: InAppAlarm.shared.onlyUrgent) }
                     Picker(L("Alarm in beeld"), selection: $tv.alarmSeconds) {
@@ -41,7 +41,7 @@ struct TVSettingsView: View {
                 ForEach(KaartLaagGroep.allCases) { groep in
                     Section {
                         // The TV map shows the region only: no layers for all of the Netherlands.
-                        ForEach(groep.lagen.filter { ![.verkeerNL, .knmiNL].contains($0) }) { l in
+                        ForEach(groep.lagen.filter { ![.verkeerNL, .knmiNL, .regio].contains($0) }) { l in
                             Toggle(isOn: Binding(get: { settings.laag(l) }, set: { settings.setLaag(l, $0) })) {
                                 Label(l.titel, systemImage: l.systemImage)
                             }

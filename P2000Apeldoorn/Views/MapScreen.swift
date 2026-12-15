@@ -807,8 +807,20 @@ struct KaartLagenView: View {
                 ForEach(KaartLaagGroep.allCases) { groep in
                     Section(groep.titel) {
                         ForEach(groep.lagen) { laag in
-                            Toggle(isOn: Binding(get: { settings.laag(laag) }, set: { settings.setLaag(laag, $0) })) {
+                            Toggle(isOn: Binding(get: { settings.laagSchakelaar(laag) }, set: { settings.setLaagSchakelaar(laag, $0) })) {
                                 Label(laag.titel, systemImage: laag.systemImage)
+                            }
+                            // Verkeer and KNMI-weer: one switch with the choice "Mijn regio / Heel Nederland".
+                            if AppSettings.landelijkeVariant(van: laag) != nil, settings.laagSchakelaar(laag) {
+                                Picker(selection: Binding(get: { settings.laagHeelNL(laag) }, set: { settings.setLaagHeelNL(laag, $0) })) {
+                                    Text(L("Mijn regio")).tag(false)
+                                    Text(L("Heel Nederland")).tag(true)
+                                } label: {
+                                    EmptyView()
+                                }
+                                .pickerStyle(.segmented)
+                                .labelsHidden()
+                                .accessibilityLabel(Lf("%@: gebied", laag.titel))
                             }
                         }
                     }
