@@ -133,7 +133,7 @@ fun MapScreen(nav: Nav) {
     // Traffic and speed cameras: every minute while one of the two layers is on.
     val verkeerAan = KaartLaag.VERKEER.key in lagen || KaartLaag.FLITSERS.key in lagen
     val verkeerNL = KaartLaag.VERKEER.key in lagen && KaartLaag.VERKEER_NL.key in lagen
-    LaunchedEffect(verkeerAan, verkeerNL) {
+    LaunchedEffect(verkeerAan, verkeerNL, nl.lrvdlinden.aalerts.data.Landelijk.sleutel) {
         while (verkeerAan) { Store.refreshVerkeer(verkeerNL); delay(60_000) }
     }
     // Motorway picture (hectometre posts, matrix and text signs, jams): only when zoomed in far (zoom 13.5+, at most
@@ -161,7 +161,7 @@ fun MapScreen(nav: Nav) {
     // Defence and government aircraft: only loaded while that layer is on.
     // The foreign trauma helicopters come with /v1/helikopters, like Lifeliner and Zulu.
     val defensieAan = KaartLaag.HELIKOPTERS.key in Settings.kaartLagen && Settings.luchtSoorten.any { it != "trauma" && it != "politie" && it != "buitenland" }
-    LaunchedEffect(defensieAan) {
+    LaunchedEffect(defensieAan, nl.lrvdlinden.aalerts.data.Landelijk.sleutel) {
         while (true) { Store.refreshLucht(defensieAan); if (!defensieAan) break; delay(10_000) }
     }
     // Layer Luchtvaart: only the kinds chosen under Kaartlagen; the route trail and flights work for all of them.

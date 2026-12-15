@@ -62,10 +62,10 @@ class MainActivity : FragmentActivity() {
         super.onStart()
         // Access per device (start and back in the foreground, cached 10 minutes); with "straal" also the location.
         lifecycleScope.launch {
-            val voor = Landelijk.query
+            val voor = Landelijk.sleutel + Landelijk.query
             Landelijk.check()
             val verplaatst = Landelijk.volgLocatie(applicationContext, vers = true)
-            if (verplaatst || voor != Landelijk.query) Store.refresh()
+            if (verplaatst || voor != Landelijk.sleutel + Landelijk.query) Store.refresh()
         }
         // Lock again after 30 seconds in the background.
         if (Settings.appLock && lastBackground > 0 && System.currentTimeMillis() - lastBackground > 30_000) locked = true

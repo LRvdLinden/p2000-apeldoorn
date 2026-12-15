@@ -22,12 +22,17 @@ import kotlin.coroutines.resume
  * Only then the filter shows "Gebied": the own region (default), all of the Netherlands, or a radius around the
  * current location. Without access (or when the server does not know the route yet) everything stays regional.
  */
+/** Answer of GET /v1/toegang: nationwide or not, and which parts of the app the server delivers nationwide. */
+data class Toegang(val landelijk: Boolean, val onderdelen: Set<String> = emptySet())
+
 object Landelijk {
     private lateinit var prefs: SharedPreferences
     private lateinit var app: Context
 
     /** True only when the server said so for this install. */
     var toegang by mutableStateOf(false); private set
+    /** Parts the server delivers nationwide: "p2000", "waarschuwingen", "nieuws", "verkeer", "lucht" (missing = only p2000). */
+    var onderdelen by mutableStateOf(setOf("p2000")); private set
     private var gebiedState = mutableStateOf("regio")
     private var kmState = mutableStateOf(25)
     private var laatsteCheck = 0L
@@ -37,6 +42,7 @@ object Landelijk {
         app = ctx.applicationContext
         prefs = app.getSharedPreferences("toegang", Context.MODE_PRIVATE)
         toegang = prefs.getBoolean("landelijk", false)
+        onderdelen = (prefs.getStringSet("onderdelen", null)?.toSet() ?: emptySet()) + "p2000"
         gebiedState.value = prefs.getString("gebied", "regio")?.takeIf { it in GEBIEDEN } ?: "regio"
         kmState.value = prefs.getInt("km", 25).coerceIn(MIN_KM, MAX_KM)
     }
@@ -76,6 +82,15 @@ object Landelijk {
         else -> false
     }
 
+    /** Nationwide or radius for this part of the app (only when the server offers it nationwide). */
+    fun actiefVoor(onderdeel: String): Boolean = actief && onderdeel in onderdelen
+
+    /** Extra parameters for one part ("p2000", "waarschuwingen", "nieuws", "verkeer", "lucht"), or null for regional. */
+    fun query(onderdeel: String): String? = if (onderdeel in onderdelen) query else null
+
+    /** Changes when what the app fetches changes (area, radius, parts): a key to fetch again. */
+    val sleutel: String get() = "$effectief|$km|${onderdelen.sorted().joinToString(",")}"
+
     /** Extra parameters for GET /v1/meldingen, or null for the regional list. */
     val query: String? get() = when (effectief) {
         "nl" -> "gebied=nl"
@@ -90,8 +105,11 @@ object Landelijk {
         if (!::prefs.isInitialized) return
         val nu = System.currentTimeMillis()
         if (!force && nu - laatsteCheck < 10 * 60_000) return
-        val r = Api.toegang() ?: return // no connection: keep what we knew
+        val t = Api.toegang() ?: return // no connection: keep what we knew
         laatsteCheck = nu
+        val r = t.landelijk
+        val o = t.onderdelen + "p2000"
+        if (o != onderdelen) { onderdelen = o; prefs.edit().putStringSet("onderdelen", o).apply() }
         if (r == toegang) return
         toegang = r
         prefs.edit().putBoolean("landelijk", r).apply()

@@ -43,7 +43,7 @@ fun PagerScreen(nav: Nav) {
 
     val gelezen = Settings.gelezen
     val items: List<TimelineItem> = remember(Store.meldingen, Store.waarschuwingen, Settings.diensten, Settings.plaatsen, Settings.prioriteiten,
-        Settings.waarschuwingFilter, Settings.radiusEnabled, Settings.radiusKm, Landelijk.effectief, Settings.hideRead, Settings.verbergContact, Settings.verbergTest, query, gelezen.size, Settings.zoekBuitenFilters) {
+        Settings.waarschuwingFilter, Settings.radiusEnabled, Settings.radiusKm, Landelijk.sleutel, Settings.hideRead, Settings.verbergContact, Settings.verbergTest, query, gelezen.size, Settings.zoekBuitenFilters) {
         val q = query.trim().lowercase()
         // While searching, "also outside my filters" finds alerts that the list filters would hide.
         val alles = q.isNotEmpty() && Settings.zoekBuitenFilters

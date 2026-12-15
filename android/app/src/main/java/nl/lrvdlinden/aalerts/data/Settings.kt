@@ -307,7 +307,8 @@ object Settings {
 
     fun matchesList(w: Waarschuwing): Boolean {
         if (waarschuwingFilter.isNotEmpty() && w.filterKey !in waarschuwingFilter && w.bron !in waarschuwingFilter) return false
-        if (Landelijk.actief) return true
+        // Warnings nationwide or in a radius (access per device): the server picked them, the place filter is skipped.
+        if (Landelijk.actiefVoor("waarschuwingen")) return true
         if (plaatsen.isNotEmpty() && plaatsen.none { w.covers(it) }) return false
         val c = radiusCenter
         if (radiusEnabled && c != null) {

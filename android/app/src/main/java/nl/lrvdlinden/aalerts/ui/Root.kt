@@ -108,9 +108,15 @@ fun AAlertsRoot(activity: MainActivity) {
             while (true) { nl.lrvdlinden.aalerts.data.Landelijk.volgLocatie(activity.applicationContext); Store.refresh(); delay(15_000) }
         }
         // Another area (only with access per device): fetch the list again at once.
-        val gebiedSleutel = nl.lrvdlinden.aalerts.data.Landelijk.effectief + nl.lrvdlinden.aalerts.data.Landelijk.km
+        // Another area or other nationwide parts (only with access per device): fetch alerts, warnings and news again at once.
+        val gebiedSleutel = nl.lrvdlinden.aalerts.data.Landelijk.sleutel
         var eersteGebied by remember { mutableStateOf(true) }
-        LaunchedEffect(gebiedSleutel) { if (eersteGebied) eersteGebied = false else Store.refresh() }
+        LaunchedEffect(gebiedSleutel) {
+            if (eersteGebied) { eersteGebied = false; return@LaunchedEffect }
+            Store.refresh()
+            Store.refreshAlleWaarschuwingen()
+            runCatching { nl.lrvdlinden.aalerts.data.NieuwsStore.load(force = true) }
+        }
 
         // Push, widget or share link → the right screen.
         val dest = activity.bestemming

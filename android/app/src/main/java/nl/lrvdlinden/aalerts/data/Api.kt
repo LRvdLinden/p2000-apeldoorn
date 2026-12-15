@@ -57,6 +57,16 @@ object Api {
         }
     }
 
+    /**
+     * GET with the area of this device (access per device, [Landelijk.query]) for one part of the app; regional when the
+     * server does not offer that part nationwide. A refused area (4xx) falls back to the regional answer.
+     */
+    private suspend fun getGebied(url: String, onderdeel: String): String {
+        val q = Landelijk.query(onderdeel) ?: return getText(url)
+        return try { getText(url + (if ('?' in url) "&" else "?") + q) }
+        catch (e: HttpException) { if (e.code in 400..499) getText(url) else throw e }
+    }
+
     private suspend fun send(method: String, path: String, body: Any? = null): String = withContext(Dispatchers.IO) {
         val rb = body?.let { toJson(it).toString().toRequestBody(JSON_TYPE) } ?: if (method == "POST") "".toRequestBody(JSON_TYPE) else null
         client.newCall(Request.Builder().url(base + path).method(method, rb).build()).execute().use { r ->
@@ -80,12 +90,16 @@ object Api {
 
     /** The list: regional, or (only for a device with access) all of the Netherlands / a radius ([Landelijk.query]). */
     suspend fun meldingen(limit: Int = 300): List<Melding> =
-        AppJson.decodeFromString(getText("${base}v1/meldingen?limit=$limit" + (Landelijk.query?.let { "&$it" } ?: "")))
+        AppJson.decodeFromString(getGebied("${base}v1/meldingen?limit=$limit", "p2000"))
     /** GET /v1/toegang: true when this install may see all of the Netherlands; false on any answer that is not a yes
      *  (also when the server does not know the route yet); null without a connection. */
-    suspend fun toegang(): Boolean? = try {
-        AppJson.parseToJsonElement(getText("${base}v1/toegang")).jsonObject["landelijk"]?.jsonPrimitive?.booleanOrNull ?: false
-    } catch (e: HttpException) { if (e.code >= 500) null else false } catch (e: kotlinx.serialization.SerializationException) { false } catch (e: IllegalArgumentException) { false } catch (e: Exception) { null }
+    suspend fun toegang(): Toegang? = try {
+        val o = AppJson.parseToJsonElement(getText("${base}v1/toegang")).jsonObject
+        val ja = o["landelijk"]?.jsonPrimitive?.booleanOrNull ?: false
+        // Without "onderdelen" the server only knows the P2000 alerts nationwide.
+        val onderdelen = (o["onderdelen"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.toSet() ?: setOf("p2000")
+        Toegang(ja, if (ja) onderdelen + "p2000" else emptySet())
+    } catch (e: HttpException) { if (e.code >= 500) null else Toegang(false) } catch (e: kotlinx.serialization.SerializationException) { Toegang(false) } catch (e: IllegalArgumentException) { Toegang(false) } catch (e: Exception) { null }
     /** Alerts of one place (?plaats=) or unit (?eenheid=), newest first. */
     suspend fun meldingen(filter: MeldingFilter, limit: Int = 100): List<Melding> =
         AppJson.decodeFromString(getText("${base}v1/meldingen?${filter.query}&limit=$limit"))
@@ -123,13 +137,13 @@ object Api {
     suspend fun weather(guid: String): AlertWeather? = runCatching { AppJson.decodeFromString<AlertWeather>(getText("${base}v1/meldingen/${enc(guid)}/weather")) }.getOrNull()
 
     /** kind=1: also AMBER Alert and Vermist Kind Alert (2.0.1); vnog=1: also the incidents of VNOG (build 100). */
-    suspend fun waarschuwingen(days: Int = 7): List<Waarschuwing> = AppJson.decodeFromString(getText("${base}v1/waarschuwingen?days=$days&kind=1&vnog=1"))
+    suspend fun waarschuwingen(days: Int = 7): List<Waarschuwing> = AppJson.decodeFromString(getGebied("${base}v1/waarschuwingen?days=$days&kind=1&vnog=1", "waarschuwingen"))
     suspend fun waarschuwing(id: String): Waarschuwing? = runCatching { AppJson.decodeFromString<Waarschuwing>(getText("${base}v1/waarschuwingen/${enc(id)}")) }.getOrNull()
     suspend fun waarschuwingWeather(id: String): AlertWeather? = runCatching { AppJson.decodeFromString<AlertWeather>(getText("${base}v1/waarschuwingen/${enc(id)}/weather")) }.getOrNull()
 
     /** Tab Nieuws. */
     suspend fun nieuws(soort: String? = null, limit: Int = 60): List<NieuwsItem> =
-        nieuwsLijst(getText("${base}v1/nieuws?limit=$limit" + (soort?.let { "&soort=$it" } ?: "")))
+        nieuwsLijst(getGebied("${base}v1/nieuws?limit=$limit" + (soort?.let { "&soort=$it" } ?: ""), "nieuws"))
     suspend fun nieuwsItem(id: String): NieuwsItem? = runCatching { AppJson.decodeFromString<NieuwsItem>(getText("${base}v1/nieuws/${enc(id)}")) }.getOrNull()
 
     suspend fun heliSpoor(id: String, bereik: SpoorBereik): List<HeliSpoorPunt> = runCatching { AppJson.decodeFromString<HeliSpoor>(getText("${base}v1/helikopters/${enc(id)}/spoor?scope=${bereik.key}")).punten }.getOrDefault(emptyList())
@@ -139,7 +153,7 @@ object Api {
     suspend fun heliVluchten(id: String): List<HeliVlucht> = runCatching { AppJson.decodeFromString<HeliVluchten>(getText("${base}v1/helikopters/${enc(id)}/vluchten")).vluchten }.getOrDefault(emptyList())
     suspend fun status(): AppStatus? = runCatching { AppJson.decodeFromString<AppStatus>(getText("${base}v1/status")) }.getOrNull()
     /** landelijk: all of the Netherlands (layer "Verkeer in heel Nederland"); otherwise the region of A-Alerts. */
-    suspend fun verkeer(landelijk: Boolean = false): VerkeerResponse? = runCatching { AppJson.decodeFromString<VerkeerResponse>(getText("${base}v1/verkeer" + if (landelijk) "?landelijk=1" else "")) }.getOrNull()
+    suspend fun verkeer(landelijk: Boolean = false): VerkeerResponse? = runCatching { AppJson.decodeFromString<VerkeerResponse>(getGebied("${base}v1/verkeer" + if (landelijk) "?landelijk=1" else "", "verkeer")) }.getOrNull()
     /** Motorway picture around a spot (alert detail): hectometre posts, matrix and text signs, jams. r in metres (max 6000). */
     suspend fun verkeerWeg(lat: Double, lon: Double, r: Int = 3000): WegBeeld? =
         runCatching { AppJson.decodeFromString<WegBeeld>(getText("${base}v1/verkeer/weg?lat=${"%.5f".format(java.util.Locale.US, lat)}&lon=${"%.5f".format(java.util.Locale.US, lon)}&r=$r")) }.getOrNull()
@@ -158,6 +172,7 @@ object Api {
     suspend fun weerLandelijk(): List<WeerCodeGebied>? = runCatching { AppJson.decodeFromString<WeerLandelijk>(getText("${base}v1/weer/landelijk")).items }.getOrNull()
     suspend fun locaties(): List<Locatie> = runCatching { AppJson.decodeFromString<Locaties>(getText("${base}v1/locaties")).let { it.bases + it.ziekenhuizen } }.getOrDefault(emptyList())
     /** Layer "Defensie en overheid": defence, coastguard, Marechaussee and the government aircraft. */
+    /** Aircraft: the server already delivers all of the Netherlands (also for access per device), no area needed. */
     suspend fun lucht(): List<Helikopter> = runCatching { AppJson.decodeFromString<LuchtResponse>(getText("${base}v1/lucht")).toestellen }.getOrDefault(emptyList())
     suspend fun helikoptersVol(): HeliResponse = runCatching { AppJson.decodeFromString<HeliResponse>(getText("${base}v1/helikopters")) }.getOrDefault(HeliResponse())
     suspend fun helikopters(): List<Helikopter> = runCatching { AppJson.decodeFromString<HeliResponse>(getText("${base}v1/helikopters")).helikopters }.getOrDefault(emptyList())
