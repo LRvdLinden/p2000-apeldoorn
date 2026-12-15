@@ -33,6 +33,7 @@ struct MeldingDetailView: View {
     @State private var toonRoute = false
     @State private var toonFeedback = false
     @State private var toonDelen = false
+    @State private var toonUitleg = false
     /// The alerts of a place or unit (tap on the place or the list button of a unit).
     @State private var lijstFilter: MeldingFilter?
     @State private var afkortingen = AfkortingenStore.shared
@@ -88,6 +89,11 @@ struct MeldingDetailView: View {
         .sheet(isPresented: $toonFeedback) {
             MeldingFeedbackSheet(melding: melding)
                 .presentationDetents([.large])
+        }
+        .sheet(isPresented: $toonUitleg) {
+            MeldingUitlegSheet(melding: melding)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $toonDelen) {
             DeelSheet(melding: melding)
@@ -165,7 +171,6 @@ struct MeldingDetailView: View {
                     incidentLine
                     mainCard
                     descriptionCard
-                    if heeftAfkortingen { AfkortingenInMelding(melding: melding).detailCard() }
                     if let meteo { meteoCard(meteo).id("meteo") }
                     if heliRelevant {
                         HeliLiveKaart(melding: melding, heli: liveHeli) { id in Router.shared.volg(heli: id); dismiss() }
@@ -474,21 +479,26 @@ struct MeldingDetailView: View {
 
     private var mainCard: some View {
         VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .top, spacing: 12) {
-                DienstIcon(dienst: melding.dienst, size: 32)
-                AfkortingTekst(tekst: melding.title)
-                Spacer(minLength: 8)
-                Button {
-                    copyToClipboard(melding.fullMelding ?? melding.title)
-                    withAnimation { copied = true }
-                    Task { try? await Task.sleep(for: .seconds(1.5)); withAnimation { copied = false } }
-                } label: {
-                    Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                        .font(.system(size: 17))
-                        .foregroundStyle(copied ? Theme.online : .secondary)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .top, spacing: 12) {
+                    DienstIcon(dienst: melding.dienst, size: 32)
+                    AfkortingTekst(tekst: melding.title)
+                    Spacer(minLength: 8)
+                    Button {
+                        copyToClipboard(melding.fullMelding ?? melding.title)
+                        withAnimation { copied = true }
+                        Task { try? await Task.sleep(for: .seconds(1.5)); withAnimation { copied = false } }
+                    } label: {
+                        Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                            .font(.system(size: 17))
+                            .foregroundStyle(copied ? Theme.online : .secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L("Kopieer melding"))
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L("Kopieer melding"))
+                // "Wat betekent deze melding?": kind of alert, abbreviations and the pager text in a sheet.
+                UitlegLink { toonUitleg = true }
+                    .padding(.leading, 44)
             }
 
             Button { lijstFilter = .plaats(melding.plaatsNaam) } label: {
@@ -528,10 +538,6 @@ struct MeldingDetailView: View {
             .buttonStyle(.plain)
         }
         .detailCard()
-    }
-
-    private var heeftAfkortingen: Bool {
-        !afkortingen.gevonden(in: [melding.title, melding.fullMelding ?? ""].joined(separator: " ")).isEmpty
     }
 
     private var priorityLine: String {

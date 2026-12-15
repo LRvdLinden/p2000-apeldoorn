@@ -12,6 +12,8 @@ struct TVDetailView: View {
     @State private var heliSpoor = HeliSpoorStore()
     /// Motorway view around the alert (hectometre signs, matrix signs, text signs, jams), every minute.
     @State private var weg = WegBeeldStore()
+    /// "Wat betekent deze melding?" from the API (or built from the stored abbreviations when that fails).
+    @State private var uitleg: MeldingUitleg?
     /// The Lifeliner/Zulu named in the alert, live.
     private var liveHeli: Helikopter? { HeliKoppeling.relevant(melding) ? HeliKoppeling.heli(voor: melding, in: helis.items) : nil }
 
@@ -68,6 +70,7 @@ struct TVDetailView: View {
                     }
                     infoRow("mappin.and.ellipse", melding.plaatsText)
                     infoRow("clock", "\(melding.datum.formatted(date: .complete, time: .standard)) · \(melding.agoText)")
+                    if let uitleg { TVUitlegBlok(uitleg: uitleg, dienst: melding.dienst) }
                     TVInzetBlok(melding: melding)
                     if HeliKoppeling.relevant(melding) { heliBlok }
                     if !weg.beeld.isLeeg { WegBeeldLijst(beeld: weg.beeld).padding(.top, 6) }
@@ -88,7 +91,7 @@ struct TVDetailView: View {
                             Text("\(v.label ?? L("Voertuig")) · \(v.nrb ?? v.nra ?? "")").font(AppFont.body(20, .semibold))
                         }
                     }
-                    if let f = melding.fullMelding {
+                    if let f = melding.fullMelding, uitleg?.delen.isEmpty ?? true {
                         section(L("Volledige melding"))
                         Text(f).font(AppFont.body(18, .regular).monospaced()).foregroundStyle(.secondary)
                     }
@@ -111,11 +114,25 @@ struct TVDetailView: View {
                 try? await Task.sleep(for: .seconds(60))
             }
         }
+        .task(id: melding.guid) { await laadUitleg() }
         .task {
             settings.markRead(melding)
             MeldingStore.shared.registerView(melding)
             weather = await P2000API.shared.weather(guid: melding.guid)
             routes = await Aanrijtijd.routes(voor: melding)
+        }
+    }
+
+    private func laadUitleg() async {
+        do {
+            uitleg = try await P2000API.shared.uitleg(guid: melding.guid)
+        } catch is CancellationError {
+        } catch {
+            let store = AfkortingenStore.shared
+            await store.laad()
+            let f = (melding.fullMelding ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let lokaal = MeldingUitleg.lokaal(tekst: f.isEmpty ? melding.title : f, items: store.items)
+            uitleg = lokaal.afkortingen.isEmpty ? nil : lokaal
         }
     }
 
@@ -166,5 +183,81 @@ struct TVDetailView: View {
             Text(value).font(AppFont.body(26, .bold))
             Text(label).font(AppFont.body(16, .regular)).foregroundStyle(.secondary)
         }
+    }
+}
+
+/// "Wat betekent deze melding?" on the TV: shown as a block next to the alert, not tappable.
+struct TVUitlegBlok: View {
+    let uitleg: MeldingUitleg
+    let dienst: Dienst
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Label(L("Wat betekent deze melding?"), systemImage: "info.circle")
+                .font(AppFont.heading(24))
+                .foregroundStyle(Theme.red)
+            if let soort = uitleg.soort {
+                let d = Dienst(raw: soort.dienst ?? dienst.rawValue)
+                let regel = [d == .onbekend ? nil : d.label, soort.groepTekst].compactMap { $0 }.joined(separator: " · ")
+                VStack(alignment: .leading, spacing: 8) {
+                    if !regel.isEmpty {
+                        HStack(spacing: 10) {
+                            Circle().fill(d == .onbekend ? Theme.red : d.color).frame(width: 12, height: 12)
+                            Text(regel).font(AppFont.body(18, .semibold)).foregroundStyle(d == .onbekend ? Theme.red : d.textColor)
+                        }
+                    }
+                    Text(soort.titelTekst).font(AppFont.heading(30))
+                    if let u = soort.uitlegTekst {
+                        Text(u).font(AppFont.body(20, .regular)).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            if !uitleg.afkortingen.isEmpty {
+                kop(L("Afkortingen in deze melding"))
+                ForEach(uitleg.afkortingen) { a in
+                    HStack(alignment: .firstTextBaseline, spacing: 16) {
+                        Text(verbatim: a.term)
+                            .font(.system(size: 20, weight: .bold, design: .monospaced))
+                            .foregroundStyle(Theme.red)
+                            .fixedSize()
+                            .frame(minWidth: 100, alignment: .leading)
+                        Text(a.tekst).font(AppFont.body(20, .regular))
+                    }
+                }
+            }
+            if !uitleg.delen.isEmpty {
+                kop(L("Zo kwam het binnen"))
+                Text(pagerTekst)
+                    .font(.system(size: 20, design: .monospaced))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(18)
+                    .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+            if let bron = uitleg.bronTekst {
+                Text(bron).font(AppFont.body(16, .regular)).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.top, 6)
+    }
+
+    private func kop(_ tekst: String) -> some View {
+        Text(tekst)
+            .font(AppFont.body(16, .semibold))
+            .textCase(.uppercase)
+            .foregroundStyle(.secondary)
+    }
+
+    private var pagerTekst: AttributedString {
+        let bekend = Set(uitleg.afkortingen.map(\.id))
+        var uit = AttributedString()
+        for d in uitleg.delen {
+            var stuk = AttributedString(d.t)
+            if let id = d.id, bekend.contains(id) {
+                stuk.swiftUI.foregroundColor = Theme.red
+                stuk.swiftUI.underlineStyle = Text.LineStyle(pattern: .dot, color: Theme.red)
+            }
+            uit += stuk
+        }
+        return uit
     }
 }

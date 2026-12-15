@@ -17527,6 +17527,91 @@
           }
         }
       }
+    },
+    "Wat betekent deze melding?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What does this alert mean?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wat betekent deze melding?"
+          }
+        }
+      }
+    },
+    "Zo kwam het binnen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How it came in"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zo kwam het binnen"
+          }
+        }
+      }
+    },
+    "Klopt de uitleg niet? Laat het weten": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Is the explanation wrong? Let us know"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klopt de uitleg niet? Laat het weten"
+          }
+        }
+      }
+    },
+    "De uitleg kon nu niet worden geladen. Hieronder de afkortingen die de app zelf kent.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The explanation could not be loaded right now. Below are the abbreviations the app knows itself."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De uitleg kon nu niet worden geladen. Hieronder de afkortingen die de app zelf kent."
+          }
+        }
+      }
+    },
+    "De uitleg klopt niet: ": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The explanation is wrong: "
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De uitleg klopt niet: "
+          }
+        }
+      }
     }
   },
   "version": "1.0"

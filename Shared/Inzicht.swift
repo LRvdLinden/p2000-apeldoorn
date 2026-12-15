@@ -111,6 +111,167 @@ final class AfkortingenStore {
     }
 }
 
+// MARK: - "Wat betekent deze melding?" (GET /v1/meldingen/{guid}/uitleg)
+
+/// The explanation of one alert: what kind of alert it is, its abbreviations and the pager text in parts.
+/// Decoded leniently: an unknown or missing field never breaks the sheet.
+struct MeldingUitleg: Decodable, Sendable {
+    struct Soort: Decodable, Hashable, Sendable {
+        var dienst: String?
+        var groep: String?
+        var titel: String
+        var uitleg: String?
+        var groepEN: String?
+        var titelEN: String?
+        var uitlegEN: String?
+
+        enum CodingKeys: String, CodingKey {
+            case dienst, groep, titel, uitleg, groepEN = "groep_en", titelEN = "titel_en", uitlegEN = "uitleg_en"
+        }
+
+        init(from d: Decoder) throws {
+            let c = try d.container(keyedBy: CodingKeys.self)
+            dienst = c.uitlegTekst(.dienst)
+            groep = c.uitlegTekst(.groep)
+            titel = c.uitlegTekst(.titel) ?? ""
+            uitleg = c.uitlegTekst(.uitleg)
+            groepEN = c.uitlegTekst(.groepEN)
+            titelEN = c.uitlegTekst(.titelEN)
+            uitlegEN = c.uitlegTekst(.uitlegEN)
+        }
+
+        /// In the language of the app (Dutch when there is no English text).
+        var titelTekst: String { MeldingUitleg.engels ? (titelEN ?? titel) : titel }
+        var uitlegTekst: String? { MeldingUitleg.engels ? (uitlegEN ?? uitleg) : uitleg }
+        var groepTekst: String? { MeldingUitleg.engels ? (groepEN ?? groep) : groep }
+    }
+
+    struct Term: Decodable, Hashable, Identifiable, Sendable {
+        var id: String
+        var term: String
+        var uitleg: String
+        var uitlegEN: String?
+
+        enum CodingKeys: String, CodingKey { case id, term, uitleg, uitlegEN = "uitleg_en" }
+
+        init(id: String, term: String, uitleg: String, uitlegEN: String?) {
+            self.id = id
+            self.term = term
+            self.uitleg = uitleg
+            self.uitlegEN = uitlegEN
+        }
+
+        init(from d: Decoder) throws {
+            let c = try d.container(keyedBy: CodingKeys.self)
+            term = c.uitlegTekst(.term) ?? ""
+            id = c.uitlegTekst(.id) ?? term
+            uitleg = c.uitlegTekst(.uitleg) ?? ""
+            uitlegEN = c.uitlegTekst(.uitlegEN)
+        }
+
+        var tekst: String { MeldingUitleg.engels ? (uitlegEN ?? uitleg) : uitleg }
+    }
+
+    /// One piece of the pager text; with an `id` it is an abbreviation.
+    struct Deel: Decodable, Hashable, Sendable {
+        var t: String
+        var id: String?
+
+        enum CodingKeys: String, CodingKey { case t, id }
+
+        init(t: String, id: String?) {
+            self.t = t
+            self.id = id
+        }
+
+        init(from d: Decoder) throws {
+            let c = try d.container(keyedBy: CodingKeys.self)
+            t = (try? c.decodeIfPresent(String.self, forKey: .t)) ?? ""
+            id = c.uitlegTekst(.id)
+        }
+    }
+
+    var soort: Soort?
+    var afkortingen: [Term]
+    var delen: [Deel]
+    var bron: String?
+    var bronEN: String?
+
+    enum CodingKeys: String, CodingKey { case soort, afkortingen, delen, bron, bronEN = "bron_en" }
+
+    init(soort: Soort?, afkortingen: [Term], delen: [Deel], bron: String?, bronEN: String?) {
+        self.soort = soort
+        self.afkortingen = afkortingen
+        self.delen = delen
+        self.bron = bron
+        self.bronEN = bronEN
+    }
+
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        let s = (try? c.decodeIfPresent(Soort.self, forKey: .soort)) ?? nil
+        soort = (s?.titel.isEmpty == false) ? s : nil
+        let termen = (try? c.decodeIfPresent([MeldingUitlegLos<Term>].self, forKey: .afkortingen)) ?? []
+        afkortingen = termen.compactMap(\.waarde).filter { !$0.term.isEmpty && !$0.uitleg.isEmpty }
+        let stukken = (try? c.decodeIfPresent([MeldingUitlegLos<Deel>].self, forKey: .delen)) ?? []
+        delen = stukken.compactMap(\.waarde).filter { !$0.t.isEmpty }
+        bron = c.uitlegTekst(.bron)
+        bronEN = c.uitlegTekst(.bronEN)
+    }
+
+    static var engels: Bool { Config.uiLanguage.hasPrefix("en") }
+
+    var bronTekst: String? { Self.engels ? (bronEN ?? bron) : bron }
+
+    /// The pager text as it came in (the parts together).
+    var pagerTekst: String { delen.map(\.t).joined() }
+
+    /// Built on the device from the stored list of abbreviations, when the server has no explanation (offline or an error).
+    static func lokaal(tekst: String, items: [Afkorting]) -> MeldingUitleg {
+        let gevonden = AfkortingenStore.zoek(in: tekst, items: items)
+        var termen: [Term] = []
+        var gezien = Set<String>()
+        var delen: [Deel] = []
+        var cursor = tekst.startIndex
+        for g in gevonden {
+            if cursor < g.range.lowerBound { delen.append(Deel(t: String(tekst[cursor..<g.range.lowerBound]), id: nil)) }
+            let id = g.afkorting.term
+            delen.append(Deel(t: String(tekst[g.range]), id: id))
+            if gezien.insert(id).inserted {
+                termen.append(Term(id: id, term: g.afkorting.term, uitleg: g.afkorting.uitleg, uitlegEN: g.afkorting.uitlegEN))
+            }
+            cursor = g.range.upperBound
+        }
+        if cursor < tekst.endIndex { delen.append(Deel(t: String(tekst[cursor...]), id: nil)) }
+        return MeldingUitleg(soort: nil, afkortingen: termen, delen: delen, bron: nil, bronEN: nil)
+    }
+}
+
+/// One element of a list that is skipped when it cannot be decoded (instead of failing the whole list).
+private struct MeldingUitlegLos<T: Decodable>: Decodable {
+    let waarde: T?
+    init(from d: Decoder) throws { waarde = try? T(from: d) }
+}
+
+private extension KeyedDecodingContainer {
+    /// A non-empty string, also when the server sends a number; nil otherwise.
+    func uitlegTekst(_ key: Key) -> String? {
+        if let s = try? decodeIfPresent(String.self, forKey: key) {
+            let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+            return t.isEmpty ? nil : s
+        }
+        if let i = try? decodeIfPresent(Int.self, forKey: key) { return String(i) }
+        return nil
+    }
+}
+
+extension P2000API {
+    /// GET /v1/meldingen/{guid}/uitleg.
+    func uitleg(guid: String) async throws -> MeldingUitleg {
+        try await getJSON("v1/meldingen/\(guid)/uitleg", as: MeldingUitleg.self)
+    }
+}
+
 // MARK: - Statistics (GET /v1/statistiek)
 
 struct Statistiek: Decodable, Hashable, Sendable {

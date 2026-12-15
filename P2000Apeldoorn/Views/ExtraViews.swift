@@ -325,6 +325,12 @@ struct MeldingFeedbackSheet: View {
     @State private var status: Status = .klaar
     enum Status: Equatable { case klaar, bezig, verstuurd, fout(String) }
 
+    init(melding: Melding, reden: FeedbackReden = .locatie, toelichting: String = "") {
+        self.melding = melding
+        _reden = State(initialValue: reden)
+        _toelichting = State(initialValue: toelichting)
+    }
+
     var body: some View {
         NavigationStack {
             Form {
