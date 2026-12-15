@@ -3,12 +3,12 @@ import CoreLocation
 
 /// Map layers that can each be switched on or off (phase 5).
 enum KaartLaag: String, CaseIterable, Identifiable {
-    case p2000, nlalert, burgernet, kind, vnog, knmi, knmiNL, verkeer, verkeerNL, flitsers, werkgebied, kazernes, ziekenhuizen, helikopters, buienradar, regio
+    case p2000, nlalert, burgernet, kind, vnog, knmi, knmiNL, verkeer, verkeerNL, flitsers, werkgebied, kazernes, ziekenhuizen, helikopters, buienradar, regio, regios
 
     var id: String { rawValue }
 
     /// On by default: everything except the stations, the rain radar and the speed cameras (they make the map busy).
-    static let standaard: Set<String> = Set(allCases.filter { ![.kazernes, .buienradar, .flitsers, .regio, .verkeerNL, .knmiNL].contains($0) }.map(\.rawValue))
+    static let standaard: Set<String> = Set(allCases.filter { ![.kazernes, .buienradar, .flitsers, .regio, .regios, .verkeerNL, .knmiNL].contains($0) }.map(\.rawValue))
 
     var titel: String {
         switch self {
@@ -28,6 +28,7 @@ enum KaartLaag: String, CaseIterable, Identifiable {
         case .helikopters: return L("Luchtvaart (live)")
         case .buienradar: return L("Buienradar (KNMI)")
         case .regio: return L("Grens veiligheidsregio")
+        case .regios: return L("Veiligheidsregio's")
         }
     }
 
@@ -49,6 +50,7 @@ enum KaartLaag: String, CaseIterable, Identifiable {
         case .helikopters: return "airplane"
         case .buienradar: return "cloud.rain.fill"
         case .regio: return "map"
+        case .regios: return "square.on.square.dashed"
         }
     }
 }
@@ -73,7 +75,7 @@ enum KaartLaagGroep: String, CaseIterable, Identifiable {
         case .lucht: return [.helikopters]
         case .verkeer: return [.verkeer, .verkeerNL, .flitsers]
         case .posten: return [.kazernes, .ziekenhuizen]
-        case .kaart: return [.werkgebied, .regio, .buienradar]
+        case .kaart: return [.werkgebied, .regio, .regios, .buienradar]
         }
     }
 }
@@ -102,6 +104,130 @@ final class RegioStore {
         struct Antwoord: Decodable { let ringen: [[[Double]]] }
         guard let a = try? await P2000API.shared.getJSON("v1/veiligheidsregio", as: Antwoord.self) else { return }
         ringen = a.ringen.map { $0.compactMap { $0.count == 2 ? CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) : nil } }
+    }
+}
+
+// MARK: - All 25 safety regions (GET /v1/veiligheidsregios)
+
+/// One safety region: only its border is drawn, in its own colour (no fill, no label on the map).
+struct Veiligheidsregio: Identifiable, Sendable {
+    let nr: Int
+    let naam: String
+    let kleur: Color
+    /// Rings (a multipolygon flattened), each closed.
+    let vlakken: [[CLLocationCoordinate2D]]
+    let minLat: Double, maxLat: Double, minLon: Double, maxLon: Double
+
+    var id: Int { nr }
+
+    /// Whether a point lies inside the region (even-odd over all rings, so holes count too).
+    func bevat(_ c: CLLocationCoordinate2D) -> Bool {
+        guard c.latitude >= minLat, c.latitude <= maxLat, c.longitude >= minLon, c.longitude <= maxLon else { return false }
+        var binnen = false
+        for ring in vlakken where ring.count >= 3 {
+            var j = ring.count - 1
+            for i in 0..<ring.count {
+                let a = ring[i], b = ring[j]
+                if (a.latitude > c.latitude) != (b.latitude > c.latitude) {
+                    let x = (b.longitude - a.longitude) * (c.latitude - a.latitude) / (b.latitude - a.latitude) + a.longitude
+                    if c.longitude < x { binnen.toggle() }
+                }
+                j = i
+            }
+        }
+        return binnen
+    }
+
+    /// "#2F6FDE" → colour (A-Alerts red when the server sends something else).
+    static func kleur(_ hex: String?) -> Color {
+        let h = (hex ?? "").trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "#", with: "")
+        guard h.count == 6, let v = UInt32(h, radix: 16) else { return Theme.red }
+        return Color(hex: v)
+    }
+}
+
+/// The regions, asked once per session from the server and kept in the caches folder for offline use.
+@MainActor
+@Observable
+final class VeiligheidsregioStore {
+    static let shared = VeiligheidsregioStore()
+    private(set) var regios: [Veiligheidsregio] = []
+    @ObservationIgnored private var bezig = false
+    @ObservationIgnored private var geladen = false
+
+    private struct Antwoord: Decodable {
+        struct Regio: Decodable {
+            let nr: Int?
+            let naam: String?
+            let kleur: String?
+            let vlakken: [[[Double]]]?
+        }
+        let regios: [Regio]
+    }
+
+    private static var bestand: URL? {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("veiligheidsregios.v1.json")
+    }
+
+    func laad() async {
+        guard !geladen, !bezig else { return }
+        bezig = true
+        defer { bezig = false }
+        if regios.isEmpty, let url = Self.bestand, let data = try? Data(contentsOf: url) { regios = Self.lees(data) }
+        guard let data = try? await P2000API.shared.getData("v1/veiligheidsregios") else { return }
+        let nieuw = Self.lees(data)
+        guard !nieuw.isEmpty else { return }
+        regios = nieuw
+        geladen = true
+        if let url = Self.bestand { try? data.write(to: url, options: .atomic) }
+    }
+
+    /// The region the point lies in (nil outside the Netherlands).
+    func regio(op c: CLLocationCoordinate2D) -> Veiligheidsregio? {
+        regios.first { $0.bevat(c) }
+    }
+
+    private static func lees(_ data: Data) -> [Veiligheidsregio] {
+        guard let a = try? JSONDecoder().decode(Antwoord.self, from: data) else { return [] }
+        return a.regios.compactMap { r -> Veiligheidsregio? in
+            guard let nr = r.nr, let naam = r.naam, !naam.isEmpty else { return nil }
+            let ringen: [[CLLocationCoordinate2D]] = (r.vlakken ?? []).compactMap { ring in
+                var pts = ring.compactMap { $0.count >= 2 ? CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) : nil }
+                guard pts.count >= 3 else { return nil }
+                if let f = pts.first, let l = pts.last, f.latitude != l.latitude || f.longitude != l.longitude { pts.append(f) }
+                return pts
+            }
+            let alle = ringen.flatMap { $0 }
+            guard !alle.isEmpty else { return nil }
+            let lats = alle.map(\.latitude), lons = alle.map(\.longitude)
+            return Veiligheidsregio(nr: nr, naam: naam, kleur: Veiligheidsregio.kleur(r.kleur), vlakken: ringen,
+                                   minLat: lats.min()!, maxLat: lats.max()!, minLon: lons.min()!, maxLon: lons.max()!)
+        }
+        .sorted { $0.nr < $1.nr }
+    }
+}
+
+extension AppSettings {
+    /// Whether a region is ticked in "Regio-indeling" (all are, until one is switched off).
+    func regioZichtbaar(_ nr: Int) -> Bool { !verborgenRegios.contains(String(nr)) }
+}
+
+/// "● Regio Noord- en Oost-Gelderland": the region in the middle of the map (no labels on the map itself).
+struct RegioPil: View {
+    let regio: Veiligheidsregio
+    var groot = false
+
+    var body: some View {
+        HStack(spacing: groot ? 10 : 6) {
+            Circle().fill(regio.kleur).frame(width: groot ? 14 : 9, height: groot ? 14 : 9)
+            Text(Lf("Regio %@", regio.naam))
+                .font(AppFont.body(groot ? 20 : 12, .semibold, relativeTo: .caption))
+                .lineLimit(1)
+        }
+        .padding(.horizontal, groot ? 16 : 10)
+        .padding(.vertical, groot ? 9 : 6)
+        .background(.regularMaterial, in: Capsule())
+        .accessibilityElement(children: .combine)
     }
 }
 

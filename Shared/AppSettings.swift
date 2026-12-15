@@ -99,6 +99,8 @@ final class AppSettings {
     var kaartLagen: Set<String> = KaartLaag.standaard { didSet { save(.kaartLagen, Array(kaartLagen).sorted()) } }
     /// Layer Luchtvaart: the kinds of aircraft shown on the map ("trauma", "politie", "chinook", "f35", "kustwacht_dash8" …).
     var luchtSoorten: Set<String> = LuchtSoort.standaard { didSet { save(.luchtSoorten, Array(luchtSoorten).sorted()) } }
+    /// Layer Veiligheidsregio's: the numbers of the regions switched off in "Regio-indeling" (empty = all regions).
+    var verborgenRegios: Set<String> = [] { didSet { save(.verborgenRegios, Array(verborgenRegios).sorted()) } }
 
     // MARK: Notifications
     var notificationsEnabled: Bool = false { didSet { save(.notificationsEnabled, notificationsEnabled); notificationsChanged() } }
@@ -141,6 +143,7 @@ final class AppSettings {
         case volgCapcodes, waarschuwingFilter, pushNLAlert, pushBurgernet, pushKnmi, pushKnmiVooraf, pushKnmiOpgeheven, profielen, kaartLagen, luchtSoorten, pushAmber, pushVermistKind, pushVnog, pushNieuwsLiveblog, pushNieuwsPolitie, pushNieuwsRegio
         case heliVolg, heliVolgLanden, heliVolgTerug, heliVolgRoepnaam, heliMeerdere, heliZones, heliOpstijgen, heliLanden, heliBinnen, heliSoorten, heliPauzeTot, grootIncident, grootPlaatsen
         case spoorStandaard, heliKleurPerToestel, heliIcoon, eenheden, donkereKaart, kaartThema, gedemptKaart, prestatieModus
+        case verborgenRegios
 
         var synced: Bool {
             switch self {
@@ -284,6 +287,7 @@ final class AppSettings {
         if let v = source(Key.volgCapcodes.storageKey) as? [String: String] { volgCapcodes = v }
         if let v = source(Key.pushKnmiVooraf.storageKey) as? Bool { pushKnmiVooraf = v }
         if let v = source(Key.pushKnmiOpgeheven.storageKey) as? Bool { pushKnmiOpgeheven = v }
+        if let v = set(.verborgenRegios) { verborgenRegios = v }
         if let v = set(.luchtSoorten) {
             // New kind "buitenland" (2.1.0, foreign trauma helicopters): on once for everyone who already chose kinds.
             luchtSoorten = UserDefaults.standard.bool(forKey: "lucht.buitenland.v1") ? v : v.union(["buitenland"])
@@ -363,6 +367,7 @@ final class AppSettings {
         profielen = [MeldingProfiel(naam: L("Standaard"))]
         kaartLagen = KaartLaag.standaard
         luchtSoorten = LuchtSoort.standaard
+        verborgenRegios = []
         heliVolg = []; heliVolgLanden = false; heliVolgTerug = true; heliVolgRoepnaam = true; heliMeerdere = true; heliZones = []; heliOpstijgen = true; heliLanden = true; heliBinnen = true; heliSoorten = ["trauma"]; heliPauzeTot = 0
         grootIncident = false; grootPlaatsen = []
         spoorStandaard = "vlucht"; heliKleurPerToestel = false; heliIcoon = "normaal"; eenheden = "metrisch"; kaartThema = "licht"; gedemptKaart = false

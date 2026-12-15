@@ -130,6 +130,7 @@ struct MapScreen: View {
             Map(position: $position) {
                 werkgebiedLaag
                 regioLaag
+                regiosLaag
                 weerNLLaag
                 gebiedenLaag(ws)
                 kazernesLaag
@@ -290,6 +291,7 @@ struct MapScreen: View {
             }
             .task { await locaties.load() }
             .task(id: settings.laag(.regio)) { if settings.laag(.regio) { await RegioStore.shared.laad() } }
+            .task(id: settings.laag(.regios)) { if settings.laag(.regios) { await VeiligheidsregioStore.shared.laad() } }
             .onChange(of: Router.shared.volgHeli) { _, _ in volgGevraagd() }
             // Following a helicopter: the camera moves along with every new position, until the user moves the map.
             .onChange(of: heli?.lat) { _, _ in
@@ -333,6 +335,27 @@ struct MapScreen: View {
                 MapPolyline(coordinates: ring).stroke(Color(hex: 0x0F766E).opacity(0.85), lineWidth: 3)
             }
         }
+    }
+
+    /// All safety regions: only the border, 2 pt in the colour of the region (no fill, no labels).
+    private var regioLijnen: [RegioLijn] {
+        guard settings.laag(.regios) else { return [] }
+        return VeiligheidsregioStore.shared.regios.filter { settings.regioZichtbaar($0.nr) }.flatMap { r in
+            r.vlakken.enumerated().map { RegioLijn(id: "\(r.nr)-\($0.offset)", punten: $0.element, kleur: r.kleur) }
+        }
+    }
+
+    @MapContentBuilder private var regiosLaag: some MapContent {
+        ForEach(regioLijnen) { l in
+            MapPolyline(coordinates: l.punten).stroke(l.kleur, lineWidth: 2)
+        }
+    }
+
+    /// The region in the middle of the map when zoomed in far enough (layer on and the region ticked).
+    private var huidigeRegio: Veiligheidsregio? {
+        guard settings.laag(.regios), let z = zicht, z.span.latitudeDelta < 0.35,
+              let r = VeiligheidsregioStore.shared.regio(op: z.center), settings.regioZichtbaar(r.nr) else { return nil }
+        return r
     }
 
     @MapContentBuilder private var werkgebiedLaag: some MapContent {
@@ -572,23 +595,31 @@ struct MapScreen: View {
     }
 
     private var onderkaart: some View {
-        Group {
-            if let selected {
-                MapPreviewCard(melding: selected) { self.selected = nil }
-            } else if let heli {
-                HeliInfoKaart(heli: heli, afstandKm: afstand(heli.lat, heli.lon), spoor: spoor, inklapbaar: true) { selectedHeli = nil }
-                    .id(heli.id)
-            } else if let k = selectedKazerne {
-                KazerneKaart(kazerne: k) { selectedKazerne = nil }
-            } else if let l = selectedLocatie {
-                LocatieKaart(locatie: l, helis: helis.items.filter { $0.voorspelling?.id == l.id }) { selectedLocatie = nil }
-            } else if settings.laag(.verkeer), !verkeer.reistijden.isEmpty {
-                reistijdenStrook
+        VStack(alignment: .trailing, spacing: 8) {
+            if let r = huidigeRegio {
+                RegioPil(regio: r)
+                    .transition(.opacity)
+                    .animation(.easeOut(duration: 0.2), value: r.nr)
             }
+            Group {
+                if let selected {
+                    MapPreviewCard(melding: selected) { self.selected = nil }
+                } else if let heli {
+                    HeliInfoKaart(heli: heli, afstandKm: afstand(heli.lat, heli.lon), spoor: spoor, inklapbaar: true) { selectedHeli = nil }
+                        .id(heli.id)
+                } else if let k = selectedKazerne {
+                    KazerneKaart(kazerne: k) { selectedKazerne = nil }
+                } else if let l = selectedLocatie {
+                    LocatieKaart(locatie: l, helis: helis.items.filter { $0.voorspelling?.id == l.id }) { selectedLocatie = nil }
+                } else if settings.laag(.verkeer), !verkeer.reistijden.isEmpty {
+                    reistijdenStrook
+                }
+            }
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .frame(maxWidth: .infinity)
         }
         .padding(.horizontal)
         .padding(.bottom, 8)
-        .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
     /// Travel times on the A1 and A50 (traffic layer on): one tile per direction, tap for the list.
@@ -795,6 +826,21 @@ struct KaartLagenView: View {
                         }
                     }
                 }
+                if settings.laag(.regios) {
+                    Section {
+                        NavigationLink {
+                            RegioIndelingView()
+                        } label: {
+                            LabeledContent {
+                                Text(regioTelling)
+                            } label: {
+                                Label(L("Regio-indeling"), systemImage: "checklist")
+                            }
+                        }
+                    } footer: {
+                        Text(L("Regio's — elke regio een eigen kleur"))
+                    }
+                }
                 Section {
                     NavigationLink {
                         KaartWeergaveView()
@@ -845,6 +891,67 @@ struct KaartLagenView: View {
                 ToolbarItem(placement: .confirmationAction) { Button(L("Klaar")) { dismiss() } }
             }
         }
+    }
+}
+
+extension KaartLagenView {
+    /// "Alle" or "12 van 25".
+    fileprivate var regioTelling: String {
+        let alle = VeiligheidsregioStore.shared.regios
+        let aan = alle.filter { settings.regioZichtbaar($0.nr) }.count
+        return aan == alle.count ? L("Alle") : Lf("%lld van %lld", aan, alle.count)
+    }
+}
+
+/// One border line of the layer Veiligheidsregio's.
+struct RegioLijn: Identifiable {
+    let id: String
+    let punten: [CLLocationCoordinate2D]
+    let kleur: Color
+}
+
+/// "Regio-indeling": which of the 25 safety regions are drawn (kept in the settings, synced).
+struct RegioIndelingView: View {
+    @Environment(AppSettings.self) private var settings
+    @State private var store = VeiligheidsregioStore.shared
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle(L("Alle regio's"), isOn: Binding(
+                    get: { settings.verborgenRegios.isEmpty },
+                    set: { aan in settings.verborgenRegios = aan ? [] : Set(store.regios.map { String($0.nr) }) }))
+            } footer: {
+                Text(L("Bekijk de grenzen van veiligheidsregio's"))
+            }
+            Section {
+                if store.regios.isEmpty {
+                    ProgressView().frame(maxWidth: .infinity)
+                }
+                ForEach(store.regios) { r in
+                    let aan = settings.regioZichtbaar(r.nr)
+                    Button {
+                        if aan { settings.verborgenRegios.insert(String(r.nr)) } else { settings.verborgenRegios.remove(String(r.nr)) }
+                    } label: {
+                        HStack(spacing: 12) {
+                            Circle().fill(r.kleur).frame(width: 12, height: 12)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(r.naam).foregroundStyle(.primary)
+                                Text(Lf("Veiligheidsregio %lld", r.nr)).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if aan { Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Theme.red) }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(aan ? .isSelected : [])
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle(L("Regio-indeling"))
+        .task { await store.laad() }
     }
 }
 

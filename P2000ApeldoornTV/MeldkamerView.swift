@@ -16,6 +16,8 @@ struct MeldkamerView: View {
     /// Motorway view around the alert the map flew to (only while zoomed in on it), every minute.
     @State private var weg = WegBeeldStore()
     @State private var dichtbij = false
+    /// Visible part of the map, for the region pill of the layer Veiligheidsregio's.
+    @State private var zicht: MKCoordinateRegion?
     private var waarschuwingen: WaarschuwingStore { WaarschuwingStore.shared }
 
     /// NL-Alert and Burgernet of the last 24 hours, between the alerts (KNMI is the bar at the top).
@@ -110,6 +112,10 @@ struct MeldkamerView: View {
                         MapPolyline(coordinates: (ring + ring.prefix(1)).map { CLLocationCoordinate2D(latitude: $0[1], longitude: $0[0]) })
                             .stroke(Theme.red.opacity(0.75), style: StrokeStyle(lineWidth: 3, dash: [12, 7]))
                     }
+                }
+                // Safety regions: only the border in the colour of the region (no fill, no labels).
+                ForEach(regioLijnen) { l in
+                    MapPolyline(coordinates: l.punten).stroke(l.kleur, lineWidth: 2.5)
                 }
                 // KNMI areas.
                 if settings.laag(.knmi) {
@@ -214,7 +220,18 @@ struct MeldkamerView: View {
                 }
             }
             .onDisappear { HeliStore.shared.stop(); LuchtStore.shared.zet(false) }
-            .onMapCameraChange(frequency: .onEnd) { ctx in dichtbij = ctx.region.span.latitudeDelta < 0.08 }
+            .onMapCameraChange(frequency: .onEnd) { ctx in
+                dichtbij = ctx.region.span.latitudeDelta < 0.08
+                zicht = ctx.region
+            }
+            .task(id: settings.laag(.regios)) { if settings.laag(.regios) { await VeiligheidsregioStore.shared.laad() } }
+            .overlay(alignment: .topTrailing) {
+                // The region in the middle of the map, small in the corner.
+                if settings.laag(.regios), let z = zicht, z.span.latitudeDelta < 0.35,
+                   let r = VeiligheidsregioStore.shared.regio(op: z.center) {
+                    RegioPil(regio: r, groot: true).padding(24)
+                }
+            }
             .task(id: focusGuid) {
                 weg.wis()
                 guard let g = focusGuid, let m = items.first(where: { $0.guid == g }), m.snelwegRelevant,
@@ -306,6 +323,14 @@ struct MeldkamerView: View {
             }
           }
           .padding(24)
+        }
+    }
+
+    /// Layer Veiligheidsregio's on the TV: all regions (no separate choice here).
+    private var regioLijnen: [TVRegioLijn] {
+        guard settings.laag(.regios) else { return [] }
+        return VeiligheidsregioStore.shared.regios.flatMap { r in
+            r.vlakken.enumerated().map { TVRegioLijn(id: "\(r.nr)-\($0.offset)", punten: $0.element, kleur: r.kleur) }
         }
     }
 
@@ -526,4 +551,11 @@ struct TVRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .opacity(read ? 0.6 : 1)
     }
+}
+
+/// One border line of the layer Veiligheidsregio's.
+struct TVRegioLijn: Identifiable {
+    let id: String
+    let punten: [CLLocationCoordinate2D]
+    let kleur: Color
 }
