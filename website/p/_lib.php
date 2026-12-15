@@ -96,7 +96,7 @@ function ap_kop(array $o): void {
 <body>
 <header class="pk">
   <a href="/" class="pk-merk"><span class="shield appmark"><img src="/assets/img/aalerts-icon-180.png" alt="" width="36" height="36"></span>A-Alerts</a>
-  <nav aria-label="A-Alerts"><a href="/pager/">Live pager</a><a href="/statistieken"<?= ($o['nav'] ?? '') === 'stat' ? ' aria-current="page"' : '' ?>>Statistieken</a><a href="/afkortingen"<?= ($o['nav'] ?? '') === 'afk' ? ' aria-current="page"' : '' ?>>Afkortingen</a><a href="/nieuws/">Nieuws</a><a href="/hulp/">Hulp</a></nav>
+  <nav aria-label="A-Alerts"><a href="/pager/">Live pager</a><a href="/statistieken"<?= ($o['nav'] ?? '') === 'stat' ? ' aria-current="page"' : '' ?>>Statistieken</a><a href="/afkortingen"<?= ($o['nav'] ?? '') === 'afk' ? ' aria-current="page"' : '' ?>>Afkortingen</a><a href="/hulp/">Hulp</a></nav>
 </header>
 <main class="pm">
 <?php

@@ -1,6 +1,6 @@
 // A-Alerts widgets: "Live kaart" (square map of Apeldoorn e.o.), "Verkeer nu" (traffic list) and "Weer" (the KNMI warning
 // for Apeldoorn e.o. with the picture of the news article). Every link leads to the information on a-alerts.nl.
-// Used in the side column of a-alerts.nl/nieuws and on other websites through /widget/ (iframe, or embed.js).
+// Used on other websites through /widget/ (iframe, or embed.js).
 // The map: municipal border in the colour of the active KNMI code, traffic (NDW), P2000 alerts of the last 3 hours,
 // helicopters inside the area, hospitals, rain radar and (optional) fixed speed cameras. Light/dark follows the device.
 import { weerKaartHTML, tekenWeerKaart, codeKleur, opKleur, CODE_KLEUR } from "./weerkaart.js?v=5";
@@ -53,7 +53,7 @@ export function maakWidgets(el, opts = {}) {
       ${voet(`${SITE}/pager/#kaart`)}</section>` : "",
     widgets.includes("weer") ? `<section class="aw-w aw-weer" aria-label="${esc(naam(ext ? "Weer" : "Weerwaarschuwing"))}">${kop(ext ? "Weer" : "Weerwaarschuwing", "awWeerTijd", "KNMI")}
       <div class="aw-wfig"></div><div class="aw-wbody"><p class="aw-leeg">Weer laden…</p></div>
-      ${voet(`${SITE}/nieuws/`)}</section>` : "",
+      ${voet(`${SITE}/pager/`)}</section>` : "",
   ].join("");
 
   const state = { lagen: new Set(prefs.get("aw.lagen", STANDAARD)), tab: "nu", filter: null, groepen: new Map(), open: null, verkeer: { items: [], gepland: [], flitsers: [] } };
@@ -155,7 +155,7 @@ export function maakWidgets(el, opts = {}) {
   const NIV = { red: 3, orange: 2, yellow: 1 };
   const hoofd = (t) => String(t || "").charAt(0).toUpperCase() + String(t || "").slice(1);
   const weer = { lijst: [], keus: 0, open: false, getekend: null };
-  const weerLink = (a) => (a.id ? `${SITE}/nieuws/${a.id}` : `${SITE}/pager/?waarschuwing=${encodeURIComponent(a.waarschuwing)}`);
+  const weerLink = (a) => `${SITE}/pager/?waarschuwing=${encodeURIComponent(a.waarschuwing)}`;
   async function laadWeer() {
     if (!wBody) return;
     const [ws, nieuws] = await Promise.all([fetchWaarschuwingen(1),
