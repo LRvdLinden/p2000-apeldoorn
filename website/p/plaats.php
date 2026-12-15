@@ -29,6 +29,6 @@ ap_kop(['titel' => "P2000 $naam: meldingen van brandweer, ambulance en politie",
   <?php endif; ?>
   <h2>Laatste meldingen</h2>
   <?= ap_lijst(is_array($ms) ? $ms : [], false) ?>
-  <p class="pg"><a href="/statistieken">Alle statistieken</a> · Ambulancemeldingen staan hier zonder straat of huisnummer.</p>
+  <p class="pg"><a href="/statistieken">Alle statistieken</a></p>
 </article>
 <?php ap_voet();

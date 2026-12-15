@@ -4,8 +4,8 @@ declare(strict_types=1);
  * Pages of a-alerts.nl made on the server (PHP), so Google and link previews get the real content in the HTML:
  * /melding/{dienst}/{guid}, /plaats/{naam}, /eenheid/{capcode}, /post/{id}, /statistieken, /afkortingen and the
  * sitemap of those pages. The data comes from api.a-alerts.nl (public routes only, no keys on this site), cached here
- * for a minute. Ambulance alerts: the page works with the link but is never indexed, and in lists of a place or unit an
- * ambulance alert is shown without street or house number.
+ * for a minute. Ambulance alerts: the page works with the link but is never indexed. Street and house number are shown
+ * for every alert as soon as they are known.
  */
 
 const AP_API = 'https://api.a-alerts.nl';
@@ -50,20 +50,8 @@ function ap_tijd(mixed $iso, bool $metJaar = true): string {
 function ap_dienst(mixed $d): string { return AP_DIENST[(string)$d] ?? 'P2000'; }
 function ap_melding_url(array $m): string { return '/melding/' . rawurlencode((string)(($m['dienst'] ?? '') ?: 'melding')) . '/' . rawurlencode((string)$m['guid']); }
 
-/** The text of an alert in a list: for an ambulance without street, house number or postcode. */
-function ap_lijsttekst(array $m): string {
-  $t = trim((string)($m['title'] ?? ''));
-  if (($m['dienst'] ?? '') === 'ambulance') {
-    $loc = trim((string)($m['locatie'] ?? ''));
-    if ($loc !== '' && mb_strtolower($loc) !== mb_strtolower((string)($m['stad'] ?? ''))) {
-      $straat = trim((string)preg_replace('/\s+\d+\s*[a-zA-Z]?(\s*-\s*\d+)?$/u', '', $loc));
-      foreach (array_unique([$loc, $straat]) as $x) if (mb_strlen($x) >= 3) $t = (string)preg_replace('/' . preg_quote($x, '/') . '(\s+\d+\s*[a-zA-Z]?\b)?/iu', '', $t);
-    }
-    $t = (string)preg_replace('/\b\d{4}\s?[A-Z]{2}\b/u', '', $t);
-    $t = trim((string)preg_replace('/\s{2,}/u', ' ', $t));
-  }
-  return $t;
-}
+/** The text of an alert in a list: the full text, street and house number included as soon as they are known. */
+function ap_lijsttekst(array $m): string { return trim((string)($m['title'] ?? '')); }
 
 function ap_kop(array $o): void {
   $titel = $o['titel']; $desc = $o['omschrijving'] ?? ''; $url = AP_SITE . ($o['pad'] ?? '/');

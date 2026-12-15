@@ -24,7 +24,7 @@ $gekoppeld = array_values(array_filter($verloop['meldingen'] ?? [], fn($o) => is
 $afk = ap_afkortingen_in($tekst . ' ' . $prio);
 
 $kop = $naam . ($prio !== '' ? " $prio" : '') . ($stad !== '' ? " in $stad" : '');
-$omschr = $naam . ($prio !== '' ? " ($prio)" : '') . ($stad !== '' ? " in $stad" : '') . ($tijd !== '' ? ", $tijd" : '') . ': ' . ($ambu ? ap_lijsttekst($m) : $tekst);
+$omschr = $naam . ($prio !== '' ? " ($prio)" : '') . ($stad !== '' ? " in $stad" : '') . ($tijd !== '' ? ", $tijd" : '') . ': ' . $tekst;
 $ld = ['@context' => 'https://schema.org', '@type' => 'WebPage', 'name' => $kop, 'description' => $omschr, 'url' => AP_SITE . $pad, 'inLanguage' => 'nl-NL',
   'datePublished' => $m['datum_tijd'] ?? null, 'isPartOf' => ['@id' => AP_SITE . '/#website'], 'primaryImageOfPage' => $beeld];
 
