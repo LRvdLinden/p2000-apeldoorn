@@ -429,6 +429,12 @@ final class AppSettings {
         return Self.distanceKm(c.lat, c.lon, lat, lon) <= radiusKmInGebruik
     }
 
+    /// Safety net for Heel Nederland with Mijn buurt (nationwide access): only alerts with a spot within the radius.
+    /// True for every other device and setting, so nothing changes there.
+    func binnenLandelijkeStraal(_ m: Melding) -> Bool {
+        Landelijk.effectiefGebied != .straal || withinRadius(m)
+    }
+
     static func distanceKm(_ lat1: Double, _ lon1: Double, _ lat2: Double, _ lon2: Double) -> Double {
         let r = Double.pi / 180
         let dLat = (lat2 - lat1) * r, dLon = (lon2 - lon1) * r
@@ -448,6 +454,9 @@ final class AppSettings {
         let gebiedVanServer = Landelijk.plaatsenOverslaan
         if !gebiedVanServer, !withinRadius(m) { return false }
         if gebiedVanServer, !Landelijk.shared.inGekozenRegio(lat: m.hasCoordinate ? m.lat : nil, lon: m.lon) { return false }
+        // Heel Nederland with Mijn buurt: nothing from outside the radius, also not from an older (cached or regional)
+        // list; an alert without a spot is left out.
+        if !binnenLandelijkeStraal(m) { return false }
         if !diensten.isEmpty, !diensten.contains(m.dienst.rawValue) { return false }
         if !gebiedVanServer, !Werkgebied.shared.matches(m, selected: plaatsen) { return false }
         if !prioriteiten.isEmpty, !prioriteiten.contains((m.prioriteit ?? "").uppercased()) { return false }
@@ -457,13 +466,19 @@ final class AppSettings {
     /// NL-Alert, Burgernet and KNMI follow the warning filter, the places and the radius.
     func matchesList(_ w: Waarschuwing) -> Bool {
         if !waarschuwingFilter.isEmpty, !waarschuwingFilter.contains(w.filterKey), !waarschuwingFilter.contains(w.bron.rawValue) { return false }
-        // Nationwide access with warnings for the chosen area: the server chose them, places and Mijn buurt are skipped.
-        if Landelijk.actief(.waarschuwingen) { return Landelijk.shared.inGekozenRegio(lat: w.lat, lon: w.lon) }
-        if !plaatsen.isEmpty, !plaatsen.contains(where: { w.covers(plaats: $0) }) { return false }
+        // Heel Nederland with Mijn buurt (nationwide access): the radius always applies, also as a safety net.
+        let landelijkeStraal = Landelijk.effectiefGebied == .straal
+        if Landelijk.actief(.waarschuwingen) {
+            // The server chose the area: places are skipped; the chosen safety regions and the radius still apply.
+            guard Landelijk.shared.inGekozenRegio(lat: w.lat, lon: w.lon) else { return false }
+            if !landelijkeStraal { return true }
+        } else if !landelijkeStraal, !plaatsen.isEmpty, !plaatsen.contains(where: { w.covers(plaats: $0) }) {
+            return false
+        }
         if radiusEnabled, let c = radiusCenter {
             if w.bron == .amber { return true } // all of the Netherlands
-            // A VNOG incident without a known spot: the place filter decides.
-            if w.bron == .vnog && w.coordinate == nil { return true }
+            // A VNOG incident without a known spot: the place filter decides (with Heel Nederland and Mijn buurt: left out).
+            if w.bron == .vnog && w.coordinate == nil { return !landelijkeStraal }
             if w.bron == .burgernet || w.gebied == nil {
                 guard let lat = w.lat, let lon = w.lon, Self.distanceKm(c.lat, c.lon, lat, lon) <= radiusKmInGebruik + 2 else { return false }
             } else if !w.contains(lat: c.lat, lon: c.lon),

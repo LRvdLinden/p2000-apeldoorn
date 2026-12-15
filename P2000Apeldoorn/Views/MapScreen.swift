@@ -628,7 +628,7 @@ struct MapScreen: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     Image(systemName: "timer").font(.system(size: 13, weight: .bold)).foregroundStyle(.secondary)
-                    ForEach(verkeer.reistijden) { r in
+                    ForEach(verkeer.reistijden.prefix(12)) { r in
                         HStack(spacing: 4) {
                             Circle().fill(r.kleur).frame(width: 7, height: 7)
                             Text(r.kop).lineLimit(1)

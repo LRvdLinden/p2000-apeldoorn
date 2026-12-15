@@ -251,7 +251,12 @@ struct Reistijd: Codable, Identifiable, Hashable, Sendable {
         return lijst
     }
     static func gesorteerd(_ l: [Reistijd]) -> [Reistijd] {
-        l.sorted { ($0.weg.count, $0.weg, $0.id) < ($1.weg.count, $1.weg, $1.id) }
+        // For a larger area (nationwide access) there are many: the biggest delay first, so the widget and the
+        // control room show what matters.
+        if Landelijk.actief(.verkeer) {
+            return l.sorted { (-$0.vertragingMin, $0.weg.count, $0.weg, $0.id) < (-$1.vertragingMin, $1.weg.count, $1.weg, $1.id) }
+        }
+        return l.sorted { ($0.weg.count, $0.weg, $0.id) < ($1.weg.count, $1.weg, $1.id) }
     }
 }
 

@@ -309,7 +309,7 @@ struct MeldkamerView: View {
             if settings.laag(.verkeer), !VerkeerStore.shared.reistijden.isEmpty {
                 HStack(spacing: 12) {
                     Image(systemName: "timer").font(.system(size: 22, weight: .semibold))
-                    ForEach(VerkeerStore.shared.reistijden) { r in
+                    ForEach(VerkeerStore.shared.reistijden.prefix(4)) { r in
                         HStack(spacing: 8) {
                             Circle().fill(r.kleur).frame(width: 12, height: 12)
                             Text(r.kop).font(AppFont.body(20, .semibold))
