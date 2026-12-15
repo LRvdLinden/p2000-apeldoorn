@@ -1,14 +1,14 @@
 {
  "ios": {
-  "version": "2.0.9",
-  "build": 126,
+  "version": "2.0.10",
+  "build": 127,
   "url": "https://apps.apple.com/nl/app/a-alerts/id6829732272",
-  "sinds": "2026-12-12T02:28:45.637Z"
+  "sinds": "2026-12-15T07:58:28.364Z"
  },
  "macos": {
-  "version": "2.0.9",
-  "build": 126,
+  "version": "2.0.10",
+  "build": 127,
   "url": "https://apps.apple.com/nl/app/a-alerts/id6829732272",
-  "sinds": "2026-12-12T02:28:46.110Z"
+  "sinds": "2026-12-15T07:58:28.964Z"
  }
 }
