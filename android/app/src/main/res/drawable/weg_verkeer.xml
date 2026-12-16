@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wegen-icoon (rond), uit wegen-iconen/verkeer.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48.0" android:viewportHeight="48.0">
+  <path android:pathData="M3.3999999999999986,25.0a20.6,20.6 0 1,0 41.2,0a20.6,20.6 0 1,0 -41.2,0z" android:fillColor="#30000000"/>
+  <path android:pathData="M4.0,24.0a20.0,20.0 0 1,0 40.0,0a20.0,20.0 0 1,0 -40.0,0z" android:fillColor="#FFFFFF"/>
+  <path android:pathData="M7.0,24.0a17.0,17.0 0 1,0 34.0,0a17.0,17.0 0 1,0 -34.0,0z" android:fillColor="#1F4AA8"/>
+  <path android:pathData="M15.5 29.5v-5.5l2.2-6.2a2 2 0 0 1 1.9-1.3h8.8a2 2 0 0 1 1.9 1.3l2.2 6.2v5.5z" android:strokeColor="#FFFFFF" android:strokeWidth="1.9" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+  <path android:pathData="M15.5 29.5v2.6M32.5 29.5v2.6M15.5 24h17" android:strokeColor="#FFFFFF" android:strokeWidth="1.9" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+  <path android:pathData="M17.8,26.8a1.4,1.4 0 1,0 2.8,0a1.4,1.4 0 1,0 -2.8,0z" android:fillColor="#FFFFFF"/>
+  <path android:pathData="M27.400000000000002,26.8a1.4,1.4 0 1,0 2.8,0a1.4,1.4 0 1,0 -2.8,0z" android:fillColor="#FFFFFF"/>
+</vector>

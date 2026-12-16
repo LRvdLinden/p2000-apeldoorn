@@ -81,7 +81,9 @@ fun wegIcoon(soort: String): Int = when (soort) {
     "ongeval" -> R.drawable.weg_ongeval; "afsluiting" -> R.drawable.weg_afsluiting; "file" -> R.drawable.weg_file
     "pech", "obstakel" -> R.drawable.weg_pech; "omleiding" -> R.drawable.weg_omleiding; "matrix", "matrixbord" -> R.drawable.weg_matrix
     "hectometer", "hectometerpaal" -> R.drawable.weg_hectometer; "flitser", "trajectcontrole" -> R.drawable.weg_flitser
-    else -> R.drawable.weg_werk
+    "werk" -> R.drawable.weg_werk
+    // A traffic item of an unknown kind: its own icon (2.1.1).
+    else -> R.drawable.weg_verkeer
 }
 
 @Serializable

@@ -432,21 +432,33 @@ fun MapScreen(nav: Nav) {
             Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp, modifier = Modifier.padding(start = 12.dp)) {
                 Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(if (live) Color(0xFF34C759) else Color.Gray))
-                    Spacer(Modifier.width(6.dp)); Text(if (live) "Live" else tr("Niet verbonden", "Not connected"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.width(6.dp)); Text(if (live) "Live" else "Offline", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.Top) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    KaartKnop(tr("Kaartlagen", "Map layers"), onLong = { showOpties = true }, onClick = { showLayers = true }) { Icon(Icons.Outlined.Layers, null, tint = Color(0xFFB3261E)) }
-                    KaartKnop(tr("Legenda", "Legend"), onClick = { showLegenda = !showLegenda }) { Icon(Icons.AutoMirrored.Filled.List, null, tint = Color(0xFFB3261E)) }
-                }
-                Column(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp, modifier = Modifier.clickable { showFilter = true }) {
-                        Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.ArrowDropDown, null, tint = Color(0xFFB3261E))
-                            Text(kaartFilterTekst(periode), color = Color(0xFFB3261E), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                        }
+            // One row (as iOS): Lagen and Legenda, the filter pill (shortened with "…"), then Mijn locatie and 3D/2D.
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                KaartKnop(tr("Kaartlagen", "Map layers"), onLong = { showOpties = true }, onClick = { showLayers = true }) { Icon(Icons.Outlined.Layers, null, tint = Color(0xFFB3261E)) }
+                KaartKnop(tr("Legenda", "Legend"), onClick = { showLegenda = !showLegenda }) { Icon(Icons.AutoMirrored.Filled.List, null, tint = Color(0xFFB3261E)) }
+                Surface(shape = RoundedCornerShape(23.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp, modifier = Modifier.weight(1f, fill = false).height(46.dp).clickable { showFilter = true }) {
+                    Row(Modifier.padding(start = 6.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.ArrowDropDown, null, tint = Color(0xFFB3261E))
+                        Text(kaartFilterTekst(periode), color = Color(0xFFB3261E), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
+                }
+                KaartKnop(tr("Mijn locatie", "My location"), onClick = {
+                    updateLocation(ctx)
+                    if (Settings.currentLat != 0.0) besturing.naar(Settings.currentLat, Settings.currentLon, 14.0)
+                }) { Icon(Icons.Filled.Navigation, null, tint = Color(0xFFB3261E), modifier = Modifier.graphicsLayer { rotationZ = 45f }) }
+                val drieD = besturing.kanteling > 5
+                KaartKnop(if (drieD) "2D" else "3D", onClick = { besturing.kantel(!drieD) }) { Text(if (drieD) "2D" else "3D", color = Color(0xFFB3261E), fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+            }
+            // Compass only when the map is turned (or tilted): tap = north up.
+            if (Math.abs(besturing.richting) > 1 || besturing.kanteling > 5) Box(Modifier.fillMaxWidth().padding(end = 12.dp), contentAlignment = Alignment.CenterEnd) {
+                KaartKnop(tr("Noord boven", "North up"), onClick = { besturing.noord() }) {
+                    Text("N", fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.graphicsLayer { rotationZ = -besturing.richting.toFloat() })
+                }
+            }
             // Filter chips: disciplines, Burgernet and NL-Alert (always), Lifeliner and Zulu (when in the list).
             // The same alerts as on the map (with a street and through the same filter), so the number on a pill is what
             // you can find on the map; a switched-off service keeps its pill so it can be switched on again.
@@ -504,21 +516,8 @@ fun MapScreen(nav: Nav) {
                     }
                 }
             }
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    KaartKnop(tr("Mijn locatie", "My location"), onClick = {
-                        updateLocation(ctx)
-                        if (Settings.currentLat != 0.0) besturing.naar(Settings.currentLat, Settings.currentLon, 14.0)
-                    }) { Icon(Icons.Filled.Navigation, null, tint = Color(0xFFB3261E), modifier = Modifier.graphicsLayer { rotationZ = 45f }) }
-                    val drieD = besturing.kanteling > 5
-                    KaartKnop(if (drieD) "2D" else "3D", onClick = { besturing.kantel(!drieD) }) { Text(if (drieD) "2D" else "3D", color = Color(0xFFB3261E), fontWeight = FontWeight.Bold, fontSize = 15.sp) }
-                    KaartKnop(tr("Noord boven", "North up"), onClick = { besturing.noord() }) {
-                        Text("N", fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.graphicsLayer { rotationZ = -besturing.richting.toFloat() })
-                    }
-                }
-            }
         }
-        if (showLegenda) Box(Modifier.statusBarsPadding().padding(start = 12.dp, top = 150.dp)) { KaartLegenda { showLegenda = false } }
+        if (showLegenda) Box(Modifier.statusBarsPadding().padding(start = 12.dp, top = 140.dp)) { KaartLegenda { showLegenda = false } }
 
         // Layer Veiligheidsregio's, zoomed in far enough: the region of the middle of the map as a pill (no labels on the map).
         val midden = kijkvak?.takeIf { it[0] >= 10.0 }?.let { (it[2] + it[4]) / 2 to (it[1] + it[3]) / 2 }
