@@ -18207,6 +18207,23 @@
           }
         }
       }
+    },
+    "Foto: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo: %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto: %@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

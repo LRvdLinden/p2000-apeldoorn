@@ -223,16 +223,56 @@ struct ActueelWaarschuwingKaart: View {
 struct ActueelNieuwsKaart: View {
     let item: NieuwsItem
     var body: some View {
-        ActueelKaartVorm(icoon: Group {
-                            if let icoon = item.icoon { Image(icoon).resizable().scaledToFit() }
-                            else { Image(systemName: "newspaper").font(.title2).foregroundStyle(item.kleur) }
-                         },
-                         label: (item.isLiveblog ? "\(L("Liveblog")) · \(item.bronNaam)" : item.bronNaam).uppercased(),
-                         labelKleur: item.kleur,
-                         titel: item.titel,
-                         regel: regel,
-                         tijd: NieuwsItem.wanneer(item.isLiveblog ? item.laatste : item.at),
-                         live: item.isLive)
+        if item.afbeelding != nil {
+            fotoKaart
+        } else {
+            ActueelKaartVorm(icoon: Group {
+                                if let icoon = item.icoon { Image(icoon).resizable().scaledToFit() }
+                                else { Image(systemName: "newspaper").font(.title2).foregroundStyle(item.kleur) }
+                             },
+                             label: label, labelKleur: item.kleur, titel: item.titel, regel: regel,
+                             tijd: NieuwsItem.wanneer(item.isLiveblog ? item.laatste : item.at), live: item.isLive)
+        }
+    }
+
+    /// With a photo (112 Nieuws feed photo, politie.nl photo or stock photo): the photo on top in 16:9, like the old news list.
+    private var fotoKaart: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Color.clear
+                .aspectRatio(16 / 9, contentMode: .fit)
+                .overlay { NieuwsAfbeelding(item: item) }
+                .clipped()
+                .overlay(alignment: .bottomTrailing) {
+                    if let bron = item.fotoBron, !bron.isEmpty {
+                        Text(Lf("Foto: %@", bron)).font(AppFont.body(10, .semibold)).foregroundStyle(.white)
+                            .padding(.horizontal, 7).padding(.vertical, 3)
+                            .background(.black.opacity(0.55), in: Capsule())
+                            .padding(8)
+                    }
+                }
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(label).font(AppFont.body(11, .bold)).foregroundStyle(item.kleur).lineLimit(1)
+                    if item.isLive { Circle().fill(Color.red).frame(width: 7, height: 7).accessibilityHidden(true) }
+                    Spacer(minLength: 4)
+                    Text(NieuwsItem.wanneer(item.isLiveblog ? item.laatste : item.at)).font(AppFont.body(12)).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Text(item.titel).font(AppFont.body(16, .semibold)).lineLimit(3).multilineTextAlignment(.leading).foregroundStyle(.primary)
+                if !regel.isEmpty {
+                    Text(regel).font(AppFont.body(13)).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
+                }
+            }
+            .padding(12)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.detailCard)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var label: String {
+        (item.isLiveblog ? "\(L("Liveblog")) · \(item.bronNaam)" : item.bronNaam).uppercased()
     }
 
     private var regel: String {

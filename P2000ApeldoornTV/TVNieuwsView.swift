@@ -125,7 +125,22 @@ struct TVNieuwsKaart: View {
         Color.clear
             .frame(maxWidth: .infinity).frame(height: 320)
             .overlay { NieuwsAfbeeldingTV(item: item) }
+            .overlay {
+                // No photo: the kind icon on the colour block.
+                if item.afbeelding == nil, let icoon = item.icoon {
+                    Image(icoon).resizable().scaledToFit().frame(width: 96, height: 96).padding(28)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }
+            }
             .overlay { LinearGradient(colors: [.clear, .black.opacity(0.88)], startPoint: .center, endPoint: .bottom) }
+            .overlay(alignment: .topTrailing) {
+                if item.afbeelding != nil, let bron = item.fotoBron, !bron.isEmpty {
+                    Text(Lf("Foto: %@", bron)).font(AppFont.body(16, .semibold)).foregroundStyle(.white)
+                        .padding(.horizontal, 12).padding(.vertical, 5)
+                        .background(.black.opacity(0.55), in: Capsule())
+                        .padding(18)
+                }
+            }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(item.label.uppercased()).font(AppFont.body(18, .bold)).foregroundStyle(.black)
