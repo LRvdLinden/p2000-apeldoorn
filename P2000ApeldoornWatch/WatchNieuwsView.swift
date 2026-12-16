@@ -10,7 +10,7 @@ struct WatchNieuwsView: View {
                 if store.items.isEmpty {
                     Text(store.loading ? L("Laden…") : L("Geen nieuws")).foregroundStyle(.secondary)
                 }
-                ForEach(store.items.prefix(25)) { item in
+                ForEach(store.items) { item in  // all of the 30 days (2.1.1)
                     NavigationLink { WatchNieuwsDetail(id: item.id) } label: {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(item.label).font(.caption2.bold()).foregroundStyle(item.kleur == Color(hex: 0x1B265E) ? Color.yellow : item.kleur)

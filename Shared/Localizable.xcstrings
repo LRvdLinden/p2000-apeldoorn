@@ -18140,40 +18140,6 @@
         }
       }
     },
-    "Nu actief": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Active now"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nu actief"
-          }
-        }
-      }
-    },
-    "Op dit moment speelt er niets in je buurt.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nothing is going on near you right now."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Op dit moment speelt er niets in je buurt."
-          }
-        }
-      }
-    },
     "Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws, met hun eigen foto's. Verkeer: NDW.": {
       "extractionState": "manual",
       "localizations": {

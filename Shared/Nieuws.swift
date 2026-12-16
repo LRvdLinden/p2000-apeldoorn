@@ -32,11 +32,17 @@ struct NieuwsItem: Decodable, Identifiable, Hashable, Sendable {
     let extern: Bool
     /// The same incident at other regional sources (De Stentor, Omroep Gelderland …): one item with "Ook bij …".
     let ook: [NieuwsOok]
+    /// The original photo of the article itself (2.1.1): 112 Nieuws feed photo; for politie.nl a small picture (not used in the lists).
+    let bronFoto: URL?
+    /// Photographer or press agency of `bronFoto`, when the source names one ("John Stevens").
+    let bronFotoCredit: String?
 
     enum CodingKeys: String, CodingKey {
         case id, soort, bron, titel, intro, plaats, at, bijgewerkt, start, status, niveau, categorie, afbeelding, link, waarschuwing, aantal, liveblog, extern, ook
         case fotoBron = "foto_bron"
         case bronUrl = "bron_url"
+        case bronFoto = "bron_foto"
+        case bronFotoCredit = "bron_foto_credit"
     }
 
     init(from d: Decoder) throws {
@@ -62,7 +68,15 @@ struct NieuwsItem: Decodable, Identifiable, Hashable, Sendable {
         fotoBron = (try? c.decodeIfPresent(String.self, forKey: .fotoBron)) ?? nil
         extern = ((try? c.decodeIfPresent(Bool.self, forKey: .extern)) ?? nil) ?? false
         ook = ((try? c.decodeIfPresent([NieuwsOok].self, forKey: .ook)) ?? nil) ?? []
+        bronFoto = ((try? c.decodeIfPresent(String.self, forKey: .bronFoto)) ?? nil).flatMap(URL.init(string:))
+        bronFotoCredit = ((try? c.decodeIfPresent(String.self, forKey: .bronFotoCredit)) ?? nil).flatMap { $0.isEmpty ? nil : $0 }
     }
+
+    /// The photo in the Actueel list: for 112 Nieuws the original photo of the article when the server sends it,
+    /// otherwise (and for every other kind) `afbeelding` as before.
+    var lijstFoto: URL? { soort == .regionaal ? (bronFoto ?? afbeelding) : afbeelding }
+    /// Credit under that photo ("Foto: John Stevens"), only for the original 112 Nieuws photo.
+    var lijstFotoCredit: String? { soort == .regionaal && bronFoto != nil ? bronFotoCredit : nil }
 
     /// All sources of this article, the leading one first (for the source switch in the web view).
     var bronnen: [(naam: String, url: URL)] {
@@ -224,11 +238,31 @@ private struct LosNieuws: Decodable {
 }
 
 extension P2000API {
-    func nieuws(soort: NieuwsItem.Soort? = nil, limit: Int = 60) async throws -> [NieuwsItem] {
+    func nieuws(soort: NieuwsItem.Soort? = nil, limit: Int = 100, before: Date? = nil) async throws -> [NieuwsItem] {
         var q = Landelijk.query(.nieuws)
         q["limit"] = String(limit)
         if let soort { q["soort"] = soort.rawValue }
+        if let before {
+            let f = ISO8601DateFormatter()
+            f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            q["before"] = f.string(from: before)
+        }
         return try await getJSON("v1/nieuws", query: q, as: [LosNieuws].self).compactMap(\.item)
+    }
+
+    /// Everything the server keeps (30 days, every kind): pages of 100, further back with `before`
+    /// (the server sorts on the last update, so the cursor is the oldest `laatste` of the page).
+    func alleNieuws(maxPaginas: Int = 10) async throws -> [NieuwsItem] {
+        var alles: [NieuwsItem] = []
+        var gezien = Set<String>()
+        var voor: Date?
+        for _ in 0..<maxPaginas {
+            let pagina = try await nieuws(limit: 100, before: voor)
+            for item in pagina where gezien.insert(item.id).inserted { alles.append(item) }
+            guard pagina.count >= 100, let oudste = pagina.map(\.laatste).min(), oudste != voor else { break }
+            voor = oudste
+        }
+        return alles
     }
 
     func nieuws(id: String) async throws -> NieuwsDetail {
@@ -251,7 +285,7 @@ final class NieuwsStore {
         loading = items.isEmpty
         defer { loading = false }
         do {
-            items = try await P2000API.shared.nieuws()
+            items = try await P2000API.shared.alleNieuws()
             error = nil
             lastLoad = Date()
         } catch {
