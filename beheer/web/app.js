@@ -695,7 +695,7 @@ async function databronnen(el) {
       <span class="ico">${dbIcoon(b)}</span>
       <div class="grow" style="min-width:0">
         <div class="t">${esc(b.naam || b.id)} ${b.regio ? `<span class="tag blue">${esc(b.regio)}</span>` : ""}${b.verborgen ? `<span class="tag">verborgen in app</span>` : ""}</div>
-        <small>${esc(DB_TYPE[String(b.type || "").toLowerCase()] || b.type || "–")} · laatste sync ${dbT(b, "laatste_sync") ? ago(dbT(b, "laatste_sync")) : "nooit"} · geslaagd ${dbT(b, "laatste_succes") ? ago(dbT(b, "laatste_succes")) : "nooit"}${dbV(b, "nieuwste_periode") ? ` · t/m ${esc(dbV(b, "nieuwste_periode"))}` : ""}</small>
+        <small>${esc(DB_TYPE[String(b.type || "").toLowerCase()] || b.type || "–")} · laatste sync ${dbT(b, "laatste_sync") ? ago(dbT(b, "laatste_sync")) : "nooit"} · geslaagd ${dbT(b, "laatste_succes") ? ago(dbT(b, "laatste_succes")) : "nooit"}${(dbV(b, "nieuwste_periode") ?? dbV(b, "nieuwste")) ? ` · t/m ${esc((dbV(b, "nieuwste_periode") ?? dbV(b, "nieuwste")))}` : ""}</small>
         ${s === "onbeschikbaar" && b.reden ? `<br><small>${esc(b.reden)}</small>` : ""}
         ${fout && !["ok", "operational", "ongewijzigd", "wacht", "gepland"].includes(s) ? `<br><small style="color:var(--red)">${esc(fout)}</small>` : ""}
       </div>
@@ -757,8 +757,8 @@ function dbDetail(b) {
       ${dbVeld("Records geïmporteerd", dbNum(dbRecords(b, "geimporteerd")))}
       ${dbVeld("Records gewijzigd", dbNum(dbRecords(b, "gewijzigd")))}
       ${dbRecords(b, "totaal") != null ? dbVeld("Records totaal", dbNum(dbRecords(b, "totaal"))) : ""}
-      ${dbVeld("Nieuwste gegevensperiode", esc(dbV(b, "nieuwste_periode") || "–"))}
-      ${dbVeld("Oudste gegevensperiode", esc(dbV(b, "oudste_periode") || "–"))}
+      ${dbVeld("Nieuwste gegevensperiode", esc((dbV(b, "nieuwste_periode") ?? dbV(b, "nieuwste")) || "–"))}
+      ${dbVeld("Oudste gegevensperiode", esc((dbV(b, "oudste_periode") ?? dbV(b, "oudste")) || "–"))}
       ${dbVeld("Licentie", esc(b.licentie || "–"))}
       ${dbVeld("Bronvermelding", esc(b.bronvermelding || "–"))}
     </div>
@@ -803,7 +803,7 @@ function dbDetail(b) {
     if (act === "import") return dbImportModal(b);
     if (act === "hist") {
       uit.innerHTML = `<form class="form" id="histF" style="max-width:none"><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-        <label>Vanaf<input name="vanaf" placeholder="${esc(dbV(b, "oudste_periode") || "bijv. 2019")}" required></label><label>Tot en met<input name="tot" placeholder="${esc(dbV(b, "nieuwste_periode") || "leeg = nu")}"></label></div>
+        <label>Vanaf<input name="vanaf" placeholder="${esc((dbV(b, "oudste_periode") ?? dbV(b, "oudste")) || "bijv. 2019")}" required></label><label>Tot en met<input name="tot" placeholder="${esc((dbV(b, "nieuwste_periode") ?? dbV(b, "nieuwste")) || "leeg = nu")}"></label></div>
         <p class="muted" style="font-size:.8rem;margin:0">Haalt oudere perioden op bij de bron. Tijdens deze import gaan er geen pushmeldingen naar gebruikers.</p>
         <div class="actions" style="justify-content:flex-start"><button class="btn primary" type="submit">Start historische import</button></div></form>`;
       $("histF").onsubmit = async (e) => {

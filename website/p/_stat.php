@@ -88,8 +88,8 @@ function st_filters(array $bronnen, ?array $blok = null): array {
 function st_jaren(array $bronnen): array {
   $min = null; $max = null;
   foreach ($bronnen as $b) {
-    if (preg_match('/(\d{4})/', (string)($b['oudste_periode'] ?? ''), $m)) $min = $min === null ? (int)$m[1] : min($min, (int)$m[1]);
-    if (preg_match('/(\d{4})/', (string)($b['nieuwste_periode'] ?? ''), $m)) $max = $max === null ? (int)$m[1] : max($max, (int)$m[1]);
+    if (preg_match('/(\d{4})/', (string)($b['oudste_periode'] ?? $b['state']['oudste'] ?? ''), $m)) $min = $min === null ? (int)$m[1] : min($min, (int)$m[1]);
+    if (preg_match('/(\d{4})/', (string)($b['nieuwste_periode'] ?? $b['state']['nieuwste'] ?? ''), $m)) $max = $max === null ? (int)$m[1] : max($max, (int)$m[1]);
   }
   if ($min === null || $max === null || $max < $min || $max - $min > 40) return [];
   return range($max, $min);
