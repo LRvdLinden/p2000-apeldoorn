@@ -86,9 +86,9 @@ ap_kop(['titel' => $c['naam'] . '-statistieken' . ($tab !== array_key_first($tab
   <p>De cijfers zijn nu niet beschikbaar. Probeer het straks opnieuw.</p>
   <?php else: ?>
   <h2 class="st-h"><?= ap_h($tabs[$tab]) ?><?php if (is_array($blok['periode'] ?? null) && !empty($blok['periode']['label'])): ?> <small><?= ap_h($blok['periode']['label']) ?></small><?php endif; ?></h2>
-  <?= st_blok($blok, $c['kleur']) ?>
+  <?= st_blok($blok, $c['kleur'], $cat) ?>
   <?php if ($cat === 'hulpdienstlocaties' && is_array($blok['items'] ?? null)): $pg = max(1, (int)($_GET['pagina'] ?? 1)); ?>
-  <p class="st-pag"><?php if ($pg > 1): ?><a href="<?= ap_h($url(['pagina' => $pg - 1])) ?>">‹ Vorige</a><?php endif; ?><?php if (count($blok['items']) >= 100): ?><a href="<?= ap_h($url(['pagina' => $pg + 1])) ?>">Volgende ›</a><?php endif; ?></p>
+  <p class="st-pag"><?php if ($pg > 1): ?><a href="<?= ap_h($url(['pagina' => $pg - 1])) ?>">‹ Vorige</a><?php endif; ?><?php if ($pg * 100 < (int)($blok['meta']['totaal'] ?? (count($blok['items']) >= 100 ? PHP_INT_MAX : 0))): ?><a href="<?= ap_h($url(['pagina' => $pg + 1])) ?>">Volgende ›</a><?php endif; ?></p>
   <?php endif; ?>
   <?php endif; ?>
 

@@ -57,8 +57,11 @@ function st_is_bericht(array $b): bool {
 
 /** Usable sources of a category: active, available and not hidden. */
 function st_bronnen_van(?array $bronnen, string $cat): array {
+  // A source counts when it is on and not hidden, and it is available or has at least one tab with data (e.g. the
+  // fire stations before the NIPV import). Tabs: tabs[].beschikbaar of /v1/statistics/sources (contract §9.2).
   return array_values(array_filter($bronnen ?? [], fn($b) => st_cat_van($b) === $cat && !st_is_bericht($b)
-    && ($b['beschikbaar'] ?? false) === true && ($b['actief'] ?? true) !== false && empty($b['verborgen'])));
+    && ($b['actief'] ?? true) !== false && empty($b['verborgen'])
+    && (($b['beschikbaar'] ?? false) === true || st_tabs([$b]))));
 }
 
 /** Available tabs of a category (union over its sources, in order), without the hidden ones and the map. */
@@ -232,12 +235,31 @@ function st_locaties(array $items): string {
   if (!$items) return '<p class="pg">Geen locaties voor dit gebied.</p>';
   $o = '<div class="st-tw"><table class="st-t"><thead><tr><th>Naam</th><th>Adres</th><th>Plaats</th><th>Type</th><th>Openingstijden</th><th>Bron</th></tr></thead><tbody>';
   foreach ($items as $l) {
-    $adres = trim((string)($l['adres'] ?? ''));
+    $adres = trim((string)($l['adres'] ?? '') . (!empty($l['postcode']) ? ', ' . $l['postcode'] : ''));
     $plaats = trim(implode(' · ', array_filter([(string)($l['plaats'] ?? ''), (string)($l['gemeente'] ?? '') !== (string)($l['plaats'] ?? '') ? (string)($l['gemeente'] ?? '') : ''])));
     $ot = $l['openingstijden'] ?? '';
-    $bron = $l['bron'] ?? '';
-    $o .= '<tr><td><b>' . ap_h($l['naam'] ?? '') . '</b>' . (!empty($l['regio_naam']) ? '<br><small>' . ap_h($l['regio_naam']) . '</small>' : '') . '</td><td>' . ap_h($adres) . '</td><td>' . ap_h($plaats) . '</td><td>' . ap_h($l['type_label'] ?? $l['type'] ?? '') . '</td><td>' . ap_h(is_array($ot) ? implode(', ', array_map(fn($k, $v) => is_string($k) ? "$k $v" : (string)$v, array_keys($ot), $ot)) : $ot) . '</td><td>'
+    $bron = $l['bron'] ?? ''; if (is_string($bron) && !empty($l['bronvermelding'])) $bron = $l['bronvermelding'];
+    $naam = !empty($l['url']) && preg_match('~^https://~', (string)$l['url']) ? '<a href="' . ap_h($l['url']) . '" rel="noopener">' . ap_h($l['naam'] ?? '') . '</a>' : ap_h($l['naam'] ?? '');
+    $o .= '<tr><td><b>' . $naam . '</b>' . (!empty($l['telefoon']) ? '<br><small>' . ap_h($l['telefoon']) . '</small>' : '') . '</td><td>' . ap_h($adres) . '</td><td>' . ap_h($plaats) . '</td><td>' . ap_h($l['type_label'] ?? $l['type'] ?? '') . '</td><td>' . ap_h(is_array($ot) ? implode(', ', array_map(fn($k, $v) => is_string($k) ? "$k $v" : (string)$v, array_keys($ot), $ot)) : $ot) . '</td><td>'
       . (is_array($bron) ? (!empty($bron['url']) ? '<a href="' . ap_h($bron['url']) . '" rel="noopener">' . ap_h($bron['naam'] ?? 'bron') . '</a>' : ap_h($bron['naam'] ?? '')) : ap_h($bron)) . '</td></tr>';
+  }
+  return $o . '</tbody></table></div>';
+}
+
+/** Generic list of items (e.g. observed helicopter flights): known columns with Dutch headers, times formatted. */
+function st_items(array $items): string {
+  $items = array_values(array_filter($items, 'is_array'));
+  if (!$items) return '<p class="pg">Geen gegevens in deze periode.</p>';
+  $namen = ['naam' => 'Naam', 'soort' => 'Soort', 'registratie' => 'Registratie', 'start' => 'Start', 'einde' => 'Einde', 'duur_min' => 'Duur (min)', 'regio' => 'Regio', 'plaats' => 'Plaats', 'gemeente' => 'Gemeente'];
+  $kol = array_values(array_filter(array_keys($namen), fn($k) => array_key_exists($k, $items[0])));
+  if (!$kol) $kol = array_values(array_filter(array_keys($items[0]), fn($k) => is_scalar($items[0][$k]) && !in_array($k, ['id', 'lat', 'lon', 'afbeelding', 'heli'], true)));
+  $o = '<div class="st-tw"><table class="st-t"><thead><tr>' . implode('', array_map(fn($k) => '<th>' . ap_h($namen[$k] ?? ucfirst(str_replace('_', ' ', $k))) . '</th>', $kol)) . '</tr></thead><tbody>';
+  foreach (array_slice($items, 0, 200) as $it) {
+    $o .= '<tr>' . implode('', array_map(function ($k) use ($it) {
+      $v = $it[$k] ?? '';
+      if (is_string($v) && preg_match('/^\d{4}-\d\d-\d\dT/', $v)) return '<td>' . ap_h(ap_tijd($v)) . '</td>';
+      return '<td>' . (is_numeric($v) ? st_getal($v) : ap_h(is_scalar($v) ? $v : '')) . '</td>';
+    }, $kol)) . '</tr>';
   }
   return $o . '</tbody></table></div>';
 }
@@ -264,7 +286,7 @@ function st_bron(array $blok): string {
 }
 
 /** Whole StatBlock (key figures, series, distributions, heatmap, table, locations, source). */
-function st_blok(array $blok, string $standaard): string {
+function st_blok(array $blok, string $standaard, string $cat = ''): string {
   if (($blok['beschikbaar'] ?? true) === false) return '<p class="pg">Dit onderdeel is nu niet beschikbaar' . (!empty($blok['reden']) ? ': ' . ap_h($blok['reden']) : '') . '.</p>';
   $o = st_kerncijfers(array_values(array_filter((array)($blok['kerncijfers'] ?? []), 'is_array')), $standaard);
   $g = '';
@@ -273,7 +295,7 @@ function st_blok(array $blok, string $standaard): string {
   if (is_array($blok['heatmap'] ?? null)) $g .= st_heatmap($blok['heatmap'], $standaard);
   if ($g !== '') $o .= '<div class="st-gs">' . $g . '</div>';
   $o .= st_tabel($blok['tabel'] ?? null);
-  if (is_array($blok['items'] ?? null)) $o .= st_locaties($blok['items']);
+  if (is_array($blok['items'] ?? null)) $o .= ($cat === 'hulpdienstlocaties' || array_key_exists('adres', (array)($blok['items'][0] ?? [])) ? st_locaties($blok['items']) : st_items($blok['items']));
   if ($o === '') $o = '<p class="pg">Voor deze keuze zijn er geen cijfers.</p>';
   return $o . st_bron($blok);
 }

@@ -14,8 +14,11 @@ const STAAT = {
   partial: "partial", partial_outage: "partial", gedeeltelijk: "partial", down: "down", major_outage: "down", storing: "down",
   maint: "maint", maintenance: "maint", onderhoud: "maint", wacht: "wacht", gepland: "wacht", scheduled: "wacht", geen_nieuwe_publicatie: "wacht", geen: "geen",
 };
+// 2.1.1 (contract §9.3): "niveau" (operational … maintenance) is finer than "staat" (ok|warn|down|maint) and goes first;
+// onbekend:true = no lawful link or no data yet (grey, does not count); wacht_op_publicatie:true = not an outage.
 const staatVan = (x) => {
-  const s = STAAT[String((x && (x.staat ?? x.status)) ?? "geen").toLowerCase()] || "geen";
+  if (x && x.onbekend) return "geen";
+  const s = STAAT[String((x && (x.niveau ?? x.staat ?? x.status)) ?? "geen").toLowerCase()] || "geen";
   return s === "ok" && x && (x.wacht_op_publicatie || x.planning === "wacht") ? "wacht" : s;
 };
 const ERNST = { geen: 0, ok: 0, wacht: 0, maint: 1, warn: 2, partial: 3, down: 4 };

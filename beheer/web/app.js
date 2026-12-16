@@ -614,7 +614,8 @@ const DB_ST = {
   partial: ["Gedeeltelijke storing", "#EA580C"], partial_outage: ["Gedeeltelijke storing", "#EA580C"],
   down: ["Storing", "#DC2626"], fout: ["Storing", "#DC2626"], error: ["Storing", "#DC2626"], major_outage: ["Storing", "#DC2626"], storing: ["Storing", "#DC2626"],
   maint: ["Onderhoud", "#3B82F6"], maintenance: ["Onderhoud", "#3B82F6"], onderhoud: ["Onderhoud", "#3B82F6"],
-  wacht: ["Wacht op publicatie", "#64748B"], gepland: ["Wacht op publicatie", "#64748B"], geen_nieuwe_publicatie: ["Wacht op publicatie", "#64748B"], scheduled: ["Wacht op publicatie", "#64748B"],
+  wacht: ["Wacht op publicatie", "#64748B"], wacht_op_publicatie: ["Wacht op publicatie", "#64748B"], degraded_performance: ["Verstoord", "#F59E0B"],
+  onbekend: ["Nog geen gegevens", "#9CA3AF"], gepland: ["Wacht op publicatie", "#64748B"], geen_nieuwe_publicatie: ["Wacht op publicatie", "#64748B"], scheduled: ["Wacht op publicatie", "#64748B"],
   bezig: ["Synchroniseert", "#3B82F6"], sync: ["Synchroniseert", "#3B82F6"],
   uit: ["Uit", "#9CA3AF"], inactief: ["Uit", "#9CA3AF"],
   onbeschikbaar: ["Niet beschikbaar", "#9CA3AF"], niet_beschikbaar: ["Niet beschikbaar", "#9CA3AF"],
@@ -634,7 +635,7 @@ const dbStatus = (b) => {
   if (b.actief === false || b.aan === false) return "uit";
   if (b.beschikbaar === false) return "onbeschikbaar";
   // "status" can also be the id of the status-page component; take the first value that is a known state.
-  for (const k of [b.staat, b.state?.status, b.sync_status, b.status]) if (k && DB_ST[String(k).toLowerCase()]) return String(k).toLowerCase();
+  for (const k of [b.staat, b.status, b.state?.status, b.sync_status]) if (k && DB_ST[String(k).toLowerCase()]) return String(k).toLowerCase();
   return "geen";
 };
 const dbStLabel = (s) => (DB_ST[s] || ["Geen gegevens", "#9CA3AF"]);
@@ -711,6 +712,7 @@ async function databronnen(el) {
       <div class="kpi"><b style="color:var(--red)">${telt((s) => ["down", "fout", "error", "major_outage", "storing"].includes(s))}</b><span>Storing</span><small>niet bereikbaar of fout</small></div>
       <div class="kpi"><b class="muted">${telt((s) => s === "onbeschikbaar")}</b><span>Niet beschikbaar</span><small>verborgen in de apps</small></div>
     </div>
+    ${d?.politie_wachtrij && Object.keys(d.politie_wachtrij).length ? `<div class="card" style="margin-bottom:12px"><h2>Historische import Politie Open Data</h2>${Object.entries(d.politie_wachtrij).map(([ds, j]) => `<div class="row"><b style="min-width:90px">${esc(ds)}</b><span class="grow"><small>${esc(j.modus || "")} vanaf ${esc(j.vanaf || "–")} · ${dbNum(j.klaar)} klaar, ${dbNum(j.open)} open · ${dbNum(j.nieuw)} nieuw, ${dbNum(j.gewijzigd)} gewijzigd${j.start ? ` · gestart ${esc(dt(j.start))}` : ""}</small></span></div>`).join("")}</div>` : ""}
     <div class="toolbar">
       <input type="search" id="dbZoek" placeholder="Zoek op naam, id, URL of regio" value="${esc(dbZoek)}">
       <select id="dbCat" class="btn">${[["", "Alle categorieën"], ...DB_CAT.map(([k, n]) => [k, n])].map(([k, n]) => `<option value="${k}"${k === dbFilter ? " selected" : ""}>${n}</option>`).join("")}</select>
@@ -759,6 +761,10 @@ function dbDetail(b) {
       ${dbRecords(b, "totaal") != null ? dbVeld("Records totaal", dbNum(dbRecords(b, "totaal"))) : ""}
       ${dbVeld("Nieuwste gegevensperiode", esc((dbV(b, "nieuwste_periode") ?? dbV(b, "nieuwste")) || "–"))}
       ${dbVeld("Oudste gegevensperiode", esc((dbV(b, "oudste_periode") ?? dbV(b, "oudste")) || "–"))}
+      ${dbVeld("Fouten (24 uur)", dbNum(b.fouten_24u))}
+      ${b.website ? dbVeld("Website", `<a href="${esc(b.website)}" target="_blank" rel="noopener">${esc(b.website)}</a>`) : ""}
+      ${b.voorwaarden ? dbVeld("Voorwaarden", esc(b.voorwaarden)) : ""}
+      ${b.opmerking ? dbVeld("Opmerking", esc(b.opmerking)) : ""}
       ${dbVeld("Licentie", esc(b.licentie || "–"))}
       ${dbVeld("Bronvermelding", esc(b.bronvermelding || "–"))}
     </div>
@@ -768,6 +774,12 @@ function dbDetail(b) {
       <label>Synchronisatie-interval<select name="interval">${interval == null ? `<option value="">Standaard (${esc(dbFreq(b) || "server")})</option>` : ""}${DB_INTERVAL.map(([m, n]) => `<option value="${m}"${Number(interval) === m ? " selected" : ""}>${n}</option>`).join("")}${interval != null && !DB_INTERVAL.some(([m]) => m === Number(interval)) ? `<option value="${esc(interval)}" selected>Elke ${esc(interval)} minuten</option>` : ""}</select></label>
       ${features.length ? `<div><b style="font-size:.85rem">Functies van deze bron</b><div class="chips" style="margin-top:8px">${features.map((f) => `<label><input type="checkbox" name="feat" value="${esc(f.id)}" ${f.aan ? "checked" : ""}> ${esc(f.label)}</label>`).join("")}</div></div>` : ""}
       ${tabs.length ? `<div><b style="font-size:.85rem">Onderdelen in de app</b> <small class="muted">uitvinken = verbergen; onderdelen zonder gegevens zijn altijd verborgen</small><div class="chips" style="margin-top:8px">${tabs.map((t) => `<label title="${t.beschikbaar === false ? esc(t.reden || "Geen gegevens van de bron") : ""}" style="${t.beschikbaar === false ? "opacity:.55" : ""}"><input type="checkbox" name="tab" value="${esc(t.id)}" ${t.beschikbaar !== false && !verborgen.has(t.id) ? "checked" : ""} ${t.beschikbaar === false ? "disabled" : ""}> ${esc(t.label || t.id)}${t.beschikbaar === false ? " (geen gegevens)" : ""}</label>`).join("")}</div></div>` : ""}
+      ${dbCat(b) === "veiligheidsregio" ? `<div><b style="font-size:.85rem">Koppeling van deze veiligheidsregio</b>
+        <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:8px">
+          <label>Feed-URL (https)<input name="cfg_url" type="url" placeholder="https://…" value="${esc(b.config?.url || (b.type === "rss" || b.type === "json" ? b.url || "" : ""))}"></label>
+          <label>Type<select name="cfg_type">${["rss", "json"].map((t) => `<option value="${t}"${(b.config?.type || b.type) === t ? " selected" : ""}>${t.toUpperCase()}</option>`).join("")}</select></label>
+          <label>Soort<select name="cfg_soort">${[["incident", "Incidenten"], ["nieuws", "Nieuws"]].map(([v, n]) => `<option value="${v}"${(b.config?.soort || b.soort) === v ? " selected" : ""}>${n}</option>`).join("")}</select></label>
+        </div><small class="muted">Leeg = geen feed (de regio blijft uit). Alleen openbare feeds.</small></div>` : ""}
       <div><b style="font-size:.85rem">Notificaties</b><div style="display:grid;gap:6px;margin-top:8px">${notifVelden.map(([k, v]) => `<label class="check"><input type="checkbox" name="notif" value="${esc(k)}" ${v ? "checked" : ""}> ${esc(notifNaam[k] || k)}</label>`).join("")}</div></div>
       <div class="actions" style="justify-content:flex-start"><button class="btn primary" type="submit">Opslaan</button></div>
     </form>
@@ -777,8 +789,8 @@ function dbDetail(b) {
       <button class="btn" data-act="test">Verbinding testen</button>
       <button class="btn" data-act="response">API-response bekijken</button>
       <button class="btn" data-act="logs">Foutlogs</button>
-      <button class="btn" data-act="hist">Historische import…</button>
-      <button class="btn" data-act="import">Bestand importeren…</button>
+      ${b.id === "politie_open_data" ? `<button class="btn" data-act="hist">Historische import…</button>` : ""}
+      ${b.type === "import" ? `<button class="btn" data-act="import">Bestand importeren…</button>` : ""}
     </div>
     <div id="dbUit" style="margin-top:12px"></div>
     <div class="actions"><button class="btn" id="dbSluit">Sluiten</button></div>`);
@@ -789,7 +801,8 @@ function dbDetail(b) {
     const f = e.target, fd = new FormData(f);
     const fe = f.elements;
     const body = { actief: fe.namedItem("actief").checked, verborgen: fe.namedItem("verborgen").checked };
-    if (fd.get("interval")) { body.interval_min = Number(fd.get("interval")); body.frequentie_s = body.interval_min * 60; }
+    if (fd.get("interval")) body.interval_min = Number(fd.get("interval"));
+    if (dbCat(b) === "veiligheidsregio") body.config = { url: String(fd.get("cfg_url") || "").trim(), type: fd.get("cfg_type"), soort: fd.get("cfg_soort") };
     if (features.length) { const aan = new Set(fd.getAll("feat")); body.features = Object.fromEntries(features.map((x) => [x.id, aan.has(x.id)])); }
     if (tabs.length) { const aan = new Set(fd.getAll("tab")); body.verborgen_tabs = tabs.filter((t) => t.beschikbaar !== false && !aan.has(t.id)).map((t) => t.id); }
     const nAan = new Set(fd.getAll("notif"));
@@ -803,7 +816,7 @@ function dbDetail(b) {
     if (act === "import") return dbImportModal(b);
     if (act === "hist") {
       uit.innerHTML = `<form class="form" id="histF" style="max-width:none"><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-        <label>Vanaf<input name="vanaf" placeholder="${esc((dbV(b, "oudste_periode") ?? dbV(b, "oudste")) || "bijv. 2019")}" required></label><label>Tot en met<input name="tot" placeholder="${esc((dbV(b, "nieuwste_periode") ?? dbV(b, "nieuwste")) || "leeg = nu")}"></label></div>
+        <label>Vanaf (jaar, vanaf 2012)<input name="vanaf" inputmode="numeric" pattern="20[0-9]{2}" placeholder="2012" required></label><label>Tot en met<input name="tot" placeholder="${esc((dbV(b, "nieuwste_periode") ?? dbV(b, "nieuwste")) || "leeg = nu")}"></label></div>
         <p class="muted" style="font-size:.8rem;margin:0">Haalt oudere perioden op bij de bron. Tijdens deze import gaan er geen pushmeldingen naar gebruikers.</p>
         <div class="actions" style="justify-content:flex-start"><button class="btn primary" type="submit">Start historische import</button></div></form>`;
       $("histF").onsubmit = async (e) => {
@@ -819,13 +832,17 @@ function dbDetail(b) {
       if (act === "test") {
         const r = await api("POST", `${pad}/test`, {});
         const ok = r?.ok ?? r?.bereikbaar ?? true;
-        uit.innerHTML = `<div class="row"><span class="${ok ? "ok" : "warn"}">●</span><div class="grow"><b>${ok ? "Verbinding werkt" : "Verbinding mislukt"}</b><br><small>${[r?.http_status ?? r?.status, r?.ms != null ? `${r.ms} ms` : null, r?.bericht || r?.fout].filter((x) => x != null && x !== "").map(esc).join(" · ")}</small></div></div>${pre(r)}`;
+        uit.innerHTML = `<div class="row"><span class="${ok ? "ok" : "warn"}">●</span><div class="grow"><b>${ok ? "Verbinding werkt" : "Verbinding mislukt"}</b><br><small>${[r?.status != null ? `HTTP ${r.status}` : null, r?.duur_ms != null ? `${r.duur_ms} ms` : null, r?.bytes != null ? `${dbNum(r.bytes)} bytes` : null, r?.content_type, r?.fout].filter((x) => x != null && x !== "").map(esc).join(" · ")}</small>${r?.url ? `<br><small class="muted" style="overflow-wrap:anywhere">${esc(r.url)}</small>` : ""}</div></div>${pre(r?.voorbeeld ?? r)}`;
       }
       if (act === "response") { const r = await api("GET", `${pad}/response`); uit.innerHTML = pre(r); }
       if (act === "logs") {
+        // { fouten[{at, niveau, bericht, context}], syncs[{soort, start, eind, ok, nieuw, gewijzigd, totaal, fout}], versies[{dataset, versie, gewijzigd_bron, reden, at}] }
         const r = await api("GET", `${pad}/logs`);
-        const logs = Array.isArray(r) ? r : r?.logs || r?.items || [];
-        uit.innerHTML = logs.length ? `<div class="list">${logs.map((l) => `<div class="item" style="cursor:default"><div class="grow"><span class="tag ${/(fout|error)/i.test(l.niveau || l.level || "") ? "red" : /(waarschuwing|warn)/i.test(l.niveau || l.level || "") ? "orange" : "blue"}">${esc(l.niveau || l.level || "info")}</span> <small class="muted">${l.tijd || l.at ? dt(l.tijd || l.at) : ""}</small><br>${esc(l.bericht || l.tekst || l.message || "")}${l.details ? `<br><small class="muted" style="overflow-wrap:anywhere">${esc(typeof l.details === "string" ? l.details : JSON.stringify(l.details))}</small>` : ""}</div></div>`).join("")}</div>` : `<p class="muted">Geen foutlogs.</p>`;
+        const fouten = Array.isArray(r) ? r : r?.fouten || r?.logs || [], syncs = r?.syncs || [], versies = r?.versies || [];
+        const regel = (l) => `<div class="item" style="cursor:default"><div class="grow"><span class="tag ${/(fout|error)/i.test(l.niveau || "") ? "red" : /(waarschuwing|warn)/i.test(l.niveau || "") ? "orange" : "blue"}">${esc(l.niveau || "info")}</span> <small class="muted">${l.at || l.tijd ? dt(l.at || l.tijd) : ""}</small><br>${esc(l.bericht || l.tekst || "")}${l.context ? `<br><small class="muted" style="overflow-wrap:anywhere">${esc(typeof l.context === "string" ? l.context : JSON.stringify(l.context))}</small>` : ""}</div></div>`;
+        uit.innerHTML = `<h3 style="font-size:.9rem">Foutlogs (${fouten.length})</h3>${fouten.length ? `<div class="list" style="max-height:260px;overflow:auto">${fouten.map(regel).join("")}</div>` : `<p class="muted">Geen foutlogs.</p>`}
+          ${syncs.length ? `<h3 style="font-size:.9rem">Synchronisaties</h3><div style="overflow:auto;max-height:240px"><table class="tabel"><thead><tr><th>Start</th><th>Soort</th><th>Resultaat</th><th>Records</th></tr></thead><tbody>${syncs.map((x) => `<tr><td>${x.start ? dt(x.start) : "–"}</td><td>${esc(x.soort || "")}</td><td>${x.ok ? `<span class="tag green">ok</span>` : `<span class="tag red">fout</span> <small>${esc(x.fout || "")}</small>`}</td><td>${dbNum(x.nieuw)} nieuw · ${dbNum(x.gewijzigd)} gewijzigd${x.totaal ? ` · ${dbNum(x.totaal)} totaal` : ""}</td></tr>`).join("")}</tbody></table></div>` : ""}
+          ${versies.length ? `<h3 style="font-size:.9rem">Datasetversies</h3><div style="overflow:auto;max-height:200px"><table class="tabel"><thead><tr><th>Wanneer</th><th>Dataset</th><th>Versie</th><th>Reden</th></tr></thead><tbody>${versies.map((v) => `<tr><td>${v.at ? (typeof v.at === "number" ? dt(new Date(v.at).toISOString()) : dt(v.at)) : "–"}</td><td>${esc(v.dataset || "")}</td><td>${esc(v.versie || "")}</td><td>${esc(v.reden || "")}</td></tr>`).join("")}</tbody></table></div>` : ""}`;
       }
     } catch (err) { uit.innerHTML = `<p class="banner">${esc(err.message)}</p>`; }
     finally { knop.disabled = false; }
@@ -837,19 +854,22 @@ async function dbUpload(pad, fd) {
   const res = await fetch(API + pad, { method: "POST", headers: token ? { authorization: `Bearer ${token}` } : {}, body: fd });
   let data = null; try { data = await res.json(); } catch {}
   if (res.status === 401) { logout(); throw new Error(data?.error || "Niet ingelogd"); }
+  if (res.status === 422 && data && "geldig" in data) return data; // import refused: same body as the validation
   if (!res.ok) throw new Error(data?.error || `Fout ${res.status}`);
   return data;
 }
 
 function dbImportModal(bron) {
-  const bronnen = dbCache.length ? dbCache : [];
+  // Only sources that take a file (type import: NIPV, Ambulancezorg Nederland, regional ambulance services).
+  const bronnen = dbCache.filter((b) => b.type === "import").length ? dbCache.filter((b) => b.type === "import") : dbCache;
   const datasets = (b) => Array.isArray(b?.datasets) ? b.datasets.map((d) => typeof d === "string" ? { id: d, label: d } : { id: d.id, label: d.label || d.naam || d.id })
     : b?.datasets && typeof b.datasets === "object" ? Object.entries(b.datasets).map(([id, label]) => ({ id, label: `${id} – ${label}` })) : [];
   openModal(`<h2>CSV- of Excel-bestand importeren</h2>
     <form class="form" id="impF" style="max-width:none">
       <label>Databron<select name="bron" required>${bronnen.map((b) => `<option value="${esc(b.id)}"${bron && b.id === bron.id ? " selected" : ""}>${esc(b.naam || b.id)}</option>`).join("")}</select></label>
       <label>Dataset<input name="dataset" list="impDs" required placeholder="bijv. responstijden-2025"><datalist id="impDs"></datalist></label>
-      <label>Bestand (.csv, .xlsx of .xls, officiële publicatie)<input type="file" name="bestand" accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" required></label>
+      <label>Bestand (.csv met ; , of tab, of .xlsx; max. 10 MB; officiële publicatie)<input type="file" name="bestand" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required></label>
+      <p class="muted" style="font-size:.8rem;margin:0">Kolommen: dataset, geo_code (CBS-code of 4 cijfers = gemeente), geo_naam, categorie, subcategorie, meting, periode (JJJJ, JJJJ-MM of JJJJ-Kn, of een kolom jaar), waarde (leeg = onbekend), eenheid (aantal, %, minuten, seconden, uur, euro, fte, per_1000, waarde), voorlopig.</p>
       <p class="muted" style="font-size:.8rem;margin:0">Eerst valideren: de server controleert kolommen, perioden, gebiedscodes en dubbelingen en laat zien wat er verandert. Pas daarna kun je importeren. Tijdens een import gaan er geen pushmeldingen naar gebruikers.</p>
       <div id="impUit"></div>
       <div class="actions"><button type="button" class="btn" id="impAnnuleer">Annuleer</button><button type="submit" class="btn" id="impVal">Valideren</button><button type="button" class="btn primary" id="impGo" disabled>Importeren</button></div>
@@ -890,9 +910,12 @@ function dbImportModal(bron) {
     if (!gevalideerd) return;
     $("impGo").disabled = true;
     try {
-      const fd = formData(); if (typeof gevalideerd === "string" || typeof gevalideerd === "number") fd.append("validatie_id", String(gevalideerd));
+      // With a validatie_id the server imports the rows it already checked (valid 1 hour), without a new upload.
+      let fd = formData();
+      if (typeof gevalideerd === "string" || typeof gevalideerd === "number") { fd = new FormData(); fd.append("bron", veld("bron").value); fd.append("dataset", veld("dataset").value.trim()); fd.append("validatie_id", String(gevalideerd)); }
       const r = await dbUpload(`${ADMIN}/import`, fd);
-      toast(`Geïmporteerd${r?.geimporteerd != null ? `: ${r.geimporteerd} records` : ""}`);
+      if (r?.geldig === false) { uit.insertAdjacentHTML("beforeend", `<p class="banner">Import geweigerd: ${esc((r.fouten || []).slice(0, 3).map((x) => typeof x === "string" ? x : x.tekst || x.bericht || "").join(" · ") || "bestand bevat fouten")}</p>`); $("impGo").disabled = false; return; }
+      toast(`Geïmporteerd: ${dbNum(r?.nieuw ?? r?.rijen)} nieuw, ${dbNum(r?.gewijzigd)} gewijzigd`);
       closeModal(); run();
     } catch (err) { uit.insertAdjacentHTML("beforeend", `<p class="banner">${esc(err.message)}</p>`); $("impGo").disabled = false; }
   };
@@ -906,7 +929,7 @@ async function dbImportsModal() {
     const l = Array.isArray(r) ? r : r?.imports || r?.items || [];
     $("impLijst").innerHTML = l.length ? `<div style="overflow:auto"><table class="tabel"><thead><tr><th>Wanneer</th><th>Bron · dataset</th><th>Bestand</th><th>Records</th><th>Status</th></tr></thead><tbody>${l.map((i) => `<tr>
       <td>${i.tijd || i.at || i.created_at ? dt(i.tijd || i.at || i.created_at) : "–"}</td><td>${esc(i.bron || "–")}${i.dataset ? ` · ${esc(i.dataset)}` : ""}</td><td>${esc(i.bestand || i.soort || "–")}</td>
-      <td>${dbNum(i.geimporteerd ?? i.rijen)}${i.gewijzigd != null ? ` <small class="muted">(${dbNum(i.gewijzigd)} gewijzigd)</small>` : ""}</td>
+      <td>${dbNum(i.geimporteerd ?? i.rijen)}${i.geldig != null && i.geldig !== i.rijen ? ` <small class="muted">(${dbNum(i.geldig)} geldig)</small>` : ""}${i.door ? `<br><small class="muted">${esc(i.door)}</small>` : ""}</td>
       <td><span class="tag ${/fout|mislukt|error/i.test(i.status || "") ? "red" : /bezig|wacht/i.test(i.status || "") ? "orange" : "green"}">${esc(i.status || "–")}</span></td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">Nog geen imports.</p>`;
   } catch (err) { $("impLijst").innerHTML = `<p class="banner">${esc(err.message)}</p>`; }
 }
