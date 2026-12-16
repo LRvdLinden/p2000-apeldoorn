@@ -362,6 +362,8 @@ fun MapScreen(nav: Nav) {
         Spider(k, l[0].lat!!, l[0].lon!!, items, ringVan(k))
     } }
     val lines = mutableListOf<MapLine>()
+    // Mijn buurt (as iOS): the radius as a dashed edge only, without a fill.
+    if (Settings.radiusActive) Settings.radiusCenter?.let { c -> lines += MapLine("buurt", circle(c.first, c.second, Settings.radiusKm).map { it[1] to it[0] }, 0xFFCF0A1E, dashed = true, width = 2.5) }
     // Traffic from the NDW: the route as a line (closure dashed), every item as an icon; fixed speed cameras.
     val vk = Store.verkeer
     if (KaartLaag.VERKEER.key in lagen) vk?.items?.filter { v -> (if (v.soort == "obstakel") "pech" else v.soort) !in Settings.wegSoortenUit }?.forEach { v ->

@@ -164,7 +164,8 @@ fun MijnBuurtSectie() {
             }
         }
         if (Settings.radiusEnabled && c != null) AMap(Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(14.dp)),
-            areas = listOf(MapArea("r", listOf(circle(c.first, c.second, Settings.radiusKm)), 0xFFCF0A1E, 0.12)),
+            // 2.1.1: the radius as a dashed edge only, without a fill (same as iOS).
+            lines = listOf(MapLine("r", circle(c.first, c.second, Settings.radiusKm).map { it[1] to it[0] }, 0xFFCF0A1E, dashed = true, width = 2.5)),
             camera = MapCamera(c.first, c.second, when { Settings.radiusKm <= 2 -> 13.0; Settings.radiusKm <= 6 -> 11.5; Settings.radiusKm <= 12 -> 10.5; else -> 9.5 }, key = "${c.first}${Settings.radiusKm}"),
             interactive = false)
         Text(tr("Met Mijn buurt zie je alleen meldingen binnen een straal rond je locatie of een vast punt, ook voor pushmeldingen. Je locatie blijft op je toestel en wordt alleen afgerond gedeeld voor de radius van je pushmeldingen.",
