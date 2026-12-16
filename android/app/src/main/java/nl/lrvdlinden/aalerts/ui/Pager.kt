@@ -97,6 +97,8 @@ fun PagerScreen(nav: Nav) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
                 item(key = "uit") { MeldingenUitBanner(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) }
                 item(key = "knmi") { KnmiBar(Store.knmiActief) { nav.waarschuwing(it.id) } }
+                // Stookwijzer at code orange or red: a bar in the colour of the code, as KNMI.
+                StookData.actief?.let { s -> item(key = "stookwijzer") { StookBalk(s) { nav.open("stookwijzer-detail") } } }
                 val verborgen = if (Settings.hideRead) Store.meldingen.count { it.guid in gelezen } else 0
                 if (items.isEmpty()) item(key = "empty") {
                     when {

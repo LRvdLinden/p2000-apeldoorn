@@ -215,7 +215,8 @@ fun codeUitleg(niveau: String?) = when (niveau) {
 fun WaarschuwingenScreen(nav: Nav) {
     val scope = rememberCoroutineScope()
     var bron by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { Store.refreshAlleWaarschuwingen() }
+    LaunchedEffect(Unit) { Store.refreshAlleWaarschuwingen(); StookData.laadAdvies(force = true) }
+    val stook = StookData.actief
     val list = Store.alleWaarschuwingen.filter { bron == null || it.bron == bron }.sortedWith(compareBy<Waarschuwing> { it.isBeeindigd }.thenByDescending { it.startAt })
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { BackBar(tr("Alle waarschuwingen", "All warnings"), nav) }) { pad ->
         PullToRefreshBox(isRefreshing = false, onRefresh = { scope.launch { Store.refreshAlleWaarschuwingen() } }, modifier = Modifier.padding(pad).fillMaxSize()) {
@@ -224,10 +225,17 @@ fun WaarschuwingenScreen(nav: Nav) {
                     LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         item { SelectChip(tr("Alles", "All"), bron == null) { bron = null } }
                         items(listOf("nlalert", "burgernet", "amber", "vermistkind", "vnog", "knmi")) { b -> SelectChip(bronNaam(b), bron == b) { bron = if (bron == b) null else b } }
+                        if (stook != null) item { SelectChip(tr("Stookwijzer", "Wood burning"), bron == "stookwijzer") { bron = if (bron == "stookwijzer") null else "stookwijzer" } }
                     }
                     Text(tr("Laatste 30 dagen in de gemeente Apeldoorn", "Last 30 days in the municipality of Apeldoorn"), color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
                 }
-                if (list.isEmpty()) item { EmptyState(tr("Geen waarschuwingen", "No warnings"), tr("Er waren de afgelopen 14 dagen geen waarschuwingen.", "There were no warnings in the last 14 days.")) }
+                // Stookwijzer at code orange or red: on top, as an active warning.
+                if (stook != null && (bron == null || bron == "stookwijzer")) item(key = "stookwijzer") {
+                    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.padding(horizontal = 12.dp, vertical = 3.dp).clip(RoundedCornerShape(14.dp))) {
+                        StookRij(stook) { nav.open("stookwijzer-detail") }
+                    }
+                }
+                if (list.isEmpty() && !(stook != null && (bron == null || bron == "stookwijzer"))) item { EmptyState(tr("Geen waarschuwingen", "No warnings"), tr("Er waren de afgelopen 14 dagen geen waarschuwingen.", "There were no warnings in the last 14 days.")) }
                 items(list, key = { it.id }) { w ->
                     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.padding(horizontal = 12.dp, vertical = 3.dp).clip(RoundedCornerShape(14.dp))) {
                         WaarschuwingRow(w) { nav.waarschuwing(w.id) }

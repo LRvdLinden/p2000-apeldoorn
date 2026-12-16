@@ -74,6 +74,23 @@ object StookData {
 
     suspend fun laadVlakken() { Api.stookwijzerKaart()?.let { vlakken = it } }
 
+    /**
+     * Stookwijzer as a warning (Alle waarschuwingen and the bar above the pager, as KNMI): the chosen place, otherwise the
+     * working area (Apeldoorn). Only while the Stookwijzer switch is on; shown only at code orange or red.
+     */
+    var advies by mutableStateOf<Stookwijzer?>(null); private set
+    private var adviesGeladen = 0L
+    private var adviesSleutel = ""
+    suspend fun laadAdvies(force: Boolean = false) {
+        if (!Settings.stookAan) { advies = null; return }
+        val q = query() ?: "plaats=Apeldoorn"
+        if (!force && q == adviesSleutel && System.currentTimeMillis() - adviesGeladen < 600_000) return
+        adviesGeladen = System.currentTimeMillis(); adviesSleutel = q
+        Api.stookwijzer(q)?.let { advies = it.takeIf { s -> s.beschikbaar } }
+    }
+    /** The advice when it is orange or red now (and the switch is on); otherwise null. */
+    val actief: Stookwijzer? get() = advies?.takeIf { Settings.stookAan && (it.advies?.code == "oranje" || it.advies?.code == "rood") }
+
     /** Search places and postcodes at PDOK (the open locatieserver), as for Mijn buurt on iOS. */
     suspend fun zoek(q: String): List<PdokPlek> = withContext(Dispatchers.IO) {
         runCatching {

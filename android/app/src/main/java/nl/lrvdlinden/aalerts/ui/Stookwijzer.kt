@@ -170,3 +170,85 @@ fun StookwijzerVel(pc4: String) {
         }
     }
 }
+
+/** "16:00–22:00" from a period (local time). */
+fun stookTijdvak(van: String?, tot: String?): String? {
+    val a = parseInstant(van) ?: return null; val b = parseInstant(tot) ?: return null
+    return Fmt.time(a) + "–" + Fmt.time(b)
+}
+
+/** "Stookwijzer Apeldoorn: code oranje". */
+fun stookTitel(s: Stookwijzer) = tr("Stookwijzer ${s.naam}: ", "Wood burning ${s.naam}: ") + Stookwijzer.codeNaam(s.advies?.code)
+
+/** The period now ("16:00–22:00"), plus the next block that is orange or red too ("ook morgen 06:00–12:00"), as iOS. */
+fun stookPeriodes(s: Stookwijzer): String {
+    val nu = s.verwachting.firstOrNull()?.let { stookTijdvak(it.van, it.tot) } ?: stookTijdvak(s.advies?.geldigVan, s.advies?.geldigTot)
+    val ook = s.verwachting.drop(1).firstOrNull { it.code == "oranje" || it.code == "rood" }?.let { b ->
+        val van = b.vanAt ?: return@let null; val tot = b.totAt ?: return@let null
+        val d = van.atZone(nl.lrvdlinden.aalerts.ZONE).toLocalDate(); val vandaag = java.time.LocalDate.now(nl.lrvdlinden.aalerts.ZONE)
+        val dag = when (d) { vandaag -> tr("vandaag", "today"); vandaag.plusDays(1) -> tr("morgen", "tomorrow")
+            else -> java.time.format.DateTimeFormatter.ofPattern("EEEE", if (nl.lrvdlinden.aalerts.isDutch) java.util.Locale("nl", "NL") else java.util.Locale.UK).format(d) }
+        tr("ook $dag ${Fmt.time(van)}–${Fmt.time(tot)}", "also $dag ${Fmt.time(van)}–${Fmt.time(tot)}")
+    }
+    return listOfNotNull(nu, ook).joinToString(" · ")
+}
+
+@Composable
+private fun StookIcoon(size: androidx.compose.ui.unit.Dp) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.26f)).background(Color(0xFFF08C00)), contentAlignment = Alignment.Center) {
+        Icon(Icons.Filled.Fireplace, null, tint = Color.White, modifier = Modifier.size(size * 0.6f))
+    }
+}
+
+/** Bar above the pager at code orange or red, in the colour of the code (as KnmiBar). */
+@Composable
+fun StookBalk(s: Stookwijzer, onClick: () -> Unit) {
+    val kleur = Stookwijzer.kleur(s.advies?.code)
+    Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(kleur).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Fireplace, null, tint = Color.White, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stookTitel(s), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(stookPeriodes(s), color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+        }
+        Icon(Icons.Filled.ChevronRight, null, tint = Color.White)
+    }
+}
+
+/** Row in Alle waarschuwingen (as WaarschuwingRow). */
+@Composable
+fun StookRij(s: Stookwijzer, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.Top) {
+        StookIcoon(40.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) { StookPil(s.advies?.code); Spacer(Modifier.width(6.dp)); Tag(tr("Actief", "Active"), Color(0xFF16A34A), Color.White) }
+            Text(stookTitel(s), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            Text(stookPeriodes(s), color = Muted, fontSize = 13.sp)
+        }
+    }
+}
+
+/** Detail of the Stookwijzer warning: the advice with the forecast and the link to atlasleefomgeving.nl. */
+@Composable
+fun StookwijzerDetailScreen(nav: Nav) {
+    LaunchedEffect(Unit) { StookData.laadAdvies(force = true) }
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { BackBar(tr("Stookwijzer", "Wood burning advice"), nav) }) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val s = StookData.advies
+            if (s == null) Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            else {
+                SectionCard { StookAdviesInhoud(s) }
+                SectionCard {
+                    listOf("geel", "oranje", "rood").forEach { c ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
+                            StookPil(c); Spacer(Modifier.width(12.dp)); Text(Stookwijzer.uitleg(c), color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+                TextButton(onClick = { nav.open("stookwijzer-instellingen") }) { Text(tr("Plaats en meldingen wijzigen", "Change place and notifications")) }
+            }
+        }
+    }
+}

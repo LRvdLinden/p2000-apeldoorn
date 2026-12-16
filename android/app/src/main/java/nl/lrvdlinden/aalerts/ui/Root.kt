@@ -111,7 +111,12 @@ fun AAlertsRoot(activity: MainActivity) {
 
         // Refresh alerts and warnings every 15 seconds while the app is open.
         LaunchedEffect(Unit) {
-            while (true) { nl.lrvdlinden.aalerts.data.Landelijk.volgLocatie(activity.applicationContext); Store.refresh(); delay(15_000) }
+            while (true) {
+                nl.lrvdlinden.aalerts.data.Landelijk.volgLocatie(activity.applicationContext); Store.refresh()
+                // Stookwijzer as a warning (at most every 10 minutes).
+                runCatching { nl.lrvdlinden.aalerts.data.StookData.laadAdvies() }
+                delay(15_000)
+            }
         }
         // Another area (only with access per device): fetch the list again at once.
         // Another area or other nationwide parts (only with access per device): fetch alerts, warnings and news again at once.
@@ -173,6 +178,7 @@ fun AAlertsRoot(activity: MainActivity) {
                     composable("waarschuwingen-instellingen") { WaarschuwingenInstellingenScreen(nav) }
                     composable("knmi-drempel") { KnmiDrempelScreen(nav) }
                     composable("stookwijzer-instellingen") { StookwijzerInstellingenScreen(nav) }
+                    composable("stookwijzer-detail") { StookwijzerDetailScreen(nav) }
                 }
                 ReviewPrompt()
             }
