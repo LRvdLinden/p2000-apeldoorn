@@ -145,7 +145,8 @@ fun ActueelScreen(nav: Nav) {
     val verkeer = Actueel.verkeer(Store.verkeerBuurt?.items.orEmpty())
     val lijst: List<ActueelRij> = (
         (if (filter == "verkeer") emptyList() else NieuwsStore.items.filter { it.hoortBij(filter) }.map { ActueelRij.N(it) }) +
-            (if (filter == null || filter == "verkeer") verkeer.map { ActueelRij.V(it) } else emptyList())
+            // Traffic only under the button Verkeer, not under Alles.
+            (if (filter == "verkeer") verkeer.map { ActueelRij.V(it) } else emptyList())
         ).sortedByDescending { it.datum }
     // A chosen category that became empty after a refresh: back to Alles.
     val leeg = filter != null && (if (filter == "verkeer") verkeer.isEmpty() else NieuwsStore.items.isNotEmpty() && NieuwsStore.items.none { it.hoortBij(filter) })
@@ -188,7 +189,9 @@ fun ActueelScreen(nav: Nav) {
 fun VerkeerRij(v: VerkeerItem, onClick: () -> Unit) {
     Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(128.dp, 72.dp).clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(v.kleur, v.kleur.copy(alpha = 0.6f)))), contentAlignment = Alignment.Center) {
+            val banner = verkeerBanner(v.soort)
+            if (banner != null) Image(painterResource(banner), null, Modifier.size(128.dp, 72.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
+            else Box(Modifier.size(128.dp, 72.dp).clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(v.kleur, v.kleur.copy(alpha = 0.6f)))), contentAlignment = Alignment.Center) {
                 Image(painterResource(v.icon), null, Modifier.size(44.dp))
             }
             Spacer(Modifier.width(12.dp))
@@ -201,6 +204,20 @@ fun VerkeerRij(v: VerkeerItem, onClick: () -> Unit) {
     }
 }
 
+/**
+ * Banner of a kind of traffic (banner_verkeer_<soort>), otherwise the general banner_verkeer_verkeer; null = none
+ * (then the coloured block with the icon, as before).
+ */
+fun verkeerBanner(soort: String): Int? = when (soort) {
+    "ongeval" -> nl.lrvdlinden.aalerts.R.drawable.banner_verkeer_ongeval
+    "pech", "obstakel" -> nl.lrvdlinden.aalerts.R.drawable.banner_verkeer_pech
+    "afsluiting" -> nl.lrvdlinden.aalerts.R.drawable.banner_verkeer_afsluiting
+    "file" -> nl.lrvdlinden.aalerts.R.drawable.banner_verkeer_file
+    "werk" -> nl.lrvdlinden.aalerts.R.drawable.banner_verkeer_werk
+    "omleiding" -> nl.lrvdlinden.aalerts.R.drawable.banner_verkeer_omleiding
+    else -> nl.lrvdlinden.aalerts.R.drawable.banner_verkeer_verkeer
+}
+
 /** "A1 richting Amersfoort · Apeldoorn · 3 km · 12:04" (same as iOS VerkeerMeta). */
 fun verkeerMeta(v: VerkeerItem): String =
     listOfNotNull(v.kop ?: v.weg, v.plaats, v.fileTekst, v.startAt?.let { nieuwsWanneer(it) }).filter { it.isNotEmpty() }.joinToString(" · ")
@@ -210,7 +227,9 @@ fun verkeerMeta(v: VerkeerItem): String =
 fun VerkeerHero(v: VerkeerItem, onClick: () -> Unit) {
     Box(Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(22.dp)).clickable(onClick = onClick)
         .background(Brush.linearGradient(listOf(v.kleur, v.kleur.copy(alpha = 0.6f))))) {
-        Image(painterResource(v.icon), null, Modifier.align(Alignment.Center).offset(y = (-30).dp).size(72.dp))
+        val banner = verkeerBanner(v.soort)
+        if (banner != null) Image(painterResource(banner), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        else Image(painterResource(v.icon), null, Modifier.align(Alignment.Center).offset(y = (-30).dp).size(72.dp))
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
         Column(Modifier.align(Alignment.BottomStart).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.background(Color.White, RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {

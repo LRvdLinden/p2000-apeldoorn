@@ -316,22 +316,23 @@ private fun schermSub(s: String?) = when (s) {
 private fun Hoofdscherm(radar: RadarInfo?, open: (String) -> Unit) {
     val wegenSub = if (KaartLaag.VERKEER_NL.key in Settings.kaartLagen) tr("Heel Nederland", "All of the Netherlands") else tr("Mijn regio", "My region")
     Groep(tr("Meldingen en alerts", "Alerts")) {
-        LaagRij(tr("P2000-meldingen", "P2000 alerts"), null, aanUit(laagAan(KaartLaag.MELDINGEN)), { Tegel(Color(0xFFDC2626), Icons.Filled.NotificationsActive) }) { open("meldingen") }
+        LaagRij(tr("P2000-meldingen", "P2000 alerts"), null, aanUit(laagAan(KaartLaag.MELDINGEN)), { TegelBeeld(R.drawable.tegel_p2000) }) { open("meldingen") }
         val bronnenAan = if (laagAan(KaartLaag.WAARSCHUWINGEN)) BRONNEN.count { it.first !in Settings.kaartBronnenUit } else 0
         LaagRij(tr("Waarschuwingen", "Warnings"), "NL-Alert · Burgernet · AMBER · VNOG", if (bronnenAan == 0) tr("Uit", "Off") else tr("$bronnenAan aan", "$bronnenAan on"),
             { Tegel(Color(0xFFE5383B), Icons.Filled.Warning) }) { open("waarschuwingen") }
     }
     Groep(tr("Verkeer", "Traffic")) {
         LaagRij(tr("Luchtvaart", "Aviation"), null, aanUit(laagAan(KaartLaag.HELIKOPTERS)), {
-            Box(Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                Image(painterResource(LUCHT_SOORTEN.first().third), null, Modifier.width(30.dp).height(14.dp))
+            // The Lifeliner drawing on a light tile (#eef3f8), as iOS.
+            Box(Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFFEEF3F8)), contentAlignment = Alignment.Center) {
+                Image(painterResource(R.drawable.heli_lifeliner), null, Modifier.width(30.dp).height(14.dp))
             }
         }) { open("luchtvaart") }
         LaagRij(tr("Wegen", "Roads"), wegenSub, aanUit(laagAan(KaartLaag.VERKEER)), { TegelBeeld(wegIcoon("ongeval")) }) { open("wegen") }
         LaagRij(tr("Flitsers", "Speed cameras"), null, aanUit(laagAan(KaartLaag.FLITSERS)), { TegelBeeld(wegIcoon("flitser")) }) { open("flitsers") }
     }
     Groep(tr("Grenzen en informatie", "Borders and information")) {
-        LaagRij(tr("Veiligheidsregio's", "Safety regions"), null, aanUit(laagAan(KaartLaag.VEILIGHEIDSREGIOS)), { Tegel(Color(0xFFF08C00), Icons.Filled.Map) }) { open("regios") }
+        LaagRij(tr("Veiligheidsregio's", "Safety regions"), null, aanUit(laagAan(KaartLaag.VEILIGHEIDSREGIOS)), { TegelBeeld(R.drawable.tegel_veiligheidsregios) }) { open("regios") }
         LaagRij(tr("Grens werkgebied", "Working area border"), null, aanUit(laagAan(KaartLaag.WERKGEBIED)), { Tegel(Color(0xFF6D5BD0), Icons.Filled.CropFree) }) { open("werkgebied") }
         val posten = PostSoort.ALLE.filter { it in Settings.postSoorten && KaartData.heeftSoort(it) }
         LaagRij(tr("Posten", "Stations"), tr("Brandweer · ambulance · politie · KNRM", "Fire · ambulance · police · KNRM"),
