@@ -180,19 +180,19 @@ struct MainTabs: View {
     var body: some View {
         @Bindable var router = router
         TabView(selection: $router.tab) {
-            Tab(L("Pager"), systemImage: "list.bullet.rectangle.portrait", value: Router.Destination.pager) {
+            Tab(L("Pager"), image: "tab_pager", value: Router.Destination.pager) {
                 PagerView()
             }
             Tab(L("Kaart"), systemImage: "map", value: Router.Destination.kaart) {
                 MapScreen()
             }
-            Tab(L("Nieuws"), systemImage: "newspaper", value: Router.Destination.nieuws) {
+            Tab(L("Actueel"), image: "tab_actueel", value: Router.Destination.nieuws) {
                 NieuwsView()
             }
             Tab(L("Statistieken"), systemImage: "chart.bar.xaxis", value: Router.Destination.statistieken) {
                 StatsView()
             }
-            Tab(L("Instellingen"), systemImage: "gearshape", value: Router.Destination.instellingen) {
+            Tab(L("Instellingen"), systemImage: "gear", value: Router.Destination.instellingen) {
                 NavigationStack { SettingsView() }
             }
         }

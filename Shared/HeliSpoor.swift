@@ -426,8 +426,17 @@ struct LocatieIcon: View {
     var size: CGFloat = 24
 
     var body: some View {
+        if locatie.isBasis {
+            // 2.1.1: helicopter bases round and yellow with an H (Kaartlagen › Posten › Helikopterbases).
+            WegIcoon(naam: "post_helikopterbasis", size: size * 1.15)
+        } else {
+            ziekenhuis
+        }
+    }
+
+    private var ziekenhuis: some View {
         let kleur: Color = locatie.isBasis ? Dienst.traumaheli.color : .red
-        ZStack {
+        return ZStack {
             RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).fill(Color.white)
             if locatie.isBasis {
                 Text(verbatim: "H").font(.system(size: size * 0.62, weight: .black, design: .rounded)).foregroundStyle(kleur)

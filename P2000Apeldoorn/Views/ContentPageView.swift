@@ -23,10 +23,10 @@ struct ContentPageView: View {
         Group {
             if let page {
                 if name == "hulp" {
-                    HTMLView(html: gefilterd(page.content ?? ""), footer: footer(for: page))
+                    HTMLView(html: gefilterd(page.inhoudInTaal ?? ""), footer: footer(for: page))
                         .searchable(text: $zoek, prompt: L("Zoek in de vragen"))
                 } else {
-                    HTMLView(html: page.content ?? "", footer: footer(for: page))
+                    HTMLView(html: page.inhoudInTaal ?? "", footer: footer(for: page))
                 }
             } else if failed {
                 ContentUnavailableView(L("Kon de tekst niet laden"), systemImage: "wifi.exclamationmark",

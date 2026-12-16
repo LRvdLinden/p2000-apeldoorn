@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tegel-icoon, uit wegen-iconen/tegel_p2000.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48.0" android:viewportHeight="48.0">
+  <path android:pathData="M11.0,0.0h26.0a11.0,11.0 0 0,1 11.0,11.0v26.0a11.0,11.0 0 0,1 -11.0,11.0h-26.0a11.0,11.0 0 0,1 -11.0,-11.0v-26.0a11.0,11.0 0 0,1 11.0,-11.0z" android:fillColor="#C50A1D"/>
+  <path android:pathData="M24 8.5l13 4.6v9.4c0 8.7-5.6 15.2-13 18-7.4-2.8-13-9.3-13-18v-9.4z" android:fillColor="#FFFFFF"/>
+  <path android:pathData="M24.0,15.0h0.0a2.1,2.1 0 0,1 2.1,2.1v8.8a2.1,2.1 0 0,1 -2.1,2.1h-0.0a2.1,2.1 0 0,1 -2.1,-2.1v-8.8a2.1,2.1 0 0,1 2.1,-2.1z" android:fillColor="#C50A1D"/>
+  <path android:pathData="M21.4,32.6a2.6,2.6 0 1,0 5.2,0a2.6,2.6 0 1,0 -5.2,0z" android:fillColor="#C50A1D"/>
+</vector>

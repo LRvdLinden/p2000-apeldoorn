@@ -74,7 +74,84 @@ object Settings {
             luchtSoorten = luchtSoorten + "buitenland"
             prefs.edit().putBoolean("lucht.buitenland.v1", true).apply()
         }
+        migreerKaartlagen211()
+        migreerPosten211()
     }
+
+    /**
+     * 2.1.1: map layers merged (once). "Grens veiligheidsregio" (regio) is gone: when it was on, the layer
+     * "Veiligheidsregio's" goes on with only Noord- en Oost-Gelderland (nr 6), unless that layer was on already.
+     * "Weercodes in heel Nederland" (knmiNL) is now the choice "Heel Nederland" of the layer "KNMI-weer" (knmi):
+     * when it was on, knmi goes on too. "Verkeer in heel Nederland" (verkeerNL) already only worked with "verkeer"
+     * and stays the choice "Heel Nederland" of the layer "Verkeer", so it needs nothing.
+     */
+    private fun migreerKaartlagen211() {
+        if (prefs.getBoolean("lagen.v211", false)) return
+        var l = kaartLagen
+        if ("regio" in l) {
+            l = l - "regio"
+            if ("veiligheidsregios" !in l) {
+                l = l + "veiligheidsregios"
+                regiosUit = (1..25).filter { it != 6 }.map { "$it" }.toSet()
+                // Checked by name once the regions are loaded (as iOS), in case the server numbers them differently.
+                prefs.edit().putBoolean("lagen.v211.controle", true).apply()
+            }
+        }
+        if ("knmiNL" in l && "knmi" !in l) l = l + "knmi"
+        kaartLagen = l
+        prefs.edit().putBoolean("lagen.v211", true).apply()
+    }
+
+    /**
+     * 2.1.1 (deel 3): "Kazernes en posten" is now Posten with a choice per kind; when it was on, fire, ambulance and
+     * police stay on. The helicopter bases were part of "Ziekenhuizen en vliegbases": when that was on, they stay on.
+     */
+    private fun migreerPosten211() {
+        if (prefs.getBoolean("posten.v211", false)) return
+        var p = postSoorten
+        if ("kazernes" in kaartLagen) p = p + setOf("brandweer", "ambulance", "politie")
+        if ("ziekenhuizen" in kaartLagen) p = p + "helikopter"
+        postSoorten = p
+        kaartLagen = kaartLagen - "kazernes"
+        prefs.edit().putBoolean("posten.v211", true).apply()
+    }
+
+    /** After the migration above: only Noord- en Oost-Gelderland ticked, by name (as iOS controleerEigenRegio). */
+    fun controleerEigenRegio(regios: List<VeiligheidsRegio>) {
+        if (!::prefs.isInitialized || !prefs.getBoolean("lagen.v211.controle", false) || regios.isEmpty()) return
+        prefs.edit().remove("lagen.v211.controle").apply()
+        val eigen = regios.firstOrNull { it.naam.contains("Noord- en Oost", ignoreCase = true) } ?: return
+        val uit = regios.map { it.nr }.filter { it != eigen.nr }.map { "$it" }.toSet()
+        if (regiosUit != uit) regiosUit = uit
+    }
+
+    // Warning pushes across all profiles (as iOS pushAan/zetPush: per profile it can still be changed in the profile).
+    /** Keys: "nlalert", "burgernet", "knmi", "amber", "vermistkind", "vnog". */
+    fun pushAan(bron: String): Boolean = when (bron) {
+        "nlalert" -> profielen.any { it.actief && it.nlalert }
+        "burgernet" -> profielen.any { it.actief && it.burgernet }
+        "knmi" -> profielen.any { it.actief && it.knmi.isNotEmpty() }
+        "amber" -> pushAmber
+        "vermistkind" -> pushVermistKind
+        "vnog" -> pushVnog
+        else -> false
+    }
+
+    fun zetPush(bron: String, aan: Boolean) {
+        when (bron) {
+            "amber" -> pushAmber = aan
+            "vermistkind" -> pushVermistKind = aan
+            "vnog" -> pushVnog = aan
+            "nlalert" -> profielen = profielen.map { it.copy(nlalert = aan) }
+            "burgernet" -> profielen = profielen.map { it.copy(burgernet = aan) }
+            "knmi" -> profielen = profielen.map { it.copy(knmi = if (aan) it.knmi.ifEmpty { setOf("orange", "red") } else emptySet()) }
+        }
+    }
+
+    /** KNMI codes of all active profiles; setting it gives every profile the same codes (as iOS knmiCodes). */
+    var knmiCodes: Set<String>
+        get() = profielen.filter { it.actief }.flatMap { it.knmi }.toSet()
+        set(v) { profielen = profielen.map { it.copy(knmi = v) } }
 
     var onPushSettingsChanged: (() -> Unit)? = null
     private val all = mutableListOf<P<*>>()
@@ -120,6 +197,14 @@ object Settings {
     /** Layer Veiligheidsregio's: the numbers of the regions switched off ("Regio-indeling"); empty = all of them. */
     var regiosUit by set("regiosUit", emptySet())
     var kaartLagen by set("kaartLagen", setOf("meldingen", "waarschuwingen", "knmi", "verkeer", "helikopters", "werkgebied", "ziekenhuizen"))
+    /** 2.1.1 layer Posten: the kinds of stations shown (brandweer, ambulance, politie, knrm, helikopter, bruggen); empty = off. */
+    var postSoorten by set("postSoorten", emptySet())
+    /** 2.1.1 layer Waarschuwingen: the sources switched off on the map (nlalert, burgernet, amber = AMBER and Vermist Kind, vnog). */
+    var kaartBronnenUit by set("kaartBronnenUit", emptySet())
+    /** 2.1.1 layer Wegen: the kinds switched off (ongeval, pech, afsluiting, file, werk, omleiding). */
+    var wegSoortenUit by set("wegSoortenUit", emptySet())
+    /** 2.1.1 layer Wegen, Snelwegbeeld: "matrix" (signs and text) and "hectometer" (posts) switched off. */
+    var wegBeeldUit by set("wegBeeldUit", emptySet())
     /** The map opens on the last 6 hours. */
     var kaartPeriode by int("kaartPeriode", 6)
 
@@ -180,6 +265,23 @@ object Settings {
         get() = kaartThemaRaw.ifEmpty { "licht" }
         set(v) { kaartThemaRaw = v }
     var gedemptKaart by bool("gedemptKaart", false)
+    /** 2.1.1 Kaartopties: "standaard", "satelliet" or "hybride"; 3D buildings; alerts at one address as one group. */
+    var kaartType by str("kaartType", "standaard")
+    var kaartGebouwen3D by bool("kaartGebouwen3D", false)
+    var kaartSamenvoegen by bool("kaartSamenvoegen", true)
+    /** 2.1.1 "Filter kaart" (map only): services switched off (brandweer, ambulance, politie, traumaheli, knrm, brug) and priority ("alles", "spoed", "geen"). */
+    var kaartDienstenUit by set("kaartDienstenUit", emptySet())
+    var kaartPrioriteit by str("kaartPrioriteit", "alles")
+    /** 2.1.1 Stookwijzer: on, the place (postcode, name, spot), a notification from orange or red, and when it is yellow again. */
+    var stookAan by bool("stookAan", false, push = true)
+    var stookPc4 by str("stookPc4", "", push = true)
+    var stookPlaats by str("stookPlaats", "", push = true)
+    var stookLat by dbl("stookLat", 0.0, push = true)
+    var stookLon by dbl("stookLon", 0.0, push = true)
+    var stookVanaf by str("stookVanaf", "oranje", push = true)
+    var stookOpgeheven by bool("stookOpgeheven", false, push = true)
+    /** Whether a place has been chosen for the Stookwijzer. */
+    val stookHeeftPlek: Boolean get() = stookPc4.isNotBlank() || stookLat != 0.0 || stookPlaats.isNotBlank()
     var prestatieModus by bool("prestatieModus", false)
 
     var heliZones: List<HeliZone>
@@ -233,7 +335,7 @@ object Settings {
         fun hm(x: Int) = "%02d:%02d".format(x / 60, x % 60)
         if (quietMode) {
             val stil = if (quietFrom == quietTo) true else if (quietFrom < quietTo) min in quietFrom until quietTo else (min >= quietFrom || min < quietTo)
-            if (stil && !(criticalAlerts && m.isUrgent)) return tr("De melding kwam binnen tijdens je stille uren (${hm(quietFrom)}–${hm(quietTo)}).", "The alert came in during your quiet hours (${hm(quietFrom)}–${hm(quietTo)}).")
+            if (stil && !(criticalAlerts && m.isUrgent)) return tr("De melding kwam binnen tijdens je stille modus (${hm(quietFrom)}–${hm(quietTo)}).", "The alert came in during your quiet mode (${hm(quietFrom)}–${hm(quietTo)}).")
         }
         val dag = t.dayOfWeek.value
         fun geldt(p: MeldingProfiel): Boolean {
@@ -302,7 +404,7 @@ object Settings {
         if (volgtCapcode(m)) return true
         // All of the Netherlands or a radius (access per device): the server picked the area, the place filter is skipped.
         val landelijk = Landelijk.actief
-        if (diensten.isNotEmpty() && m.soort.key !in diensten) return false
+        if (diensten.isNotEmpty() && m.soort.key !in diensten && (m.subdienst ?: "") !in diensten) return false
         if (!landelijk && !Werkgebied.matches(m, plaatsen)) return false
         if (landelijk && !Landelijk.inRegios(m.lat, m.lon)) return false
         if (prioriteiten.isNotEmpty() && (m.prioriteit ?: "").uppercase() !in prioriteiten) return false
@@ -370,6 +472,13 @@ object Settings {
                     "altijd" to it.altijd, "van" to it.van, "tot" to it.tot, "dagen" to it.dagen.sorted())
             },
         )
+        // 2.1.1 Stookwijzer: area (pc4, else place, else spot), the name in the notification, from which code, also when yellow again.
+        out["stookwijzer"] = if (!stookAan || !stookHeeftPlek) mapOf("aan" to false) else mutableMapOf<String, Any?>("aan" to true, "vanaf" to stookVanaf, "opgeheven" to stookOpgeheven,
+            "naam" to stookPlaats.ifBlank { stookPc4 }).apply {
+            if (stookPc4.isNotBlank()) put("pc4", stookPc4)
+            if (stookPlaats.isNotBlank()) put("plaats", stookPlaats)
+            if (stookLat != 0.0) { put("lat", Math.round(stookLat * 1000) / 1000.0); put("lon", Math.round(stookLon * 1000) / 1000.0) }
+        }
         val c = radiusCenter
         if (radiusEnabled && c != null) {
             out["radius_km"] = radiusKm

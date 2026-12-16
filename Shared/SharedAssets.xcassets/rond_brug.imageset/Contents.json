@@ -1,0 +1,8 @@
+{
+  "images" : [
+    { "filename" : "rond_brug.png", "idiom" : "universal", "scale" : "1x" },
+    { "filename" : "rond_brug@2x.png", "idiom" : "universal", "scale" : "2x" },
+    { "filename" : "rond_brug@3x.png", "idiom" : "universal", "scale" : "3x" }
+  ],
+  "info" : { "author" : "xcode", "version" : 1 }
+}

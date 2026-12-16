@@ -17884,6 +17884,2896 @@
           }
         }
       }
+    },
+    "%@: gebied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: area"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: gebied"
+          }
+        }
+      }
+    },
+    "Afstand tonen: de afstand van jouw locatie tot de melding. Je locatie blijft op je apparaat.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show distance: the distance from your location to the alert. Your location stays on your device."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afstand tonen: de afstand van jouw locatie tot de melding. Je locatie blijft op je apparaat."
+          }
+        }
+      }
+    },
+    "Automatisch volgt de lichte of donkere modus van je apparaat. Met rustige kleuren vallen meldingen en helikopters beter op.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic follows the light or dark mode of your device. With calm colours, alerts and helicopters stand out more."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch volgt de lichte of donkere modus van je apparaat. Met rustige kleuren vallen meldingen en helikopters beter op."
+          }
+        }
+      }
+    },
+    "Filteren: disciplines, plaatsen, prioriteit, Mijn buurt en welke meldingen je verbergt. Let op: niet alle meldingen van politie en ambulance staan in de app, omdat deze niet altijd via het P2000-netwerk worden verstuurd.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filters: services, places, priority, My area and which alerts you hide. Please note: not all police and ambulance alerts appear in the app, because they are not always sent over the P2000 network."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filteren: disciplines, plaatsen, prioriteit, Mijn buurt en welke meldingen je verbergt. Let op: niet alle meldingen van politie en ambulance staan in de app, omdat deze niet altijd via het P2000-netwerk worden verstuurd."
+          }
+        }
+      }
+    },
+    "KNMI-weer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KNMI weather"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KNMI-weer"
+          }
+        }
+      }
+    },
+    "Met Mijn buurt krijg je voor alle profielen alleen meldingen binnen de gekozen afstand. Je stelt het in bij Filteren.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With My area you only get notifications within the chosen distance, for all profiles. You set it up under Filters."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Met Mijn buurt krijg je voor alle profielen alleen meldingen binnen de gekozen afstand. Je stelt het in bij Filteren."
+          }
+        }
+      }
+    },
+    "Mijn buurt: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My area: %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mijn buurt: %@"
+          }
+        }
+      }
+    },
+    "Mijn regio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My region"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mijn regio"
+          }
+        }
+      }
+    },
+    "Routespoor, grootte en eenheden van helikopters en de prestatiemodus.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Route trail, size and units of helicopters, and performance mode."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Routespoor, grootte en eenheden van helikopters en de prestatiemodus."
+          }
+        }
+      }
+    },
+    "Verbergen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbergen"
+          }
+        }
+      }
+    },
+    "Wat je ziet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What you see"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wat je ziet"
+          }
+        }
+      }
+    },
+    "Website": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Website"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Website"
+          }
+        }
+      }
+    },
+    "Weergave": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Display mode"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weergave"
+          }
+        }
+      }
+    },
+    "Wijzigen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wijzigen"
+          }
+        }
+      }
+    },
+    "Actueel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latest"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actueel"
+          }
+        }
+      }
+    },
+    "Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws, met hun eigen foto's. Verkeer: NDW.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Police news: source politie.nl, images are stock photos. Regional news: 112 Nieuws, with their own photos. Traffic: NDW."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws, met hun eigen foto's. Verkeer: NDW."
+          }
+        }
+      }
+    },
+    "Aanvullingen van A-Alerts op een liveblog (tab Actueel)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updates from A-Alerts in a live blog (Latest tab)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aanvullingen van A-Alerts op een liveblog (tab Actueel)"
+          }
+        }
+      }
+    },
+    "Foto: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo: %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto: %@"
+          }
+        }
+      }
+    },
+    "%@: fase %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: phase %lld"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: fase %lld"
+          }
+        }
+      }
+    },
+    "%@: natuurbrandrisico fase %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: wildfire risk phase %lld"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: natuurbrandrisico fase %lld"
+          }
+        }
+      }
+    },
+    "%lld aan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld on"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld aan"
+          }
+        }
+      }
+    },
+    "+1 uur": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+1 hour"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+1 uur"
+          }
+        }
+      }
+    },
+    "-1 uur": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "-1 hour"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "-1 uur"
+          }
+        }
+      }
+    },
+    "100 mm/u": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "100 mm/h"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "100 mm/u"
+          }
+        }
+      }
+    },
+    "15 min": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "15 min"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "15 min"
+          }
+        }
+      }
+    },
+    "30 min eerder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 min earlier"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 min eerder"
+          }
+        }
+      }
+    },
+    "Afgesloten wegen en rijstroken": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Closed roads and lanes"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afgesloten wegen en rijstroken"
+          }
+        }
+      }
+    },
+    "Afsluitingen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Closures"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afsluitingen"
+          }
+        }
+      }
+    },
+    "Afspelen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afspelen"
+          }
+        }
+      }
+    },
+    "Alle posten": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All posts"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle posten"
+          }
+        }
+      }
+    },
+    "Ambulanceposten": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ambulance posts"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ambulanceposten"
+          }
+        }
+      }
+    },
+    "Beweegbare brug": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Movable bridge"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beweegbare brug"
+          }
+        }
+      }
+    },
+    "Beweegbare bruggen, open of dicht": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Movable bridges, open or closed"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beweegbare bruggen, open of dicht"
+          }
+        }
+      }
+    },
+    "Bliksem": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lightning"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bliksem"
+          }
+        }
+      }
+    },
+    "Bliksem is nu niet beschikbaar.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lightning is not available right now."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bliksem is nu niet beschikbaar."
+          }
+        }
+      }
+    },
+    "Brandweer · ambulance · politie · KNRM": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fire · ambulance · police · KNRM"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brandweer · ambulance · politie · KNRM"
+          }
+        }
+      }
+    },
+    "Brandweerkazernes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fire stations"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brandweerkazernes"
+          }
+        }
+      }
+    },
+    "Bruggen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bridges"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bruggen"
+          }
+        }
+      }
+    },
+    "De fases": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The phases"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De fases"
+          }
+        }
+      }
+    },
+    "De grens van de gemeente Apeldoorn en Teuge, het werkgebied van A-Alerts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The border of the municipality of Apeldoorn and Teuge, the working area of A-Alerts."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De grens van de gemeente Apeldoorn en Teuge, het werkgebied van A-Alerts."
+          }
+        }
+      }
+    },
+    "De neerslagradar is nu niet beschikbaar.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The precipitation radar is not available right now."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De neerslagradar is nu niet beschikbaar."
+          }
+        }
+      }
+    },
+    "De posten staan op de kaart als je ver genoeg inzoomt; helikopterbases altijd. Tik op een post voor de cijfers, de laatste inzetten, de voertuigen en de capcodes. Bron: OpenStreetMap; bruggen open of dicht: NDW.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The posts appear on the map when you zoom in far enough; helicopter bases always. Tap a post for the figures, the latest calls, the vehicles and the capcodes. Source: OpenStreetMap; bridges open or closed: NDW."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De posten staan op de kaart als je ver genoeg inzoomt; helikopterbases altijd. Tik op een post voor de cijfers, de laatste inzetten, de voertuigen en de capcodes. Bron: OpenStreetMap; bruggen open of dicht: NDW."
+          }
+        }
+      }
+    },
+    "Dicht": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Closed"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dicht"
+          }
+        }
+      }
+    },
+    "EUMETSAT (satelliet)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EUMETSAT (satellite)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EUMETSAT (satelliet)"
+          }
+        }
+      }
+    },
+    "Een brand kan ontstaan en zich snel uitbreiden. De regio kleurt oranje.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A fire can start and spread quickly. The region turns orange."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een brand kan ontstaan en zich snel uitbreiden. De regio kleurt oranje."
+          }
+        }
+      }
+    },
+    "Elke minuut bijgewerkt. Tik op een melding voor de details. Bron: NDW.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updated every minute. Tap an item for the details. Source: NDW."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elke minuut bijgewerkt. Tik op een melding voor de details. Bron: NDW."
+          }
+        }
+      }
+    },
+    "Elke veiligheidsregio krijgt een label met de fase; regio's in fase 2 en 3 worden ingekleurd. Tik op een label voor wat je kunt doen. Elk uur bijgewerkt. Bron: brandweer.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every safety region gets a label with its phase; regions in phase 2 and 3 are coloured. Tap a label for what you can do. Updated every hour. Source: fire service."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elke veiligheidsregio krijgt een label met de fase; regio's in fase 2 en 3 worden ingekleurd. Tik op een label voor wat je kunt doen. Elk uur bijgewerkt. Bron: brandweer."
+          }
+        }
+      }
+    },
+    "Fase %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phase %lld"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fase %lld"
+          }
+        }
+      }
+    },
+    "Files": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traffic jams"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files"
+          }
+        }
+      }
+    },
+    "Flitsers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speed cameras"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flitsers"
+          }
+        }
+      }
+    },
+    "Gebieden en plekken van waarschuwingen op de kaart. Welke waarschuwingen je als pushmelding krijgt, kies je bij Instellingen › Waarschuwingen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Areas and spots of warnings on the map. Which warnings you get as a notification, you choose in Settings › Warnings."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebieden en plekken van waarschuwingen op de kaart. Welke waarschuwingen je als pushmelding krijgt, kies je bij Instellingen › Waarschuwingen."
+          }
+        }
+      }
+    },
+    "Gebieden met een weerwaarschuwing in de kleur van de code. Wat nog moet ingaan staat lichter en gestippeld. Bron: KNMI.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Areas with a weather warning in the colour of the code. What has yet to start is lighter and dotted. Source: KNMI."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebieden met een weerwaarschuwing in de kleur van de code. Wat nog moet ingaan staat lichter en gestippeld. Bron: KNMI."
+          }
+        }
+      }
+    },
+    "Grenzen en informatie": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borders and information"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grenzen en informatie"
+          }
+        }
+      }
+    },
+    "Grote kans op brand, en lastig te blussen. De regio kleurt rood.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A high chance of fire, and hard to put out. The region turns red."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grote kans op brand, en lastig te blussen. De regio kleurt rood."
+          }
+        }
+      }
+    },
+    "Hectometerpalen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hectometre markers"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hectometerpalen"
+          }
+        }
+      }
+    },
+    "Helikopterbases": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Helicopter bases"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Helikopterbases"
+          }
+        }
+      }
+    },
+    "Helikopterbasis": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Helicopter base"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Helikopterbasis"
+          }
+        }
+      }
+    },
+    "Helikopterposities komen van open ADS-B-bronnen (adsb.lol, adsb.fi, OpenSky Network). Een helikopter die laag vliegt of op de grond staat, is soms niet te zien.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Helicopter positions come from open ADS-B sources (adsb.lol, adsb.fi, OpenSky Network). A helicopter flying low or on the ground is sometimes not visible."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Helikopterposities komen van open ADS-B-bronnen (adsb.lol, adsb.fi, OpenSky Network). Een helikopter die laag vliegt of op de grond staat, is soms niet te zien."
+          }
+        }
+      }
+    },
+    "Helikopters en vliegtuigen boven Nederland, live op de kaart.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Helicopters and aircraft above the Netherlands, live on the map."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Helikopters en vliegtuigen boven Nederland, live op de kaart."
+          }
+        }
+      }
+    },
+    "Het natuurbrandrisico is nu niet beschikbaar.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The wildfire risk is not available right now."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het natuurbrandrisico is nu niet beschikbaar."
+          }
+        }
+      }
+    },
+    "Hoe oud de ontladingen zijn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How old the discharges are"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hoe oud de ontladingen zijn"
+          }
+        }
+      }
+    },
+    "Hoog risico": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "High risk"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hoog risico"
+          }
+        }
+      }
+    },
+    "KNMI neerslagradar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KNMI precipitation radar"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KNMI neerslagradar"
+          }
+        }
+      }
+    },
+    "KNRM-reddingstation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KNRM lifeboat station"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KNRM-reddingstation"
+          }
+        }
+      }
+    },
+    "KNRM-reddingstations": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KNRM lifeboat stations"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KNRM-reddingstations"
+          }
+        }
+      }
+    },
+    "Kies posten": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose posts"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kies posten"
+          }
+        }
+      }
+    },
+    "Kies regio's": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose regions"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kies regio's"
+          }
+        }
+      }
+    },
+    "Laag risico": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Low risk"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laag risico"
+          }
+        }
+      }
+    },
+    "Langzaam en stilstaand verkeer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slow and stationary traffic"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Langzaam en stilstaand verkeer"
+          }
+        }
+      }
+    },
+    "Luchtvaart": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aviation"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luchtvaart"
+          }
+        }
+      }
+    },
+    "Matrixborden en tekst": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matrix signs and text"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matrixborden en tekst"
+          }
+        }
+      }
+    },
+    "Meldingen van brandweer, ambulance, politie en de traumahelikopter, met je filters.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alerts of the fire brigade, ambulance, police and the trauma helicopter, with your filters."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meldingen van brandweer, ambulance, politie en de traumahelikopter, met je filters."
+          }
+        }
+      }
+    },
+    "Natuurbrandrisico": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wildfire risk"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Natuurbrandrisico"
+          }
+        }
+      }
+    },
+    "Neerslag per uur": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Precipitation per hour"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neerslag per uur"
+          }
+        }
+      }
+    },
+    "Neerslagradar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Precipitation radar"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neerslagradar"
+          }
+        }
+      }
+    },
+    "Nieuwst": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Newest"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nieuwst"
+          }
+        }
+      }
+    },
+    "Noord- en Oost-Gelderland": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noord- en Oost-Gelderland"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noord- en Oost-Gelderland"
+          }
+        }
+      }
+    },
+    "Nu": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu"
+          }
+        }
+      }
+    },
+    "Nu en verwacht": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now and expected"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu en verwacht"
+          }
+        }
+      }
+    },
+    "Nu: %@ fase %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now: %@ phase %lld"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu: %@ fase %lld"
+          }
+        }
+      }
+    },
+    "OK": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
+    "Omleiding": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detour"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Omleiding"
+          }
+        }
+      }
+    },
+    "Omleidingen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detours"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Omleidingen"
+          }
+        }
+      }
+    },
+    "Omleidingsroutes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detour routes"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Omleidingsroutes"
+          }
+        }
+      }
+    },
+    "Ongevallen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accidents"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ongevallen"
+          }
+        }
+      }
+    },
+    "Ongevallen op de weg": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accidents on the road"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ongevallen op de weg"
+          }
+        }
+      }
+    },
+    "Ontladingen van %@ tot %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discharges from %@ to %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ontladingen van %@ tot %@"
+          }
+        }
+      }
+    },
+    "Open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open"
+          }
+        }
+      }
+    },
+    "Open of dicht is niet bekend": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open or closed is not known"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open of dicht is niet bekend"
+          }
+        }
+      }
+    },
+    "Open sinds %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open since %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open sinds %@"
+          }
+        }
+      }
+    },
+    "Pauzeer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pauzeer"
+          }
+        }
+      }
+    },
+    "Pech en obstakels": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Breakdowns and obstacles"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pech en obstakels"
+          }
+        }
+      }
+    },
+    "Pech en voorwerpen op de weg": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Breakdowns and objects on the road"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pech en voorwerpen op de weg"
+          }
+        }
+      }
+    },
+    "Politiebureaus": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Police stations"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Politiebureaus"
+          }
+        }
+      }
+    },
+    "Posten": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posts"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posten"
+          }
+        }
+      }
+    },
+    "Radarbeeld van %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Radar image of %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Radarbeeld van %@"
+          }
+        }
+      }
+    },
+    "Radarbeeld van het KNMI, elke 5 minuten bijgewerkt. Met de tijdbalk onder de kaart speel je het afgelopen uur af en de verwachting voor het komende uur. Zet ook Bliksem aan om te zien in welke buien het onweert.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Radar image of the KNMI, updated every 5 minutes. With the time bar under the map you play back the past hour and the forecast for the next hour. Also turn on Lightning to see which showers have thunder."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Radarbeeld van het KNMI, elke 5 minuten bijgewerkt. Met de tijdbalk onder de kaart speel je het afgelopen uur af en de verwachting voor het komende uur. Zet ook Bliksem aan om te zien in welke buien het onweert."
+          }
+        }
+      }
+    },
+    "Snelwegbeeld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Motorway view"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snelwegbeeld"
+          }
+        }
+      }
+    },
+    "Tonen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tonen"
+          }
+        }
+      }
+    },
+    "Toon luchtvaart": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show aviation"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon luchtvaart"
+          }
+        }
+      }
+    },
+    "Toon veiligheidsregio's": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show safety regions"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon veiligheidsregio's"
+          }
+        }
+      }
+    },
+    "Toon wegen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show roads"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon wegen"
+          }
+        }
+      }
+    },
+    "Vaste flitsers en trajectcontroles uit OpenStreetMap. Mobiele controles staan in geen enkele open bron.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixed speed cameras and average speed checks from OpenStreetMap. Mobile checks are in no open source."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaste flitsers en trajectcontroles uit OpenStreetMap. Mobiele controles staan in geen enkele open bron."
+          }
+        }
+      }
+    },
+    "Veiligheidsregio %lld · jouw regio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Safety region %lld · your region"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veiligheidsregio %lld · jouw regio"
+          }
+        }
+      }
+    },
+    "Verhoogd risico": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Increased risk"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verhoogd risico"
+          }
+        }
+      }
+    },
+    "Verwachting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forecast"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwachting"
+          }
+        }
+      }
+    },
+    "Vlakjes van ongeveer 2 bij 2 km waar de satelliet in 5 minuten minstens één ontlading zag. Rood is het nieuwst, geel ouder: zo zie je welke kant de bui op trekt. Loopt ongeveer 10 minuten achter.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Squares of about 2 by 2 km where the satellite saw at least one discharge in 5 minutes. Red is newest, yellow older: so you see which way the storm moves. Runs about 10 minutes behind."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vlakjes van ongeveer 2 bij 2 km waar de satelliet in 5 minuten minstens één ontlading zag. Rood is het nieuwst, geel ouder: zo zie je welke kant de bui op trekt. Loopt ongeveer 10 minuten achter."
+          }
+        }
+      }
+    },
+    "Wat wil je zien?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What do you want to see?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wat wil je zien?"
+          }
+        }
+      }
+    },
+    "Wegen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Roads"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wegen"
+          }
+        }
+      }
+    },
+    "Wegwerkzaamheden, als gestreepte lijn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Roadworks, as a dashed line"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wegwerkzaamheden, als gestreepte lijn"
+          }
+        }
+      }
+    },
+    "Weinig kans op een natuurbrand. De normale stand.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Little chance of a wildfire. The normal level."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weinig kans op een natuurbrand. De normale stand."
+          }
+        }
+      }
+    },
+    "Ziekenhuizen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hospitals"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ziekenhuizen"
+          }
+        }
+      }
+    },
+    "Ziekenhuizen met een spoedeisende hulp, een helipad of een traumacentrum. Tik op een ziekenhuis om te zien welke helikopter er waarschijnlijk heen vliegt.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hospitals with an emergency department, a helipad or a trauma centre. Tap a hospital to see which helicopter is probably flying there."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ziekenhuizen met een spoedeisende hulp, een helipad of een traumacentrum. Tik op een ziekenhuis om te zien welke helikopter er waarschijnlijk heen vliegt."
+          }
+        }
+      }
+    },
+    "Wees voorzichtig met vuur in de natuur.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Be careful with fire in nature."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wees voorzichtig met vuur in de natuur."
+          }
+        }
+      }
+    },
+    "Zie je een natuurbrand? Bel direct 112.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See a wildfire? Call 112 straight away."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zie je een natuurbrand? Bel direct 112."
+          }
+        }
+      }
+    },
+    "Barbecue en rook niet in de natuur.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do not barbecue or smoke in nature."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Barbecue en rook niet in de natuur."
+          }
+        }
+      }
+    },
+    "Gooi geen sigaretten of glas weg.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do not throw away cigarettes or glass."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gooi geen sigaretten of glas weg."
+          }
+        }
+      }
+    },
+    "Parkeer niet op droog gras.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do not park on dry grass."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parkeer niet op droog gras."
+          }
+        }
+      }
+    },
+    "Open vuur is verboden, ook een vuurkorf of kampvuur.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open fire is banned, also a fire pit or campfire."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open vuur is verboden, ook een vuurkorf of kampvuur."
+          }
+        }
+      }
+    },
+    "Volg de aanwijzingen van brandweer en boswachters, en houd uitgangen vrij.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow the instructions of the fire service and rangers, and keep exits clear."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volg de aanwijzingen van brandweer en boswachters, en houd uitgangen vrij."
+          }
+        }
+      }
+    },
+    "Wat kun je doen?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What can you do?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wat kun je doen?"
+          }
+        }
+      }
+    },
+    "Meer op brandweer.nl": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More on brandweer.nl"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meer op brandweer.nl"
+          }
+        }
+      }
+    },
+    "12 uur": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "12 hours"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "12 uur"
+          }
+        }
+      }
+    },
+    "Laatste %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laatste %@"
+          }
+        }
+      }
+    },
+    "Spoed (A1/P1)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Urgent (A1/P1)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spoed (A1/P1)"
+          }
+        }
+      }
+    },
+    "Geen spoed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not urgent"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen spoed"
+          }
+        }
+      }
+    },
+    "Niet verbonden": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not connected"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niet verbonden"
+          }
+        }
+      }
+    },
+    "Legenda": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Legend"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Legenda"
+          }
+        }
+      }
+    },
+    "Alleen wat nu aan staat wordt getoond.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only what is on now is shown."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alleen wat nu aan staat wordt getoond."
+          }
+        }
+      }
+    },
+    "Er staat nu geen kaartlaag aan.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No map layer is on right now."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Er staat nu geen kaartlaag aan."
+          }
+        }
+      }
+    },
+    "Afgelopen uur": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Past hour"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afgelopen uur"
+          }
+        }
+      }
+    },
+    "Flitser of trajectcontrole": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speed camera or average speed check"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flitser of trajectcontrole"
+          }
+        }
+      }
+    },
+    "Matig": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moderate"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matig"
+          }
+        }
+      }
+    },
+    "Zwaar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heavy"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zwaar"
+          }
+        }
+      }
+    },
+    "Extreem": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extreme"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extreem"
+          }
+        }
+      }
+    },
+    "Bliksem, laatste half uur": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lightning, last half hour"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bliksem, laatste half uur"
+          }
+        }
+      }
+    },
+    "5–15 min": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5–15 min"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5–15 min"
+          }
+        }
+      }
+    },
+    "15–30 min": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "15–30 min"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "15–30 min"
+          }
+        }
+      }
+    },
+    "Regios:Regions,Veiligheidsregios, elk een eigen kleur": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Safety regions, each its own colour"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regios:Regions,Veiligheidsregios, elk een eigen kleur"
+          }
+        }
+      }
+    },
+    "meldingen op de kaart": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "alerts on the map"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "meldingen op de kaart"
+          }
+        }
+      }
+    },
+    "Diensten": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Services"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diensten"
+          }
+        }
+      }
+    },
+    "Werkt alleen op de kaart. Je vaste filters stel je in bij Instellingen › Filteren.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only works on the map. You set your fixed filters in Settings › Filters."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Werkt alleen op de kaart. Je vaste filters stel je in bij Instellingen › Filteren."
+          }
+        }
+      }
+    },
+    "Filter kaart": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter map"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter kaart"
+          }
+        }
+      }
+    },
+    "Herstel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herstel"
+          }
+        }
+      }
+    },
+    "3D-gebouwen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3D buildings"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3D-gebouwen"
+          }
+        }
+      }
+    },
+    "Meldingen samenvoegen per adres": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group alerts per address"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meldingen samenvoegen per adres"
+          }
+        }
+      }
+    },
+    "Terug naar mijn regio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to my region"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terug naar mijn regio"
+          }
+        }
+      }
+    },
+    "Kaartlagen…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Map layers…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaartlagen…"
+          }
+        }
+      }
+    },
+    "alle diensten": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "all services"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "alle diensten"
+          }
+        }
+      }
+    },
+    "%lld diensten": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld services"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld diensten"
+          }
+        }
+      }
+    },
+    "Legenda op de kaart": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Legend on the map"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Legenda op de kaart"
+          }
+        }
+      }
+    },
+    "waarschijnlijk": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "probably"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "waarschijnlijk"
+          }
+        }
+      }
+    },
+    "Toon in 2D": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show in 2D"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon in 2D"
+          }
+        }
+      }
+    },
+    "Toon in 3D": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show in 3D"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon in 3D"
+          }
+        }
+      }
+    },
+    "Stookwijzer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wood-burning advice"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stookwijzer"
+          }
+        }
+      }
+    },
+    "Stook geen hout. De rook geeft nu veel overlast en is slecht voor de gezondheid.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do not burn wood. The smoke now causes a lot of nuisance and is bad for health."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stook geen hout. De rook geeft nu veel overlast en is slecht voor de gezondheid."
+          }
+        }
+      }
+    },
+    "Liever niet stoken. De rook kan overlast geven voor mensen in de buurt.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Better not to burn wood. The smoke can bother people nearby."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liever niet stoken. De rook kan overlast geven voor mensen in de buurt."
+          }
+        }
+      }
+    },
+    "Je kunt stoken. Houd rekening met je buren en stook alleen droog hout.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can burn wood. Mind your neighbours and only burn dry wood."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je kunt stoken. Houd rekening met je buren en stook alleen droog hout."
+          }
+        }
+      }
+    },
+    "Verwachting per 6 uur": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forecast per 6 hours"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwachting per 6 uur"
+          }
+        }
+      }
+    },
+    "Bron: RIVM Stookwijzer.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source: RIVM Stookwijzer."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bron: RIVM Stookwijzer."
+          }
+        }
+      }
+    },
+    "Meer op atlasleefomgeving.nl/stookwijzer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More on atlasleefomgeving.nl/stookwijzer"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meer op atlasleefomgeving.nl/stookwijzer"
+          }
+        }
+      }
+    },
+    "Stookwijzer %@: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wood-burning advice %@: %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stookwijzer %@: %@"
+          }
+        }
+      }
+    },
+    "Nu voor %@: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now for %@: %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu voor %@: %@"
+          }
+        }
+      }
+    },
+    "De codes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The codes"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De codes"
+          }
+        }
+      }
+    },
+    "Gebieden met code oranje of rood kleuren op de kaart; tik op een gebied voor het advies en de verwachting per 6 uur. Geel staat niet op de kaart. Bron: RIVM Stookwijzer.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Areas with code orange or red are coloured on the map; tap an area for the advice and the forecast per 6 hours. Yellow is not on the map. Source: RIVM Stookwijzer."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebieden met code oranje of rood kleuren op de kaart; tik op een gebied voor het advies en de verwachting per 6 uur. Geel staat niet op de kaart. Bron: RIVM Stookwijzer."
+          }
+        }
+      }
+    },
+    "Een melding als het stookadvies voor je plaats code oranje of rood wordt. Bron: RIVM Stookwijzer.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A notification when the wood-burning advice for your place turns orange or red. Source: RIVM Stookwijzer."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een melding als het stookadvies voor je plaats code oranje of rood wordt. Bron: RIVM Stookwijzer."
+          }
+        }
+      }
+    },
+    "Zoek een plaats of postcode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search a place or postcode"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoek een plaats of postcode"
+          }
+        }
+      }
+    },
+    "Melding vanaf": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notify from"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Melding vanaf"
+          }
+        }
+      }
+    },
+    "Ook als het advies weer geel is": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also when the advice is yellow again"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ook als het advies weer geel is"
+          }
+        }
+      }
+    },
+    "Stookadvies voor je plaats: code oranje of rood.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wood-burning advice for your place: code orange or red."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stookadvies voor je plaats: code oranje of rood."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

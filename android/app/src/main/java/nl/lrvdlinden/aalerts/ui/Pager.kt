@@ -154,45 +154,70 @@ fun PagerScreen(nav: Nav) {
     if (showFilter) FilterSheet { showFilter = false }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FilterSheet(onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.background) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(tr("Filteren", "Filter"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            SectionCard(tr("Disciplines", "Services")) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Dienst.selectable.forEach { d -> SelectChip(d.label, d.key in Settings.diensten) { Settings.diensten = Settings.diensten.toggle(d.key) } }
-                }
-            }
-            SectionCard(tr("Waarschuwingen", "Warnings")) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("nlalert" to "NL-Alert", "burgernet" to "Burgernet", "amber" to "AMBER Alert", "vermistkind" to tr("Vermist Kind Alert", "Missing Child Alert"), "vnog" to tr("VNOG-incidenten", "VNOG incidents"), "knmi:yellow" to Waarschuwing.codeLabel("yellow"), "knmi:orange" to Waarschuwing.codeLabel("orange"), "knmi:red" to Waarschuwing.codeLabel("red"))
-                        .forEach { (k, l) -> SelectChip(l, k in Settings.waarschuwingFilter) { Settings.waarschuwingFilter = Settings.waarschuwingFilter.toggle(k) } }
-                }
-            }
-            SectionCard(tr("Plaatsen", "Places")) {
-                if (Landelijk.toegang) HeelNederlandKeuze()
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Werkgebied.namen.forEach { p -> SelectChip(p, p in Settings.plaatsen) { Settings.plaatsen = Settings.plaatsen.toggle(p) } }
-                }
-            }
-            SectionCard(tr("Prioriteit", "Priority")) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("A0", "A1", "A2", "B1", "B2", "P1", "P2", "P3").forEach { p -> SelectChip(p, p in Settings.prioriteiten) { Settings.prioriteiten = Settings.prioriteiten.toggle(p) } }
-                }
-            }
-            SectionCard(tr("Weergave", "Display")) {
-                SwitchRow(tr("Groeperen per dag", "Group by day"), checked = Settings.groupByDay) { Settings.groupByDay = it }
-                SwitchRow(tr("Verberg bekeken meldingen", "Hide viewed alerts"), checked = Settings.hideRead) { Settings.hideRead = it }
-                SwitchRow(tr("Verberg \"Graag contact meldkamer\"", "Hide \"Graag contact meldkamer\""), tr("Overal, ook voor pushmeldingen", "Everywhere, also for notifications"), checked = Settings.verbergContact) { Settings.verbergContact = it }
-                SwitchRow(tr("Verberg testoproepen", "Hide test calls"), tr("Overal, ook voor pushmeldingen", "Everywhere, also for notifications"), checked = Settings.verbergTest) { Settings.verbergTest = it }
-                SwitchRow(tr("Alleen mijn buurt", "Only my area"), tr("Straal van ${Settings.radiusKm.toInt()} km", "Radius of ${Settings.radiusKm.toInt()} km"), checked = Settings.radiusEnabled) { Settings.radiusEnabled = it }
-            }
-            TextButton(onClick = { Settings.diensten = emptySet(); Settings.plaatsen = emptySet(); Settings.prioriteiten = emptySet(); Settings.waarschuwingFilter = emptySet(); Settings.radiusEnabled = false }) {
-                Text(tr("Alle filters wissen", "Clear all filters"))
-            }
+            Text(tr("Filteren", "Filters"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            FilterInhoud()
         }
+    }
+}
+
+/** Instellingen › Filteren: the same single filter screen as the sheet in the pager (as iOS FilterSettingsView). */
+@Composable
+fun FilterScreen(nav: Nav) {
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { BackBar(tr("Filteren", "Filters"), nav) }) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FilterInhoud()
+        }
+    }
+}
+
+/**
+ * One filter screen (2.1.1, as iOS): Disciplines, Plaatsen (with Heel Nederland and the safety regions only for a
+ * device with nationwide access), Prioriteit, Mijn buurt (the only place for it), hide "Graag contact meldkamer"
+ * and test calls, and the warnings filter.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun FilterInhoud() {
+    SectionCard(tr("Disciplines", "Services")) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Dienst.selectable.forEach { d -> SelectChip(d.label, d.key in Settings.diensten) { Settings.diensten = Settings.diensten.toggle(d.key) } }
+            // 2.1.1: KNRM and bridge alerts (field subdienst) have their own choice, as iOS.
+            listOf("knrm" to "KNRM", "brug" to tr("Bruggen", "Bridges")).forEach { (k, naam) -> SelectChip(naam, k in Settings.diensten) { Settings.diensten = Settings.diensten.toggle(k) } }
+        }
+        Text(tr("Niets aan = alle disciplines.", "None on = all services."), color = Muted, fontSize = 12.sp)
+    }
+    SectionCard(tr("Plaatsen", "Places")) {
+        if (Landelijk.toegang) HeelNederlandKeuze()
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Werkgebied.namen.forEach { p -> SelectChip(p, p in Settings.plaatsen) { Settings.plaatsen = Settings.plaatsen.toggle(p) } }
+        }
+        Text(tr("Niets geselecteerd = alle plaatsen.", "Nothing selected = all places."), color = Muted, fontSize = 12.sp)
+    }
+    SectionCard(tr("Prioriteit", "Priority")) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("A0", "A1", "A2", "B1", "B2", "P1", "P2", "P3").forEach { p -> SelectChip(p, p in Settings.prioriteiten) { Settings.prioriteiten = Settings.prioriteiten.toggle(p) } }
+        }
+    }
+    MijnBuurtSectie()
+    SectionCard(tr("Verbergen", "Hide")) {
+        SwitchRow(tr("Verberg \"Graag contact meldkamer\"", "Hide \"Graag contact meldkamer\""), checked = Settings.verbergContact) { Settings.verbergContact = it }
+        SwitchRow(tr("Verberg testoproepen", "Hide test calls"), checked = Settings.verbergTest) { Settings.verbergTest = it }
+        Text(tr("Geldt overal: in de lijst, op de kaart, in widgets en voor je pushmeldingen. Ook bij capcodes die je volgt.",
+            "Applies everywhere: in the list, on the map, in widgets and for your notifications. Also for capcodes you follow."), color = Muted, fontSize = 12.sp)
+    }
+    SectionCard(tr("Waarschuwingen", "Warnings")) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("nlalert" to "NL-Alert", "burgernet" to "Burgernet", "amber" to "AMBER Alert", "vermistkind" to tr("Vermist Kind Alert", "Missing Child Alert"), "vnog" to tr("VNOG-incidenten", "VNOG incidents"), "knmi:yellow" to Waarschuwing.codeLabel("yellow"), "knmi:orange" to Waarschuwing.codeLabel("orange"), "knmi:red" to Waarschuwing.codeLabel("red"))
+                .forEach { (k, l) -> SelectChip(l, k in Settings.waarschuwingFilter) { Settings.waarschuwingFilter = Settings.waarschuwingFilter.toggle(k) } }
+        }
+    }
+    if (Settings.listFilterActive || Settings.radiusEnabled) TextButton(onClick = { Settings.diensten = emptySet(); Settings.plaatsen = emptySet(); Settings.prioriteiten = emptySet(); Settings.waarschuwingFilter = emptySet(); Settings.radiusEnabled = false }) {
+        Text(tr("Wis alle filters", "Clear all filters"), color = MaterialTheme.colorScheme.error)
     }
 }
 
@@ -261,7 +286,7 @@ fun VolgCapcodesScreen(nav: Nav) {
             }
             if (list.isNotEmpty()) item {
                 Text(tr("Je krijgt een melding en ziet de melding in de lijst als een van deze capcodes wordt opgeroepen, ook buiten je plaatsen, straal en profielen. De stille modus geldt wel.",
-                    "You get a notification and see the alert in the list when one of these capcodes is called, also outside your places, radius and profiles. Quiet hours still apply."),
+                    "You get a notification and see the alert in the list when one of these capcodes is called, also outside your places, radius and profiles. Quiet mode still applies."),
                     color = Muted, fontSize = 12.sp, modifier = Modifier.padding(16.dp))
             }
         }

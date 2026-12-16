@@ -120,12 +120,12 @@ private fun MeldingContent(m: Melding, weer: AlertWeather?, weerKlaar: Boolean, 
                     val la = m.lat!!; val lo = m.lon!!
                     val pts = mutableListOf<MapPoint>()
                     routes.forEach { r -> pts += MapPoint("k:${r.kazerne.id}", r.kazerne.lat, r.kazerne.lon, r.kazerne.dienst.icon ?: R.drawable.icon_brandweer, 26, r.kazerne.naam.substringAfter(" ").take(18), anchorBottom = false, kazerne = r.kazerne.dienst.color.toArgb().toLong()) }
-                    pts += MapPoint(m.guid, la, lo, rondIcoon(m.soort.key), ROND + 6, anchorBottom = false, spaak = m.soort.color.toArgb().toLong())
+                    pts += MapPoint(m.guid, la, lo, rondIcoon(m.icoonKey), ROND + 6, anchorBottom = false, spaak = m.soort.color.toArgb().toLong())
                     // Estimated vehicle on its way (an estimate from the times, not a real position).
                     routes.forEach { r -> r.geschattePositie(now, la to lo)?.let { (pla, plo) ->
                         pts += MapPoint("v:${r.kazerne.id}", pla, plo, r.kazerne.dienst.icon ?: R.drawable.icon_brandweer, 22, tr("schatting", "estimate"), anchorBottom = false, kazerne = r.kazerne.dienst.color.toArgb().toLong())
                     } }
-                    heli?.let { h -> pts += MapPoint("h:${h.id}", heliPos!!.first, heliPos.second, h.afbeelding, Settings.heliBreedte, label = h.naam, flip = h.vliegtWest, anchorBottom = false) }
+                    heli?.let { h -> pts += MapPoint("h:${h.id}", heliPos!!.first, heliPos.second, h.afbeelding, Settings.heliBreedte, label = h.kaartNaam, flip = h.vliegtWest, anchorBottom = false) }
                     // Motorway picture (alert with a hectometre post or within 300 m of a motorway): posts, matrix and text signs, jam.
                     val wegBeeld = rememberWegBeeld(la, lo)?.takeIf { m.hectometerpaal != null || it.dichtBij(la, lo, 0.3) }
                     var wegKeuze by remember(m.guid) { mutableStateOf<WegKeuze?>(null) }
@@ -146,14 +146,14 @@ private fun MeldingContent(m: Melding, weer: AlertWeather?, weerKlaar: Boolean, 
                     )
                     wegKeuze?.takeIf { wegBeeld != null }?.let { k -> WegInfoKaart(k, Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 32.dp)) { wegKeuze = null } }
                 } else {
-                    Box(Modifier.fillMaxWidth().height(200.dp).background(m.soort.color.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) { DienstIcon(m.soort, 72.dp) }
+                    Box(Modifier.fillMaxWidth().height(200.dp).background(m.soort.color.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) { MeldingIcoon(m, 72.dp) }
                 }
             }
             Column(Modifier.padding(horizontal = 14.dp).offset(y = (-24).dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // Main card
                 SectionCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        DienstIcon(m.soort, 44.dp)
+                        MeldingIcoon(m, 44.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -270,7 +270,7 @@ private fun MeldingContent(m: Melding, weer: AlertWeather?, weerKlaar: Boolean, 
                     // Why this device got no push (the alert is in the list, but not in your notifications), as on iOS.
                     SectionCard(tr("Geen pushmelding op dit toestel", "No notification on this device"), Icons.Outlined.NotificationsOff) {
                         Text(reden, fontSize = 14.sp)
-                        Text(tr("De melding staat wel in de lijst. Pas je meldingen aan in Instellingen › Meldingen.", "The alert is in the list. Change your notifications in Settings › Notifications."), color = Muted, fontSize = 12.sp)
+                        Text(tr("De melding staat wel in de lijst. Pas je meldingen aan in Instellingen › Notificaties.", "The alert is in the list. Change your notifications in Settings › Notifications."), color = Muted, fontSize = 12.sp)
                     }
                 }
                 if (knmi.isNotEmpty() || waarschuwingen.isNotEmpty()) SectionCard(if (knmi.isEmpty() && waarschuwingen.all { it.isVnog }) tr("Bericht van VNOG over dit incident", "Message from VNOG about this incident") else tr("Waarschuwingen in de buurt", "Warnings nearby"), Icons.Outlined.WarningAmber) {
@@ -517,7 +517,7 @@ fun HeliInzetRegel(x: nl.lrvdlinden.aalerts.data.HeliInzet) {
 /** The Lifeliner (or Zulu) of this alert, live: altitude, speed, distance to the scene and "Volg op kaart". */
 @Composable
 fun HeliLiveCard(m: Melding, h: Helikopter?, naam: String?, onFollow: (String) -> Unit) {
-    SectionCard(h?.naam ?: naam ?: tr("Traumahelikopter", "Air ambulance"), Icons.Outlined.Flight) {
+    SectionCard(h?.kaartNaam ?: naam ?: tr("Traumahelikopter", "Air ambulance"), Icons.Outlined.Flight) {
         // Probably cancelled on its way here, or did not take off (worked out from the flight).
         Store.inzetVoor(m.guid)?.let { HeliInzetRegel(it) }
         if (h == null) {

@@ -60,6 +60,8 @@ data class Melding(
     val title: String = "",
     @SerialName("full_melding") val fullMelding: String? = null,
     val dienst: String? = null,
+    /** 2.1.1: "knrm" (lifeboat) or "brug" (bridge) for alerts of those, with their own round icon; null otherwise. */
+    val subdienst: String? = null,
     val prioriteit: String? = null,
     @SerialName("datum_tijd") val datumTijd: String? = null,
     val locatie: String? = null,
@@ -83,6 +85,10 @@ data class Melding(
     val datum: Instant get() = parseInstant(datumTijd) ?: Instant.EPOCH
     val millis: Long get() = datum.toEpochMilli()
     val soort: Dienst get() = Dienst.of(dienst)
+    /** Key of the round icon: the subservice (knrm, brug) when there is one, otherwise the service. */
+    val icoonKey: String get() = subdienst?.lowercase()?.takeIf { it == "knrm" || it == "brug" } ?: soort.key
+    /** Icon in the list and widgets; KNRM and bridge alerts their own round artwork. */
+    val lijstIcoon: Int? get() = when (icoonKey) { "knrm" -> R.drawable.rond_knrm; "brug" -> R.drawable.rond_brug; else -> soort.icon }
     /** Share link: a-alerts.nl/melding/<dienst>/<guid> shows the banner of the service in previews and opens the app when installed. */
     val shareUrl: String get() = "https://a-alerts.nl/melding/${soort.key}/$guid"
     val hasCoordinate: Boolean get() = lat != null && lon != null && lat != 0.0 && lon != 0.0
@@ -336,7 +342,33 @@ data class Helikopter(
     val samen: HeliSamen? = null,
     /** Medic 01: an ambulance helicopter (same drawing as a Lifeliner, but not a trauma helicopter). */
     val medic: Boolean = false,
+    /**
+     * 2.1.1: which Lifeliner (1–4), worked out by the server, also without a callsign. Read leniently: an object
+     * {naam_kort, herkenning, zeker} or the same fields on the helicopter itself; older servers send nothing.
+     */
+    val lifeliner: kotlinx.serialization.json.JsonElement? = null,
+    @SerialName("naam_kort") val naamKort: String? = null,
+    val herkenning: String? = null,
+    val zeker: Boolean? = null,
 ) {
+    private val llObject: kotlinx.serialization.json.JsonObject? get() = lifeliner as? kotlinx.serialization.json.JsonObject
+    private fun llVeld(k: String): kotlinx.serialization.json.JsonPrimitive? = (llObject?.get(k) as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it !is kotlinx.serialization.json.JsonNull }
+    /** "Lifeliner 3" when the number is known; null otherwise (then everything stays as before). */
+    val lifelinerNaam: String? get() {
+        llVeld("naam_kort")?.content?.takeIf { it.isNotBlank() }?.let { return it }
+        llVeld("nr")?.content?.toIntOrNull()?.let { return "Lifeliner $it" }
+        (lifeliner as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull()?.let { return "Lifeliner $it" }
+        naamKort?.takeIf { it.startsWith("Lifeliner", true) }?.let { return it }
+        return Regex("Lifeliner\\s*([1-4])", RegexOption.IGNORE_CASE).find(naam)?.let { "Lifeliner ${it.groupValues[1]}" }
+    }
+    /** False when the server only guessed the number ("waarschijnlijk"). */
+    val lifelinerZeker: Boolean get() = llVeld("zeker")?.content?.toBooleanStrictOrNull() ?: zeker ?: true
+    /** The name on the map and in the lists: "Lifeliner 3" when known, otherwise the name as before. */
+    val kaartNaam: String get() = lifelinerNaam ?: naam
+    /** "Traumahelikopter · PH-LLN" (· waarschijnlijk), or the usual line without a number. */
+    val kaartOndertitel: String get() = if (lifelinerNaam != null)
+        listOfNotNull(tr("Traumahelikopter", "Air ambulance"), registratie?.takeIf { it.isNotBlank() }, if (!lifelinerZeker) tr("waarschijnlijk", "probably") else null).joinToString(" · ")
+        else soortLabel + (basis?.let { " · $it" } ?: "")
     /** The same altitude and speed in the other unit (feet next to metres, knots next to km/h). */
     val hoogteTweede: String? get() = if (opGrond) null else hoogteFt?.let { if (Settings.eenheden == "luchtvaart") "${Math.round(it * 0.3048 / 10) * 10} m" else "${Math.round(it / 25) * 25} ft" }
     val snelheidTweede: String? get() = snelheidKt?.let { if (Settings.eenheden == "luchtvaart") tr("${Math.round(it * 1.852)} km/u", "${Math.round(it * 1.852)} km/h") else "${Math.round(it)} kn" }
@@ -560,7 +592,16 @@ data class AlertWeather(
 )
 
 @Serializable
-data class ContentPage(val title: String? = null, val content: String? = null, val version: String? = null)
+data class ContentPage(
+    val title: String? = null, val content: String? = null, val version: String? = null,
+    /** Help in English (2.1.1): extra fields in the same object; missing or empty = Dutch only. */
+    @SerialName("title_en") val titleEn: String? = null, @SerialName("content_en") val contentEn: String? = null,
+) {
+    /** The English text when the app runs in English and there is one, otherwise Dutch. */
+    val heeftEngels: Boolean get() = !contentEn.isNullOrBlank()
+    val titleLokaal: String? get() = if (!isDutch && heeftEngels) titleEn?.takeIf { it.isNotBlank() } ?: title else title
+    val contentLokaal: String? get() = if (!isDutch && heeftEngels) contentEn else content
+}
 
 @Serializable
 data class ChangelogEntry(
@@ -693,7 +734,11 @@ data class HeliZone(val id: String = java.util.UUID.randomUUID().toString(), val
 
 /** GET /v1/radar */
 @Serializable
-data class RadarInfo(val beschikbaar: Boolean = false, val tiles: String? = null)
+data class RadarInfo(
+    val beschikbaar: Boolean = false, val tiles: String? = null,
+    /** 2.1.1: time of the newest radar picture, and the frames of the last hour plus the forecast (old to new). */
+    val tijd: String? = null, val frames: List<RadarFrame> = emptyList(),
+)
 
 /** The sign along a motorway or provincial road: "A50 Re 211,2". */
 data class Hectometerpaal(val weg: String, val zijde: String, val km: String) {

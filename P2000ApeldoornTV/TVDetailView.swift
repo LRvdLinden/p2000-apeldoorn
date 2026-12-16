@@ -62,7 +62,7 @@ struct TVDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     HStack(spacing: 20) {
-                        DienstIcon(dienst: melding.dienst, size: 60)
+                        DienstIcon(dienst: melding.dienst, subdienst: melding.subdienst, size: 60)
                         VStack(alignment: .leading, spacing: 6) {
                             Text(melding.title).font(AppFont.heading(32))
                             Text(melding.prioriteitText).font(AppFont.body(22, .semibold)).foregroundStyle(melding.dienst.textColor)

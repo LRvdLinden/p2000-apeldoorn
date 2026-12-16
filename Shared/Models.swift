@@ -129,8 +129,19 @@ struct Melding: Identifiable, Hashable, Codable {
     var incident: String?
     /// The hectometre post the server found and placed on the map ("A50 Re hm 123,4"), also from the full text.
     var hm: HmInfo?
+    /// 2.1.1: "knrm" or "brug" for a KNRM or bridge alert (own round icon); nil otherwise or from an older server.
+    var subdienst: String? = nil
 
     var id: String { guid }
+    /// The own round icon of a KNRM or bridge alert ("rond_knrm", "rond_brug"), else nil.
+    var subdienstIcoon: String? { Melding.subdienstIcoon(subdienst) }
+    static func subdienstIcoon(_ sub: String?) -> String? {
+        switch sub?.lowercased() {
+        case "knrm": return "rond_knrm"
+        case "brug": return "rond_brug"
+        default: return nil
+        }
+    }
     var dienst: Dienst { Dienst(raw: dienstRaw) }
 
     var hasCoordinate: Bool {
@@ -201,7 +212,7 @@ struct Melding: Identifiable, Hashable, Codable {
     enum CodingKeys: String, CodingKey {
         case recordID = "id", guid, title, fullMelding = "full_melding", dienstRaw = "dienst", prioriteit
         case datum = "datum_tijd", locatie, lat, lon, link, stad, regio, provincie, capcode, categorie, grip, opschaling
-        case eenheden, voertuigen, views, weather, incident, hm
+        case eenheden, voertuigen, views, weather, incident, hm, subdienst
     }
 
     init(from decoder: Decoder) throws {
@@ -236,10 +247,12 @@ struct Melding: Identifiable, Hashable, Codable {
         weather = try? c.decodeIfPresent(Weer.self, forKey: .weather)
         incident = try? c.decodeIfPresent(String.self, forKey: .incident)
         hm = try? c.decodeIfPresent(HmInfo.self, forKey: .hm)
+        subdienst = ((try? c.decodeIfPresent(String.self, forKey: .subdienst)) ?? nil).flatMap { $0.isEmpty ? nil : $0.lowercased() }
     }
 
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encodeIfPresent(subdienst, forKey: .subdienst)
         try c.encode(recordID, forKey: .recordID)
         try c.encode(guid, forKey: .guid)
         try c.encode(title, forKey: .title)
@@ -299,13 +312,21 @@ struct DayStats: Hashable {
 struct ContentPage: Codable, Hashable {
     var title: String?
     var content: String?
+    /// English text (only the help page for now, 2.1.1); missing or empty = no English, use the Dutch text.
+    var titleEn: String?
+    var contentEn: String?
     var version: String?
     var sourceName: String?
     var sourceURL: String?
 
     enum CodingKeys: String, CodingKey {
-        case title, content, version, sourceName = "source_name", sourceURL = "source_url"
+        case title, content, version, sourceName = "source_name", sourceURL = "source_url", titleEn = "title_en", contentEn = "content_en"
     }
+
+    /// The text in the language of the app: English when the app runs in English and there is an English text, otherwise Dutch.
+    var isEngels: Bool { Config.uiLanguage == "en" && !(contentEn ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    var titelInTaal: String? { isEngels ? (titleEn?.isEmpty == false ? titleEn : title) : title }
+    var inhoudInTaal: String? { isEngels ? contentEn : content }
 }
 
 struct ChangelogEntry: Codable, Hashable, Identifiable {

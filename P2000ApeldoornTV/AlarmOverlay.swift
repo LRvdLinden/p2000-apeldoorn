@@ -30,7 +30,7 @@ struct AlarmOverlay: View {
                             .font(AppFont.heading(54))
                     }
                     HStack(spacing: 22) {
-                        DienstIcon(dienst: melding.dienst, size: 110)
+                        DienstIcon(dienst: melding.dienst, subdienst: melding.subdienst, size: 110)
                             .padding(16)
                             .background(.white, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
                         VStack(alignment: .leading, spacing: 8) {

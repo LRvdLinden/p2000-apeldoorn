@@ -63,6 +63,13 @@ fun DienstIcon(d: Dienst, size: Dp = 40.dp) {
     }
 }
 
+/** The icon of an alert: KNRM and bridge alerts (subdienst) their own, otherwise the service icon. */
+@Composable
+fun MeldingIcoon(m: Melding, size: Dp = 40.dp) {
+    // KNRM and bridge alerts: the round artwork with a white edge and shadow, as the round markers on the map.
+    if (m.icoonKey != m.soort.key) RondMarkerIcoon(rondIcoon(m.icoonKey), size) else DienstIcon(m.soort, size)
+}
+
 /** Station icon, same as the web meldkamer and the Apple apps: white rounded square, border in the service colour. */
 @Composable
 fun KazerneIcon(d: Dienst, size: Dp = 30.dp) {
@@ -108,7 +115,7 @@ fun MeldingRow(m: Melding, rond: Boolean = false, onClick: () -> Unit) {
         Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = { menu = true }).padding(horizontal = 16.dp, vertical = 10.dp).alpha(if (read) 0.55f else 1f),
         verticalAlignment = Alignment.Top,
     ) {
-        if (rond) RondMarkerIcoon(rondIcoon(m.soort.key), 44.dp) else DienstIcon(m.soort, 40.dp)
+        if (rond) RondMarkerIcoon(rondIcoon(m.icoonKey), 44.dp) else MeldingIcoon(m, 40.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

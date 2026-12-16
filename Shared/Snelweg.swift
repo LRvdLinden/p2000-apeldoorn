@@ -588,6 +588,9 @@ struct SnelwegLaag: MapContent {
     var heading: Double = 0
     /// 1 on iPhone, iPad and Mac; bigger on Apple TV.
     var schaal: CGFloat = 1
+    /// Kaartlagen › Wegen › Snelwegbeeld (2.1.1): matrix and text signs, hectometre signs.
+    var toonMatrix = true
+    var toonPalen = true
     var onTik: (WegSelectie) -> Void = { _ in }
 
     private var bordBreedte: CGFloat { 34 * schaal }
@@ -601,7 +604,7 @@ struct SnelwegLaag: MapContent {
                 MapPolyline(coordinates: f.coordinates)
                     .stroke(f.kleur, style: StrokeStyle(lineWidth: 5 * schaal, lineCap: .round, lineJoin: .round))
             }
-            ForEach(beeld.palen) { p in
+            ForEach(toonPalen ? beeld.palen : []) { p in
                 Annotation(p.weg, coordinate: p.coordinate, anchor: .center) {
                     LangsDeWeg(richting: p.richting, heading: heading, zijde: p.zijde, afstand: tussen + bordHoogte / 2,
                                maat: CGSize(width: bordBreedte, height: bordHoogte)) {
@@ -611,7 +614,7 @@ struct SnelwegLaag: MapContent {
                 }
                 .annotationTitles(.hidden)
             }
-            ForEach(beeld.matrixPlekken) { m in
+            ForEach(toonMatrix ? beeld.matrixPlekken : []) { m in
                 Annotation(L("Matrixbord"), coordinate: m.coordinate, anchor: .center) {
                     let maat = MatrixbordView.maat(m.bord, vak: vak)
                     LangsDeWeg(richting: m.richting, heading: heading, zijde: m.bord.zijde,
@@ -623,7 +626,7 @@ struct SnelwegLaag: MapContent {
                 }
                 .annotationTitles(.hidden)
             }
-            ForEach(beeld.tekstborden) { t in
+            ForEach(toonMatrix ? beeld.tekstborden : []) { t in
                 Annotation(L("Tekstbord"), coordinate: t.coordinate, anchor: .bottom) {
                     TekstbordView(bord: t, grootte: 7 * schaal)
                         .contentShape(Rectangle())

@@ -96,7 +96,8 @@ enum Uitwaaier {
 enum MapLayout {
     /// Splits alerts into exact pins (with a street) and one cluster per town for alerts without a street.
     /// Exact pins at the same spot become one marker with a number, like the website.
-    static func build(_ list: [Melding]) -> (pins: [MapPin], clusters: [PlaatsCluster]) {
+    /// `samenvoegen` false (Kaartopties): every alert with a street its own marker, no number per address.
+    static func build(_ list: [Melding], samenvoegen: Bool = true) -> (pins: [MapPin], clusters: [PlaatsCluster]) {
         let withCoord = list.filter(\.hasCoordinate)
         let exact = withCoord.filter(\.hasStreet)
         let loose = withCoord.filter { !$0.hasStreet }
@@ -109,7 +110,7 @@ enum MapLayout {
         var adressen: [PlaatsCluster] = []
         for (key, group) in groups {
             let sorted = group.sorted { $0.datum > $1.datum }
-            guard sorted.count > 1, let m = sorted.first else {
+            guard samenvoegen, sorted.count > 1, let m = sorted.first else {
                 for m in sorted { pins.append(MapPin(melding: m, coordinate: CLLocationCoordinate2D(latitude: m.lat ?? 0, longitude: m.lon ?? 0))) }
                 continue
             }

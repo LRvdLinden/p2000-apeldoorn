@@ -3,7 +3,8 @@ import MapKit
 
 /// "Mijn buurt": only alerts within a radius of your location or a fixed point –
 /// in the list, on the map, in the widgets and for push notifications.
-struct RadiusSettingsView: View {
+/// 2.1.1: no screen of its own any more; these sections sit in "Filteren", the only place for Mijn buurt.
+struct MijnBuurtSections: View {
     @Environment(AppSettings.self) private var settings
     @Environment(LocationManager.self) private var location
 
@@ -18,16 +19,18 @@ struct RadiusSettingsView: View {
 
     var body: some View {
         @Bindable var settings = settings
-        Form {
+        Group {
             Section {
                 Toggle(isOn: Binding(get: { settings.radiusEnabled }, set: { on in
                     settings.radiusEnabled = on
-                    if on { location.start() }
+                    if on { location.start(); recenter() }
                 })) {
                     SettingsRow(icon: "scope", color: .red, title: L("Alleen meldingen in mijn buurt"))
                 }
+            } header: {
+                Text(L("Mijn buurt"))
             } footer: {
-                Text(L("Geldt voor de lijst, de kaart, de widgets én je pushmeldingen."))
+                Text(L("Met 'Mijn buurt' zie je alleen meldingen binnen een straal rond je locatie of een vast punt, ook voor pushmeldingen. Je locatie blijft op je apparaat en wordt alleen afgerond gedeeld voor de radius van je pushmeldingen."))
             }
 
             if settings.radiusEnabled {
@@ -55,8 +58,6 @@ struct RadiusSettingsView: View {
                             Text(L("Radius"))
                         } minimumValueLabel: { Text(verbatim: settings.radiusMax > 25 ? "1" : "0,5") } maximumValueLabel: { Text(verbatim: settings.radiusMax.formatted(.number.precision(.fractionLength(0)))) }
                     }
-                } header: {
-                    Text(L("Mijn buurt"))
                 }
 
                 Section {
@@ -100,10 +101,9 @@ struct RadiusSettingsView: View {
                 }
             }
         }
-        .formStyle(.grouped)
-        .navigationTitle(L("Mijn buurt"))
         .onAppear {
-            location.start()
+            // Location only when Mijn buurt is on (Filteren also opens for people who never use it).
+            if settings.radiusEnabled { location.start() }
             recenter()
         }
     }
@@ -113,8 +113,9 @@ struct RadiusSettingsView: View {
             Map(position: $position) {
                 if let center {
                     MapCircle(center: center, radius: settings.radiusKmInGebruik * 1000)
-                        .foregroundStyle(Theme.red.opacity(0.14))
-                        .stroke(Theme.red, lineWidth: 2)
+                        // Only the dashed rim, no fill (2.1.1), the same as on the big map.
+                        .foregroundStyle(.clear)
+                        .stroke(Theme.red, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
                     Annotation(L("Middelpunt"), coordinate: center, anchor: .center) {
                         Circle()
                             .fill(Theme.red)

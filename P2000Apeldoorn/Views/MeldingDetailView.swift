@@ -257,7 +257,7 @@ struct MeldingDetailView: View {
             kazerneLaag
             heliLaag
             Annotation(melding.title, coordinate: coordinate, anchor: .center) {
-                DienstMarker(dienst: melding.dienst)
+                DienstMarker(dienst: melding.dienst, subdienst: melding.subdienst)
             }
             .annotationTitles(.hidden)
             UserAnnotation()
@@ -481,7 +481,7 @@ struct MeldingDetailView: View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .top, spacing: 12) {
-                    DienstIcon(dienst: melding.dienst, size: 32)
+                    DienstIcon(dienst: melding.dienst, subdienst: melding.subdienst, size: 32)
                     AfkortingTekst(tekst: melding.title)
                     Spacer(minLength: 8)
                     Button {

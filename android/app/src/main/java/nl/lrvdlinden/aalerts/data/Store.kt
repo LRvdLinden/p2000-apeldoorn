@@ -21,6 +21,7 @@ object Store {
         if (veiligheidsregios.isNotEmpty()) return
         runCatching { Api.veiligheidsregios().regios }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { l ->
             veiligheidsregios = l.sortedBy { it.nr }.map { r -> r.copy(vlakken = r.vlakken.map { ring -> ring.filter { it.size >= 2 }.map { listOf(it[1], it[0]) } }) }
+            Settings.controleerEigenRegio(veiligheidsregios)
         }
     }
     /** Alerts of an opened incident that the server knows but the list does not hold (any more). */
@@ -70,6 +71,13 @@ object Store {
     /** Traffic (NDW) and fixed speed cameras: refreshed every minute while the map shows one of the two layers. */
     var verkeer by mutableStateOf<VerkeerResponse?>(null); private set
     suspend fun refreshVerkeer(landelijk: Boolean = false) { Api.verkeer(landelijk)?.let { verkeer = it } }
+    /** Traffic for tab Actueel: always the region (or the area per device), apart from the map layer "Heel Nederland". */
+    var verkeerBuurt by mutableStateOf<VerkeerResponse?>(null); private set
+    private var verkeerBuurtGeladen = 0L
+    suspend fun refreshVerkeerBuurt(force: Boolean = false) {
+        if (!force && verkeerBuurt != null && System.currentTimeMillis() - verkeerBuurtGeladen < 60_000) return
+        Api.verkeer(false)?.let { verkeerBuurt = it; verkeerBuurtGeladen = System.currentTimeMillis() }
+    }
 
     /** KNMI codes in all of the Netherlands: refreshed every 5 minutes while that map layer is on. */
     var weerNL by mutableStateOf<List<WeerCodeGebied>>(emptyList()); private set

@@ -69,9 +69,45 @@ struct MeldkamerView: View {
     // MARK: Map
 
     /// Hectometre signs, matrix signs, text signs and jams around the alert in focus, only while zoomed in on it.
+    /// 2.1.1: KNRM stations and bridges, wildfire risk (phase label per region, phase 2 and 3 coloured) and lightning.
+    @MapContentBuilder private var tvNieuweLagen: some MapContent {
+        ForEach(PostenStore.shared.items.filter { ($0.soort == .knrm || $0.soort == .bruggen) && settings.laag($0.soort.laag) }) { p in
+            Annotation(p.naam, coordinate: p.coordinate, anchor: .center) { PostIcon(soort: p.soort, size: 32, open: p.open) }
+                .annotationTitles(.hidden)
+        }
+        if settings.laag(.natuurbrand), NatuurbrandStore.shared.beschikbaar {
+            ForEach(VeiligheidsregioStore.shared.regios.filter { (NatuurbrandStore.shared.regio($0.nr)?.fase ?? 1) >= 2 }) { r in
+                let fase = NatuurbrandStore.shared.regio(r.nr)?.fase ?? 1
+                ForEach(Array(r.vlakken.enumerated()), id: \.offset) { _, ring in
+                    MapPolygon(coordinates: ring).foregroundStyle(NatuurbrandInfo.kleur(fase).opacity(0.22))
+                        .stroke(NatuurbrandInfo.kleur(fase).opacity(0.8), lineWidth: 2)
+                }
+            }
+            ForEach(VeiligheidsregioStore.shared.regios.filter { NatuurbrandStore.shared.regio($0.nr) != nil }) { r in
+                Annotation(r.naam, coordinate: r.labelPunt, anchor: .center) {
+                    FaseBadge(fase: NatuurbrandStore.shared.regio(r.nr)?.fase ?? 1, rand: true, groot: true)
+                }
+                .annotationTitles(.hidden)
+            }
+        }
+        if settings.laag(.stookwijzer) {
+            ForEach(StookwijzerKaartStore.shared.vlakken) { v in
+                ForEach(Array(v.ringen.enumerated()), id: \.offset) { _, ring in
+                    MapPolygon(coordinates: ring).foregroundStyle(Stookwijzer.kleur(v.code).opacity(0.25))
+                        .stroke(Stookwijzer.kleur(v.code).opacity(0.7), lineWidth: 1.5)
+                }
+            }
+        }
+        if settings.laag(.bliksem), let b = BliksemStore.shared.info, b.beschikbaar {
+            ForEach(b.cellen) { c in
+                MapPolygon(coordinates: b.vierkant(c)).foregroundStyle(BliksemInfo.kleur(minuten: c.min).opacity(0.8))
+            }
+        }
+    }
+
     @MapContentBuilder private var snelwegLaag: some MapContent {
         if focusGuid != nil && dichtbij {
-            SnelwegLaag(beeld: weg.beeld, schaal: 1.4)
+            SnelwegLaag(beeld: weg.beeld, schaal: 1.4, toonMatrix: settings.wegBeeldAan(.matrix), toonPalen: settings.wegBeeldAan(.hectometer))
         }
     }
 
@@ -126,32 +162,35 @@ struct MeldkamerView: View {
                     }
                 }
                 // Fire, ambulance and police stations.
-                if settings.laag(.kazernes) {
-                    ForEach(Kazernes.all) { k in
-                        Annotation(k.naam, coordinate: k.coordinate, anchor: .center) { KazerneIcon(soort: k.soort, size: 30) }
-                            .annotationTitles(.hidden)
+                ForEach(Kazernes.all.filter { k in
+                    settings.laag(k.soort == .brandweer ? .kazernes : k.soort == .ambulance ? .ambulanceposten : .politiebureaus)
+                }) { k in
+                    Annotation(k.naam, coordinate: k.coordinate, anchor: .center) {
+                        PostIcon(soort: k.soort == .brandweer ? .brandweer : k.soort == .ambulance ? .ambulance : .politie, size: 30)
                     }
+                    .annotationTitles(.hidden)
                 }
                 // Traffic from the NDW (closures, roadworks, accidents, breakdowns, jams).
                 if settings.laag(.verkeer) {
-                    ForEach(VerkeerStore.shared.items.filter { $0.route.count >= 2 }) { v in
+                    ForEach(VerkeerStore.shared.items.filter { $0.route.count >= 2 && settings.wegSoortAan($0.soort) }) { v in
                         MapPolyline(coordinates: v.route).stroke(v.soort.kleur, style: StrokeStyle(lineWidth: 5, lineCap: .round, dash: v.soort == .afsluiting ? [8, 6] : []))
                     }
-                    ForEach(VerkeerStore.shared.items) { v in
-                        Annotation(v.titelLokaal, coordinate: v.coordinate, anchor: v.soort.isMarker ? .bottom : .center) { VerkeerIcon(soort: v.soort, size: 32) }
+                    ForEach(VerkeerStore.shared.items.filter { settings.wegSoortAan($0.soort) }) { v in
+                        Annotation(v.titelLokaal, coordinate: v.coordinate, anchor: .center) { VerkeerIcon(soort: v.soort, size: 34) }
                             .annotationTitles(.hidden)
                     }
                 }
                 if settings.laag(.flitsers) {
                     ForEach(VerkeerStore.shared.flitsers) { f in
-                        Annotation("", coordinate: f.coordinate, anchor: .bottom) { FlitserIcon(flitser: f, size: 28) }
+                        Annotation("", coordinate: f.coordinate, anchor: .center) { FlitserIcon(flitser: f, size: 32) }
                             .annotationTitles(.hidden)
                     }
                 }
                 snelwegLaag
+                tvNieuweLagen
                 // Hospitals and helicopter bases.
-                if settings.laag(.ziekenhuizen) {
-                    ForEach(LocatieStore.shared.items) { l in
+                if settings.laag(.ziekenhuizen) || settings.laag(.helibases) {
+                    ForEach(LocatieStore.shared.items.filter { settings.laag($0.isBasis ? .helibases : .ziekenhuizen) }) { l in
                         Annotation(l.naam, coordinate: l.coordinate, anchor: .center) { LocatieIcon(locatie: l, size: 28) }
                             .annotationTitles(.hidden)
                     }
@@ -225,6 +264,37 @@ struct MeldkamerView: View {
                 zicht = ctx.region
             }
             .task(id: settings.laag(.regios)) { if settings.laag(.regios) { await VeiligheidsregioStore.shared.laad() } }
+            .task(id: settings.laag(.knrm) || settings.laag(.bruggen)) {
+                while settings.laag(.knrm) || settings.laag(.bruggen), !Task.isCancelled {
+                    await PostenStore.shared.laad()
+                    await PostenStore.shared.vernieuwBruggen()
+                    try? await Task.sleep(for: .seconds(300))
+                }
+            }
+            .task(id: settings.laag(.natuurbrand)) {
+                guard settings.laag(.natuurbrand) else { return }
+                await VeiligheidsregioStore.shared.laad()
+                while settings.laag(.natuurbrand), !Task.isCancelled {
+                    await NatuurbrandStore.shared.laad(force: true)
+                    try? await Task.sleep(for: .seconds(1800))
+                }
+            }
+            .task(id: settings.laag(.stookwijzer)) {
+                while settings.laag(.stookwijzer), !Task.isCancelled {
+                    await StookwijzerKaartStore.shared.laad(force: true)
+                    try? await Task.sleep(for: .seconds(900))
+                }
+            }
+            .task(id: settings.laag(.bliksem)) {
+                while settings.laag(.bliksem), !Task.isCancelled {
+                    await BliksemStore.shared.laad(force: true)
+                    try? await Task.sleep(for: .seconds(300))
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                // Dynamic legend: only the layers that are on.
+                if tv.legenda { KaartLegenda(groot: true).padding(24).allowsHitTesting(false) }
+            }
             .overlay(alignment: .topTrailing) {
                 // The region in the middle of the map, small in the corner.
                 if settings.laag(.regios), let z = zicht, z.span.latitudeDelta < 0.35,
@@ -353,7 +423,7 @@ struct MeldkamerView: View {
 
     private func latestCard(_ m: Melding) -> some View {
         HStack(spacing: 22) {
-            DienstIcon(dienst: m.dienst, size: 56)
+            DienstIcon(dienst: m.dienst, subdienst: m.subdienst, size: 56)
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 12) {
                     if m.isRecent { LivePill() }
@@ -485,7 +555,7 @@ struct TVMarker: View {
                     .animation(.easeOut(duration: 1.6).repeatForever(autoreverses: false), value: pulse)
                     .onAppear { pulse = true }
             }
-            DienstMarker(dienst: melding.dienst, size: highlighted ? 86 : 58)
+            DienstMarker(dienst: melding.dienst, subdienst: melding.subdienst, size: highlighted ? 86 : 58)
                 .shadow(color: .black.opacity(0.4), radius: 6, y: 4)
                 .animation(.spring(duration: 0.5), value: highlighted)
         }
@@ -532,7 +602,7 @@ struct TVRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 18) {
-            DienstIcon(dienst: melding.dienst, size: 36)
+            DienstIcon(dienst: melding.dienst, subdienst: melding.subdienst, size: 36)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 10) {
                     if melding.isRecent { LivePill() }

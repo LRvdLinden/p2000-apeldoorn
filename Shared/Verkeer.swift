@@ -7,7 +7,7 @@ import CoreLocation
 // OpenStreetMap. The server reads them from the separate A-Alerts verkeer service.
 
 struct VerkeerItem: Decodable, Identifiable, Hashable, Sendable {
-    enum Soort: String, Decodable, Sendable, CaseIterable { case ongeval, afsluiting, file, pech, werk }
+    enum Soort: String, Decodable, Sendable, CaseIterable { case ongeval, afsluiting, file, pech, werk, omleiding, verkeer }
 
     let id: String
     let soort: Soort
@@ -44,7 +44,7 @@ struct VerkeerItem: Decodable, Identifiable, Hashable, Sendable {
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
-        soort = (try? c.decode(Soort.self, forKey: .soort)) ?? .werk
+        soort = (try? c.decode(Soort.self, forKey: .soort)) ?? .verkeer  // unknown kind: the general traffic icon (2.1.1)
         titel = (try? c.decode(String.self, forKey: .titel)) ?? ""
         opmerking = try? c.decodeIfPresent(String.self, forKey: .opmerking)
         bron = try? c.decodeIfPresent(String.self, forKey: .bron)
@@ -129,17 +129,22 @@ extension VerkeerItem.Soort {
         case .file: return L("File")
         case .pech: return L("Pech of obstakel")
         case .werk: return L("Werkzaamheden")
+        case .omleiding: return L("Omleiding")
+        case .verkeer: return L("Verkeer")
         }
     }
+    /// The colour of its round icon (2.1.1): accident, breakdown and closure red, jam orange, roadworks amber, detour blue.
     var kleur: Color {
         switch self {
-        case .ongeval: return Color(hex: 0xE3001B)
-        case .afsluiting: return Color(hex: 0xC4001A)
-        case .file: return Color(hex: 0xB0002E)
-        case .pech: return Color(hex: 0xF08C00)
-        case .werk: return Color(hex: 0xF5B400)
+        case .ongeval, .afsluiting, .pech: return Color(hex: 0xE03B3B)
+        case .file: return Color(hex: 0xE8913A)
+        case .werk: return Color(hex: 0xDC8A2C)
+        case .omleiding: return Color(hex: 0x2F7FF0)
+        case .verkeer: return Color(hex: 0x3A3A3C)
         }
     }
+    /// Name of the round icon in the asset catalog (vector, the same everywhere: map, details, Actueel, layers).
+    var icoon: String { "verkeer_\(rawValue)" }
     var symbool: String {
         switch self {
         case .ongeval: return "car.side.rear.and.collision.and.car.side.front"
@@ -147,6 +152,8 @@ extension VerkeerItem.Soort {
         case .file: return "car.2.fill"
         case .pech: return "exclamationmark"
         case .werk: return "hammer.fill"
+        case .omleiding: return "arrow.turn.up.right"
+        case .verkeer: return "car.fill"
         }
     }
 }
@@ -346,26 +353,34 @@ final class VerkeerStore {
     }
 }
 
-/// Map icon: a pin for a spot (accident, breakdown, speed camera: the point is the place), a round icon for things
-/// along a stretch of road (closure, jam, roadworks: the line on the map shows the stretch). Own drawings, in SharedAssets.
+/// Round traffic icon (2.1.1): a coloured disc with a white rim and a light shadow, the same on the map, in the
+/// details, in Actueel and in the layer screens. Own drawings, vector, in SharedAssets.
 struct VerkeerIcon: View {
     let soort: VerkeerItem.Soort
-    var size: CGFloat = 24
+    var size: CGFloat = 30
 
     var body: some View {
-        Image("verkeer_\(soort.rawValue)").resizable().scaledToFit()
-            .frame(width: size, height: soort.isMarker ? size * 1.25 : size)
-            .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
+        WegIcoon(naam: soort.icoon, size: size)
+    }
+}
+
+/// One of the round road icons by name: verkeer_ongeval … verkeer_omleiding, verkeer_matrix, verkeer_hectometer, verkeer_flitser.
+struct WegIcoon: View {
+    let naam: String
+    var size: CGFloat = 30
+    var body: some View {
+        Image(naam).resizable().scaledToFit()
+            .frame(width: size, height: size)
+            .shadow(color: .black.opacity(0.28), radius: size / 40 * 1.2, y: size / 48)
+            .accessibilityHidden(true)
     }
 }
 
 struct FlitserIcon: View {
     let flitser: Flitser
-    var size: CGFloat = 22
+    var size: CGFloat = 30
     var body: some View {
-        Image("verkeer_flitser").resizable().scaledToFit()
-            .frame(width: size, height: size * 1.25)
-            .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
+        WegIcoon(naam: "verkeer_flitser", size: size)
     }
 }
 

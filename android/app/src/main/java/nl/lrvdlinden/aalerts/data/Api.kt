@@ -151,6 +151,24 @@ object Api {
     /** Tab Nieuws. */
     suspend fun nieuws(soort: String? = null, limit: Int = 60): List<NieuwsItem> =
         nieuwsLijst(getGebied("${base}v1/nieuws?limit=$limit" + (soort?.let { "&soort=$it" } ?: ""), "nieuws"))
+    /**
+     * All news of the last 30 days (the server keeps every kind that long): pages of 100 (its maximum), further with
+     * before = the sort time of the oldest item (a liveblog by its last message), until a page is not full.
+     */
+    suspend fun nieuws30(): List<NieuwsItem> {
+        val alles = mutableListOf<NieuwsItem>()
+        var before: String? = null
+        repeat(10) {
+            val pagina = nieuwsLijst(getGebied("${base}v1/nieuws?limit=100" + (before?.let { "&before=" + enc(it) } ?: ""), "nieuws"))
+            alles += pagina.filter { n -> alles.none { it.id == n.id } }
+            if (pagina.size < 100) return alles
+            val oudste = pagina.minOf { it.laatste }
+            val volgende = oudste.toString()
+            if (volgende == before) return alles
+            before = volgende
+        }
+        return alles
+    }
     suspend fun nieuwsItem(id: String): NieuwsItem? = runCatching { AppJson.decodeFromString<NieuwsItem>(getText("${base}v1/nieuws/${enc(id)}")) }.getOrNull()
 
     suspend fun heliSpoor(id: String, bereik: SpoorBereik): List<HeliSpoorPunt> = runCatching { AppJson.decodeFromString<HeliSpoor>(getText("${base}v1/helikopters/${enc(id)}/spoor?scope=${bereik.key}")).punten }.getOrDefault(emptyList())
@@ -187,6 +205,16 @@ object Api {
     suspend fun content(name: String): ContentPage? = runCatching { AppJson.decodeFromString<ContentPage>(getText("${base}v1/content/$name")) }.getOrNull()
     suspend fun changelog(): List<ChangelogEntry> = runCatching { AppJson.decodeFromString<List<ChangelogEntry>>(getText("${base}v1/changelog")) }.getOrDefault(emptyList())
 
+    /** 2.1.1 layer Posten: stations and bridges in all of the Netherlands; null when the endpoint is not there (yet). */
+    suspend fun posten(): PostenAntwoord? = runCatching { AppJson.decodeFromString<PostenAntwoord>(getText("${base}v1/posten")) }.getOrNull()
+    /** 2.1.1 layer Natuurbrandrisico: the phase per safety region. */
+    suspend fun natuurbrand(): Natuurbrand? = runCatching { AppJson.decodeFromString<Natuurbrand>(getText("${base}v1/natuurbrand")) }.getOrNull()
+    /** 2.1.1 layer Bliksem: discharges of the last half hour in cells of about 2 km. */
+    suspend fun bliksem(): Bliksem? = runCatching { AppJson.decodeFromString<Bliksem>(getText("${base}v1/bliksem")) }.getOrNull()
+    /** 2.1.1 Stookwijzer for a place (query "pc4=…", "plaats=…" or "lat=…&lon=…"); no token needed. */
+    suspend fun stookwijzer(query: String): Stookwijzer? = runCatching { AppJson.decodeFromString<Stookwijzer>(getText("${base}v1/stookwijzer?$query")) }.getOrNull()
+    /** 2.1.1 Stookwijzer map layer: postcode areas in orange and red. */
+    suspend fun stookwijzerKaart(): List<StookVlak>? = runCatching { StookData.parseKaart(getText("${base}v1/stookwijzer/kaart")) }.getOrNull()
     suspend fun radar(): RadarInfo? = runCatching { AppJson.decodeFromString<RadarInfo>(getText("${base}v1/radar")) }.getOrNull()
     /** "Klopt deze melding niet?" – null when sent, otherwise the error text. */
     suspend fun meldingFeedback(guid: String, body: Map<String, Any?>): String? =

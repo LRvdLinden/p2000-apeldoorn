@@ -47,7 +47,17 @@ data class NieuwsItem(
     val extern: Boolean? = null,
     /** The same incident at other regional sources: one item with "Ook bij …". */
     val ook: List<NieuwsOok> = emptyList(),
+    /** 2.1.1: the real photo of the item (112 Nieuws feed photo, politie.nl photo) and its credit; older servers send neither. */
+    @SerialName("bron_foto") val bronFoto: String? = null,
+    @SerialName("bron_foto_credit") val bronFotoCredit: String? = null,
 ) {
+    /**
+     * Photo for the cards in Actueel: for 112 Nieuws (regionaal) the photo of the article itself (bron_foto) when there is
+     * one; everything else (police: bron_foto is a tiny thumbnail or the logo) keeps afbeelding, as in the old list.
+     */
+    val actueelFoto: String? get() = bronFoto?.takeIf { soort == "regionaal" && it.isNotBlank() } ?: afbeelding
+    /** Credit of that photo ("John Stevens"), only with bron_foto. */
+    val actueelFotoCredit: String? get() = if (soort == "regionaal" && !bronFoto.isNullOrBlank()) bronFotoCredit?.takeIf { it.isNotBlank() } else null
     /** All sources of this article (name, url), the leading one first: the source switch in the web view. */
     val bronnen: List<Pair<String, String>> get() = externeUrl?.let { eigen ->
         listOf(bronNaam to eigen) + ook.mapNotNull { o -> o.bronUrl?.let { (o.bronNaam ?: o.bron) to it } }
@@ -141,7 +151,7 @@ object NieuwsStore {
         if (!force && items.isNotEmpty() && System.currentTimeMillis() - geladen < 60_000) return
         loading = items.isEmpty()
         try {
-            items = Api.nieuws()
+            items = Api.nieuws30()
             fout = null
             geladen = System.currentTimeMillis()
         } catch (e: Exception) {

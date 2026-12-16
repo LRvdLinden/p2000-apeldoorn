@@ -30,6 +30,9 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.outlined.Notifications
@@ -94,26 +97,20 @@ private fun PostCijfersBlok(id: String) {
     }
 }
 
-/** The layers per category, as they are listed under "Kaartlagen". */
-private val LAAG_GROEPEN get() = listOf(
-    tr("Meldingen en alerts", "Alerts") to listOf(KaartLaag.MELDINGEN, KaartLaag.WAARSCHUWINGEN, KaartLaag.KNMI, KaartLaag.KNMI_NL),
-    tr("Lucht", "Air") to listOf(KaartLaag.HELIKOPTERS),
-    tr("Verkeer", "Traffic") to listOf(KaartLaag.VERKEER, KaartLaag.VERKEER_NL, KaartLaag.FLITSERS),
-    tr("Posten en ziekenhuizen", "Stations and hospitals") to listOf(KaartLaag.KAZERNES, KaartLaag.ZIEKENHUIZEN),
-    tr("Kaart", "Map") to listOf(KaartLaag.WERKGEBIED, KaartLaag.REGIO, KaartLaag.VEILIGHEIDSREGIOS, KaartLaag.BUIENRADAR),
-)
-
 enum class KaartLaag(val key: String) {
-    MELDINGEN("meldingen"), WAARSCHUWINGEN("waarschuwingen"), KNMI("knmi"), HELIKOPTERS("helikopters"), KAZERNES("kazernes"), ZIEKENHUIZEN("ziekenhuizen"), VERKEER("verkeer"), FLITSERS("flitsers"), WERKGEBIED("werkgebied"), BUIENRADAR("buienradar"), REGIO("regio"), KNMI_NL("knmiNL"), VERKEER_NL("verkeerNL"), VEILIGHEIDSREGIOS("veiligheidsregios");
+    MELDINGEN("meldingen"), WAARSCHUWINGEN("waarschuwingen"), KNMI("knmi"), HELIKOPTERS("helikopters"), KAZERNES("kazernes"), ZIEKENHUIZEN("ziekenhuizen"), VERKEER("verkeer"), FLITSERS("flitsers"), WERKGEBIED("werkgebied"), BUIENRADAR("buienradar"), REGIO("regio"), KNMI_NL("knmiNL"), VERKEER_NL("verkeerNL"), VEILIGHEIDSREGIOS("veiligheidsregios"),
+    /** 2.1.1: new layers (hidden while the server has no data for them). */
+    NATUURBRAND("natuurbrand"), BLIKSEM("bliksem"), STOOKWIJZER("stookwijzer");
     val label get() = when (this) {
-        MELDINGEN -> tr("Meldingen", "Alerts"); WAARSCHUWINGEN -> "NL-Alert & Burgernet"; KNMI -> tr("KNMI-codes", "KNMI codes")
+        MELDINGEN -> tr("Meldingen", "Alerts"); WAARSCHUWINGEN -> "NL-Alert & Burgernet"; KNMI -> tr("KNMI-weer", "KNMI weather")
         HELIKOPTERS -> tr("Luchtvaart (live)", "Aviation (live)"); KAZERNES -> tr("Kazernes en posten (brandweer, ambulance, politie)", "Stations (fire, ambulance, police)")
         ZIEKENHUIZEN -> tr("Ziekenhuizen en vliegbases", "Hospitals and air bases"); WERKGEBIED -> tr("Gemeentegrens", "Municipal border")
         BUIENRADAR -> tr("Buienradar (KNMI)", "Rain radar (KNMI)")
         REGIO -> tr("Grens veiligheidsregio", "Border of the safety region")
         VEILIGHEIDSREGIOS -> tr("Veiligheidsregio's", "Safety regions")
-        VERKEER -> tr("Verkeer (NDW)", "Traffic (NDW)"); FLITSERS -> tr("Flitsers (vast)", "Speed cameras (fixed)")
+        VERKEER -> tr("Verkeer", "Traffic"); FLITSERS -> tr("Flitsers (vast)", "Speed cameras (fixed)")
         KNMI_NL -> tr("Weercodes in heel Nederland", "Weather codes in all of the Netherlands"); VERKEER_NL -> tr("Verkeer in heel Nederland", "Traffic in all of the Netherlands")
+        NATUURBRAND -> tr("Natuurbrandrisico", "Wildfire risk"); BLIKSEM -> tr("Bliksem", "Lightning"); STOOKWIJZER -> tr("Stookwijzer", "Wood burning advice")
     }
 }
 
@@ -123,6 +120,10 @@ fun MapScreen(nav: Nav) {
     val lagen = Settings.kaartLagen
     var selected by remember { mutableStateOf<String?>(nav.kaartFocus?.let { it }) }
     var showLayers by remember { mutableStateOf(false) }
+    var showOpties by remember { mutableStateOf(false) }
+    var showFilter by remember { mutableStateOf(false) }
+    var showLegenda by remember { mutableStateOf(false) }
+    val besturing = remember { KaartBesturing() }
     val periode = Settings.kaartPeriode
     val focus = nav.kaartFocus
     // Filter chips on the map: hidden disciplines and sources (dienst keys, "burgernet", "nlalert").
@@ -154,7 +155,7 @@ fun MapScreen(nav: Nav) {
         }
     }
     // KNMI codes in all of the Netherlands: every 5 minutes while that layer is on.
-    val weerNLAan = KaartLaag.KNMI_NL.key in lagen
+    val weerNLAan = KaartLaag.KNMI.key in lagen && KaartLaag.KNMI_NL.key in lagen
     LaunchedEffect(weerNLAan) {
         while (weerNLAan) { Store.refreshWeerNL(); delay(300_000) }
     }
@@ -170,8 +171,6 @@ fun MapScreen(nav: Nav) {
     val vliegend = heliLijst + luchtLijst
     // Always loaded: the Lifeliner and Zulu chips show even when the helicopter layer is off.
     // The border of the safety region is asked once, when its layer is switched on.
-    val regioAan = KaartLaag.REGIO.key in Settings.kaartLagen
-    LaunchedEffect(regioAan) { if (regioAan) Store.laadRegio() }
     val regiosAan = KaartLaag.VEILIGHEIDSREGIOS.key in Settings.kaartLagen
     LaunchedEffect(regiosAan) { if (regiosAan) Store.laadVeiligheidsregios() }
     LaunchedEffect(Unit) {
@@ -200,6 +199,34 @@ fun MapScreen(nav: Nav) {
         radar = null
         while (KaartLaag.BUIENRADAR.key in Settings.kaartLagen) { radar = Api.radar(); delay(60_000) }
     }
+    // Time bar of Neerslagradar: a frame of the past hour or the forecast (null = the newest picture), and playing.
+    var radarFrame by remember { mutableStateOf<Int?>(null) }
+    var radarSpeelt by remember { mutableStateOf(false) }
+    // The time bar follows the radar frames; with only Bliksem on, the last half hour in steps of 5 minutes.
+    val radarFrames = run {
+        val r = if (KaartLaag.BUIENRADAR.key in lagen) radar?.frames.orEmpty().filter { !it.tiles.isNullOrBlank() } else emptyList()
+        if (r.isNotEmpty()) r
+        else if (KaartLaag.BLIKSEM.key in lagen) parseInstant(KaartData.bliksem?.tot)?.let { tot -> (6 downTo 0).map { RadarFrame(at = tot.minusSeconds(it * 300L).toString()) } } ?: emptyList()
+        else emptyList()
+    }
+    val tijdbalkMoment = radarFrame?.let { radarFrames.getOrNull(it)?.atInstant }
+    LaunchedEffect(radarSpeelt, radarFrames.size) {
+        while (radarSpeelt && radarFrames.isNotEmpty()) {
+            delay(700)
+            radarFrame = ((radarFrame ?: -1) + 1).let { if (it >= radarFrames.size) 0 else it }
+        }
+    }
+    // 2.1.1 Posten (stations and bridges, all of the Netherlands), Natuurbrandrisico (hourly) and Bliksem (every 5 minutes).
+    val postenAan = Settings.postSoorten.isNotEmpty()
+    LaunchedEffect(postenAan) { while (postenAan) { KaartData.laadPosten(); delay(300_000) } }
+    LaunchedEffect(Unit) { KaartData.laadNatuurbrand(); KaartData.laadBliksem() }
+    val natuurbrandAan = KaartLaag.NATUURBRAND.key in lagen && KaartData.natuurbrand != null
+    LaunchedEffect(natuurbrandAan) { if (natuurbrandAan) Store.laadVeiligheidsregios(); while (natuurbrandAan) { delay(3_600_000); KaartData.laadNatuurbrand() } }
+    // Stookwijzer: the postcode areas in orange and red, every 30 minutes while the layer is on.
+    val stookAan = KaartLaag.STOOKWIJZER.key in lagen
+    LaunchedEffect(stookAan) { while (stookAan) { StookData.laadVlakken(); StookData.laadHier(); delay(1_800_000) } }
+    val bliksemAan = KaartLaag.BLIKSEM.key in lagen && KaartData.bliksem != null
+    LaunchedEffect(bliksemAan) { while (bliksemAan) { delay(300_000); KaartData.laadBliksem() } }
     // Long press on the map: make a helicopter zone or plan a route there.
     var langGedrukt by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -245,9 +272,11 @@ fun MapScreen(nav: Nav) {
         }
     }
 
-    val cutoff = System.currentTimeMillis() - periode * 3600_000L
-    val meldingen = remember(Store.meldingen, periode, Settings.diensten, Settings.plaatsen, Settings.prioriteiten, Settings.radiusEnabled, nl.lrvdlinden.aalerts.data.Landelijk.effectief) {
-        Store.meldingen.filter { it.millis >= cutoff && it.hasCoordinate && it.hasStreet && Settings.matchesList(it) }
+    // Period of "Filter kaart": hours back, or -1 today, -2 yesterday.
+    val (cutoff, totMs) = kaartVenster(periode)
+    val meldingen = remember(Store.meldingen, periode, Settings.diensten, Settings.plaatsen, Settings.prioriteiten, Settings.radiusEnabled, nl.lrvdlinden.aalerts.data.Landelijk.effectief,
+        Settings.kaartDienstenUit, Settings.kaartPrioriteit) {
+        Store.meldingen.filter { it.millis >= cutoff && it.millis <= totMs && it.hasCoordinate && it.hasStreet && Settings.matchesList(it) && kaartFilterOk(it) }
     }.filter { it.soort.key !in verborgen }
     // Nationwide (access per device): the same area, regions and Mijn buurt radius as the list.
     val warns = Store.waarschuwingen.filter { (it.startAt.toEpochMilli() >= cutoff || it.isActief) && (!Landelijk.actief || Settings.matchesList(it)) }
@@ -258,18 +287,54 @@ fun MapScreen(nav: Nav) {
     if (regiosAan) Store.veiligheidsregios.filter { "${it.nr}" !in Settings.regiosUit }.forEach { r ->
         areas += MapArea("vr:${r.nr}", r.vlakken, r.argb, 0.0, width = 2.0)
     }
-    // The border of the safety region (CBS, via PDOK): a solid teal line, hardly any fill.
-    if (KaartLaag.REGIO.key in lagen && Store.regio.isNotEmpty()) areas += MapArea("regio", Store.regio, 0xFF0F766E, 0.0, width = 2.5)
-    if (KaartLaag.KNMI_NL.key in lagen) Store.weerNL.forEach { g ->
+    if (weerNLAan) Store.weerNL.forEach { g ->
         areas += MapArea("nl:${g.id}", g.gebied ?: emptyList(), Waarschuwing.codeColor(g.niveau).toArgb().toLong(), if (g.status == "verwacht") 0.08 else 0.16, dashed = g.status == "verwacht", width = 1.5)
     }
     if (KaartLaag.KNMI.key in lagen) warns.filter { it.bron == "knmi" && !it.isBeeindigd }.forEach { areas += MapArea(it.id, it.gebied ?: emptyList(), it.color.toArgb().toLong(), 0.18) }
     val puntWaarschuwingen = mutableListOf<Waarschuwing>()
-    if (KaartLaag.WAARSCHUWINGEN.key in lagen) warns.filter { it.bron != "knmi" && it.bron !in verborgen }.forEach { w ->
+    if (KaartLaag.WAARSCHUWINGEN.key in lagen) warns.filter { it.bron != "knmi" && it.bron !in verborgen && kaartBronAan(it.bron) }.forEach { w ->
         if (w.bron == "nlalert") areas += MapArea(w.id, w.gebied ?: emptyList(), w.color.toArgb().toLong(), if (w.isBeeindigd) 0.06 else 0.2)
         if (w.hasCoordinate) puntWaarschuwingen += w
     }
-    if (KaartLaag.KAZERNES.key in lagen) Werkgebied.kazernes.forEach { k -> k.dienst.icon?.let { points += MapPoint("k:${k.id}", k.lat, k.lon, it, if (selected == "k:${k.id}") 30 else 24, anchorBottom = false, kazerne = k.dienst.color.toArgb().toLong()) } }
+    // Posten: stations when zoomed in far enough (zoom 10+), helicopter bases always; our service icon in white on its colour.
+    val postZoom = (kijkvak?.get(0) ?: 0.0) >= 10.0
+    val postLijst = KaartData.posten
+    Settings.postSoorten.forEach { soort ->
+        when {
+            soort == "helikopter" -> Store.locaties.filter { it.isBasis }.forEach { l ->
+                points += MapPoint("l:${l.id}", l.lat, l.lon, PostSoort.icoon("helikopter"), if (selected == "l:${l.id}") 36 else 30, anchorBottom = false)
+            }
+            !postZoom -> {}
+            postLijst != null -> postLijst.filter { it.soort == soort }.forEach { p ->
+                points += MapPoint("p:${p.id}", p.lat, p.lon, PostSoort.icoon(soort), if (selected == "p:${p.id}") 30 else 24, anchorBottom = false,
+                    tegel = PostSoort.tegelKleur(soort), stip = soort == "bruggen" && p.open == true)
+            }
+            // Without /v1/posten: the stations of our own region, as before.
+            soort in setOf("brandweer", "ambulance", "politie") -> Werkgebied.kazernes.filter { it.dienst.key == soort }.forEach { k ->
+                points += MapPoint("k:${k.id}", k.lat, k.lon, PostSoort.icoon(soort), if (selected == "k:${k.id}") 30 else 24, anchorBottom = false, tegel = PostSoort.tegelKleur(soort))
+            }
+        }
+    }
+    // Natuurbrandrisico: a phase label per safety region; regions in phase 2 and 3 coloured in.
+    if (natuurbrandAan) KaartData.natuurbrand?.regios?.forEach { nb ->
+        val r = Store.veiligheidsregios.firstOrNull { it.nr == nb.nr }
+        if (r != null && nb.fase >= 2) areas += MapArea("nbv:${nb.nr}", r.vlakken, Natuurbrand.kleurArgb(nb.fase), 0.28, width = 1.5)
+        val la = r?.lat ?: r?.vlakken?.flatten()?.map { it[1] }?.average(); val lo = r?.lon ?: r?.vlakken?.flatten()?.map { it[0] }?.average()
+        if (la != null && lo != null && !la.isNaN()) points += MapPoint("nb:${nb.nr}", la, lo, 0, 0, anchorBottom = false, badge = tr("Fase ${nb.fase}", "Phase ${nb.fase}"), badgeKleur = Natuurbrand.kleurArgb(nb.fase))
+    }
+    // Stookwijzer: postcode areas light and transparent in the colour of the code (yellow is not drawn).
+    if (stookAan) StookData.vlakken?.filter { it.code != "geel" }?.forEach { v -> areas += MapArea("sw:${v.pc4}", v.rings, Stookwijzer.kleurArgb(v.code), 0.22, width = 0.8) }
+    // Bliksem: squares of about 2 by 2 km, red (newest) to yellow (30 minutes earlier).
+    if (bliksemAan) KaartData.bliksem?.let { bl ->
+        val half = bl.celKm / 2
+        val tot = parseInstant(bl.tot)
+        // With the time bar on an earlier moment: only what had happened by then.
+        bl.cellen.filter { c -> tijdbalkMoment == null || tot == null || !tot.minusSeconds(c.min * 60L).isAfter(tijdbalkMoment) }.sortedByDescending { it.min }.forEachIndexed { i, c ->
+            val dLat = half / 111.0; val dLon = half / (111.0 * Math.cos(Math.toRadians(c.lat)))
+            areas += MapArea("bl:$i", listOf(listOf(listOf(c.lon - dLon, c.lat - dLat), listOf(c.lon + dLon, c.lat - dLat), listOf(c.lon + dLon, c.lat + dLat), listOf(c.lon - dLon, c.lat + dLat), listOf(c.lon - dLon, c.lat - dLat))),
+                Bliksem.kleur(c.min), 0.8, width = 0.0)
+        }
+    }
     // Several alerts (and NL-Alert, Burgernet, VNOG … within 40 m) on one spot: a ring in the colours of the services
     // with the number; a tap fans them out around the spot with the app's own markers (like the iPhone app).
     val zichtbareMeldingen = if (KaartLaag.MELDINGEN.key in lagen) meldingen else emptyList()
@@ -281,19 +346,20 @@ fun MapScreen(nav: Nav) {
         if (k != null) bijAdres.getOrPut(k) { mutableListOf() } += w else losseWaarschuwingen += w
     }
     losseWaarschuwingen.forEach { w -> points += MapPoint("w:${w.id}", w.lat!!, w.lon!!, rondIcoon(w.bron), if (selected == "w:${w.id}") ROND + 8 else ROND, anchorBottom = false, dim = w.isBeeindigd, spaak = w.color.toArgb().toLong()) }
-    val groepen = adressen.filter { (k, l) -> l.size + (bijAdres[k]?.size ?: 0) > 1 }
+    // Kaartopties "Meldingen samenvoegen per adres" off: every alert on its own.
+    val groepen = if (!Settings.kaartSamenvoegen) emptyMap() else adressen.filter { (k, l) -> l.size + (bijAdres[k]?.size ?: 0) > 1 }
     fun ringVan(k: String): List<Pair<Long, Int>> =
         Dienst.entries.mapNotNull { d -> adressen[k].orEmpty().count { it.soort == d }.takeIf { it > 0 }?.let { d.color.toArgb().toLong() to it } } +
             bijAdres[k].orEmpty().groupBy { it.bron }.toSortedMap().map { (_, ws) -> ws[0].color.toArgb().toLong() to ws.size }
     var openGroep by remember { mutableStateOf<String?>(null) }
     fun rondVan(k: String) = rondIcoon(k)
     val openK = openGroep?.takeIf { it in groepen }
-    adressen.filter { it.key !in groepen }.values.flatten().sortedBy { it.millis }.forEach { m -> points += MapPoint(m.guid, m.lat!!, m.lon!!, rondIcoon(m.soort.key), if (m.guid == selected) ROND + 10 else ROND, anchorBottom = false, dim = m.guid in Settings.gelezen && m.guid != selected, spaak = m.soort.color.toArgb().toLong()) }
+    adressen.filter { it.key !in groepen }.values.flatten().sortedBy { it.millis }.forEach { m -> points += MapPoint(m.guid, m.lat!!, m.lon!!, rondIcoon(m.icoonKey), if (m.guid == selected) ROND + 10 else ROND, anchorBottom = false, dim = m.guid in Settings.gelezen && m.guid != selected, spaak = m.soort.color.toArgb().toLong()) }
     groepen.filter { it.key != openK }.forEach { (k, l) ->
         points += MapPoint("a:$k", l[0].lat!!, l[0].lon!!, 0, 42, anchorBottom = false, count = l.size + (bijAdres[k]?.size ?: 0), ring = ringVan(k))
     }
     val spider = openK?.let { k -> groepen[k]?.let { l ->
-        val items = (l.map { m -> m.millis to MapPoint(m.guid, 0.0, 0.0, rondVan(m.soort.key), if (m.guid == selected) 40 else 30,
+        val items = (l.map { m -> m.millis to MapPoint(m.guid, 0.0, 0.0, rondVan(m.icoonKey), if (m.guid == selected) 40 else 30,
                 dim = m.guid in Settings.gelezen && m.guid != selected, spaak = m.soort.color.toArgb().toLong()) } +
             bijAdres[k].orEmpty().map { w -> w.startAt.toEpochMilli() to MapPoint("w:${w.id}", 0.0, 0.0, rondVan(w.bron), if (selected == "w:${w.id}") 40 else 30,
                 spaak = w.color.toArgb().toLong()) })
@@ -301,23 +367,25 @@ fun MapScreen(nav: Nav) {
         Spider(k, l[0].lat!!, l[0].lon!!, items, ringVan(k))
     } }
     val lines = mutableListOf<MapLine>()
+    // Mijn buurt (as iOS): the radius as a dashed edge only, without a fill.
+    if (Settings.radiusActive) Settings.radiusCenter?.let { c -> lines += MapLine("buurt", circle(c.first, c.second, Settings.radiusKm).map { it[1] to it[0] }, 0xFFCF0A1E, dashed = true, width = 2.5) }
     // Traffic from the NDW: the route as a line (closure dashed), every item as an icon; fixed speed cameras.
     val vk = Store.verkeer
-    if (KaartLaag.VERKEER.key in lagen) vk?.items?.forEach { v ->
+    if (KaartLaag.VERKEER.key in lagen) vk?.items?.filter { v -> (if (v.soort == "obstakel") "pech" else v.soort) !in Settings.wegSoortenUit }?.forEach { v ->
         val r = v.route
         if (r.size >= 2) lines += MapLine("vl:${v.id}", r, v.kleur.toArgb().toLong(), dashed = v.soort == "afsluiting", width = if (v.soort == "file") 6.0 else 4.0)
         // Accident and breakdown: a pin on the spot; closure, jam and roadworks: round on the stretch.
-        points += MapPoint("v:${v.id}", v.lat, v.lon, v.icon, if (selected == "v:${v.id}") 32 else 26, anchorBottom = v.isMarker)
+        points += MapPoint("v:${v.id}", v.lat, v.lon, v.icon, if (selected == "v:${v.id}") 36 else 30, anchorBottom = false)
     }
     if (KaartLaag.FLITSERS.key in lagen) vk?.flitsers?.forEach { f ->
-        points += MapPoint("f:${f.id}", f.lat, f.lon, R.drawable.verkeer_flitser, if (selected == "f:${f.id}") 30 else 24, anchorBottom = true)
+        points += MapPoint("f:${f.id}", f.lat, f.lon, R.drawable.weg_flitser, if (selected == "f:${f.id}") 34 else 28, anchorBottom = false)
     }
-    if (KaartLaag.ZIEKENHUIZEN.key in lagen) Store.locaties.forEach { l ->
+    if (KaartLaag.ZIEKENHUIZEN.key in lagen) Store.locaties.filter { !it.isBasis }.forEach { l ->
         points += MapPoint("l:${l.id}", l.lat, l.lon, l.icon, if (selected == "l:${l.id}") 30 else 22, anchorBottom = false)
     }
     if (KaartLaag.HELIKOPTERS.key in lagen) vliegend.forEach { h ->
         val (la, lo) = h.geschat(nu)
-        points += MapPoint("h:${h.id}", la, lo, h.afbeelding, Settings.heliBreedte, label = h.naam.takeIf { h.id == selHeli }, flip = h.vliegtWest, anchorBottom = false)
+        points += MapPoint("h:${h.id}", la, lo, h.afbeelding, Settings.heliBreedte, label = (if (h.lifelinerNaam != null) h.lifelinerNaam else h.naam.takeIf { h.id == selHeli }), flip = h.vliegtWest, anchorBottom = false)
         val spoor = if (h.id == selHeli && selSpoor.isNotEmpty()) selSpoor else sporen[h.id].orEmpty()
         val afspelen = h.id == selHeli && afspeelPunt != null
         if (spoor.isNotEmpty()) lines += MapLine("spoor:${h.id}", spoor.lijn() + listOfNotNull((la to lo).takeIf { !afspelen }),
@@ -340,40 +408,67 @@ fun MapScreen(nav: Nav) {
         heliFit != null -> heliFit!!
         focusHeli != null -> MapCamera(focusHeli.lat, focusHeli.lon, 12.5, key = "${focusHeli.id}${focusHeli.gezien}")
         focusMelding?.hasCoordinate == true -> MapCamera(focusMelding.lat!!, focusMelding.lon!!, 15.0, key = focus)
+        // Traffic from Actueel: on the spot (the route in view when there is one).
+        focus?.startsWith("v:") == true && nav.verkeerFocus?.id == focus.removePrefix("v:") -> nav.verkeerFocus!!.let { v ->
+            MapCamera(v.lat, v.lon, 14.0, fit = v.route.takeIf { it.size >= 2 } ?: emptyList(), key = focus) }
         else -> APELDOORN
     }
 
     Box(Modifier.fillMaxSize()) {
         AMap(Modifier.fillMaxSize(), points = points, areas = areas, lines = lines, camera = camera, spider = spider,
+            kaartType = Settings.kaartType, gebouwen3D = Settings.kaartGebouwen3D, besturing = besturing,
             onPointClick = { id ->
                 when {
                     id.startsWith("sluit:") -> { openGroep = null; selected = null }
                     id.startsWith("a:") -> { openGroep = id.removePrefix("a:"); selected = null }
                     else -> { selected = id; wegKeuze = null }
                 }
-            }, onMapClick = { selected = null; wegKeuze = null; heliFit = null; if (nav.kaartFocus?.startsWith("h:") == true) nav.kaartFocus = null },
+            }, onMapClick = { selected = null; wegKeuze = null; heliFit = null; if (nav.kaartFocus?.startsWith("h:") == true || nav.kaartFocus?.startsWith("v:") == true) nav.kaartFocus = null },
             onLongPress = { la, lo -> langGedrukt = la to lo },
-            weg = wegBeeld, onWegClick = { selected = null; wegKeuze = it },
+            onAreaClick = { id -> if (id.startsWith("sw:")) { selected = id; wegKeuze = null; true } else false },
+            weg = wegBeeld?.let { b -> b.copy(matrix = if ("matrix" in Settings.wegBeeldUit) emptyList() else b.matrix, tekstborden = if ("matrix" in Settings.wegBeeldUit) emptyList() else b.tekstborden,
+                palen = if ("hectometer" in Settings.wegBeeldUit) emptyList() else b.palen) }, onWegClick = { selected = null; wegKeuze = it },
             onViewport = { z, w, so, e, n -> kijkvak = listOf(z, w, so, e, n) },
-            radarTiles = radar?.takeIf { it.beschikbaar && KaartLaag.BUIENRADAR.key in lagen }?.tiles)
+            radarTiles = radar?.takeIf { it.beschikbaar && KaartLaag.BUIENRADAR.key in lagen }?.let { r -> radarFrame?.let { radarFrames.getOrNull(it)?.tiles } ?: r.tiles }?.takeIf { it.isNotBlank() })
 
-        // Period and layers
-        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 8.dp)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(listOf(1, 6, 24, 72)) { u ->
-                        FilterChip(selected = periode == u, onClick = { Settings.kaartPeriode = u },
-                            label = { Text(if (u < 24) "$u " + tr("uur", "h") else "${u / 24} " + tr(if (u == 24) "dag" else "dagen", if (u == 24) "day" else "days"), fontSize = 12.sp) },
-                            colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surface, selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary))
+        // 2.1.1: floating buttons. Top left "Live"; left Lagen (long press: Kaartopties) and Legenda; in the middle the filter
+        // pill with the chips below it; right Mijn locatie, 3D/2D and the compass.
+        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 6.dp)) {
+            val live = Store.error == null && Store.lastUpdated != null
+            Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp, modifier = Modifier.padding(start = 12.dp)) {
+                Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(if (live) Color(0xFF34C759) else Color.Gray))
+                    Spacer(Modifier.width(6.dp)); Text(if (live) "Live" else "Offline", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            // One row (as iOS): Lagen and Legenda, the filter pill (shortened with "…"), then Mijn locatie and 3D/2D.
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                KaartKnop(tr("Kaartlagen", "Map layers"), onLong = { showOpties = true }, onClick = { showLayers = true }) { Icon(Icons.Outlined.Layers, null, tint = Color(0xFFB3261E)) }
+                KaartKnop(tr("Legenda", "Legend"), onClick = { showLegenda = !showLegenda }) { Icon(Icons.AutoMirrored.Filled.List, null, tint = Color(0xFFB3261E)) }
+                Surface(shape = RoundedCornerShape(23.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp, modifier = Modifier.weight(1f, fill = false).height(46.dp).clickable { showFilter = true }) {
+                    Row(Modifier.padding(start = 6.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.ArrowDropDown, null, tint = Color(0xFFB3261E))
+                        Text(kaartFilterTekst(periode), color = Color(0xFFB3261E), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 }
-                Spacer(Modifier.width(8.dp))
-                SmallFloatingActionButton(onClick = { showLayers = true }, containerColor = MaterialTheme.colorScheme.surface) { Icon(Icons.Outlined.Layers, tr("Kaartlagen", "Map layers")) }
+                KaartKnop(tr("Mijn locatie", "My location"), onClick = {
+                    updateLocation(ctx)
+                    if (Settings.currentLat != 0.0) besturing.naar(Settings.currentLat, Settings.currentLon, 14.0)
+                }) { Icon(Icons.Filled.Navigation, null, tint = Color(0xFFB3261E), modifier = Modifier.graphicsLayer { rotationZ = 45f }) }
+                val drieD = besturing.kanteling > 5
+                KaartKnop(if (drieD) "2D" else "3D", onClick = { besturing.kantel(!drieD) }) { Text(if (drieD) "2D" else "3D", color = Color(0xFFB3261E), fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+            }
+            // Compass only when the map is turned (or tilted): tap = north up.
+            if (Math.abs(besturing.richting) > 1 || besturing.kanteling > 5) Box(Modifier.fillMaxWidth().padding(end = 12.dp), contentAlignment = Alignment.CenterEnd) {
+                KaartKnop(tr("Noord boven", "North up"), onClick = { besturing.noord() }) {
+                    Text("N", fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.graphicsLayer { rotationZ = -besturing.richting.toFloat() })
+                }
             }
             // Filter chips: disciplines, Burgernet and NL-Alert (always), Lifeliner and Zulu (when in the list).
             // The same alerts as on the map (with a street and through the same filter), so the number on a pill is what
             // you can find on the map; a switched-off service keeps its pill so it can be switched on again.
-            val alleMeldingen = Store.meldingen.filter { it.millis >= cutoff && it.hasCoordinate && it.hasStreet && Settings.matchesList(it) }
+            val alleMeldingen = Store.meldingen.filter { it.millis >= cutoff && it.millis <= totMs && it.hasCoordinate && it.hasStreet && Settings.matchesList(it) && kaartFilterOk(it) }
             val aantalBron = { b: String -> Store.waarschuwingen.count { it.bron == b && (it.startAt.toEpochMilli() >= cutoff || it.isActief) } }
             // Lifeliner, Zulu and the foreign trauma helicopters (these come with the layer "Defensie en overheid").
             val heliGroepen = listOf("trauma" to "Lifeliner", "politie" to "Zulu", "buitenland" to tr("Buitenlandse traumaheli", "Foreign air ambulance")).mapNotNull { (soort, naam) ->
@@ -428,14 +523,18 @@ fun MapScreen(nav: Nav) {
                 }
             }
         }
+        if (showLegenda) Box(Modifier.statusBarsPadding().padding(start = 12.dp, top = 140.dp)) { KaartLegenda { showLegenda = false } }
 
         // Layer Veiligheidsregio's, zoomed in far enough: the region of the middle of the map as a pill (no labels on the map).
         val midden = kijkvak?.takeIf { it[0] >= 10.0 }?.let { (it[2] + it[4]) / 2 to (it[1] + it[3]) / 2 }
-        val regioHier = remember(midden, regiosAan, Store.veiligheidsregios, Settings.regiosUit) {
-            if (!regiosAan || midden == null) null
+        val tijdbalkAan = radarFrames.isNotEmpty()
+        LaunchedEffect(tijdbalkAan) { if (tijdbalkAan) Store.laadVeiligheidsregios() }
+        val regioHier = remember(midden, regiosAan, tijdbalkAan, Store.veiligheidsregios, Settings.regiosUit) {
+            if ((!regiosAan && !tijdbalkAan) || midden == null) null
+            else if (tijdbalkAan) Store.veiligheidsregios.firstOrNull { it.bevat(midden.first, midden.second) }
             else Store.veiligheidsregios.firstOrNull { "${it.nr}" !in Settings.regiosUit && it.bevat(midden.first, midden.second) }
         }
-        if (regioHier != null && selected == null) Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp,
+        if (regioHier != null && selected == null && !tijdbalkAan) Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 64.dp)) {
             Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(9.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(regioHier.argb)))
@@ -450,7 +549,16 @@ fun MapScreen(nav: Nav) {
         Box(Modifier.align(Alignment.BottomCenter).padding(12.dp)) {
             when {
                 sel == null && wk != null && wegBeeld != null -> WegInfoKaart(wk) { wegKeuze = null }
-                sel == null -> {
+                sel == null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (radarFrames.isNotEmpty() && regioHier != null) Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp, modifier = Modifier.align(Alignment.End)) {
+                        Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(9.dp).clip(CircleShape).background(Color(0xFF34C759)))
+                            Spacer(Modifier.width(6.dp))
+                            Text(tr("Regio ", "Region ") + regioHier.kortNaam, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    if (radarFrames.isNotEmpty()) RadarTijdbalk(radarFrames, radarFrame, radarSpeelt,
+                        onKies = { radarSpeelt = false; radarFrame = it }, onSpeel = { radarSpeelt = !radarSpeelt }, onLive = { radarSpeelt = false; radarFrame = null })
                     // Travel times on the A1 and A50 (traffic layer on): one chip per direction, tap for the list.
                     val rt = Reistijd.gesorteerd(Store.verkeer?.reistijden.orEmpty())
                     if (KaartLaag.VERKEER.key in lagen && rt.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -491,11 +599,11 @@ fun MapScreen(nav: Nav) {
                             onSpeel = { if (afspeel == null || afspeel!! >= 1f) afspeel = 0f; speelt = true }, onPauze = { speelt = false },
                             onZoek = { speelt = false; afspeel = it }, onSnelheid = { snelheid = it }, onStop = { speelt = false; afspeel = null })) { selected = null }
                 }
-                sel.startsWith("v:") -> Store.verkeer?.items?.firstOrNull { it.id == sel.removePrefix("v:") }?.let { v ->
+                sel.startsWith("v:") -> (Store.verkeer?.items?.firstOrNull { it.id == sel.removePrefix("v:") } ?: nav.verkeerFocus?.takeIf { it.id == sel.removePrefix("v:") })?.let { v ->
                     PreviewCard(onClose = { selected = null }) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Image(painterResource(v.icon), null, Modifier.size(36.dp, if (v.isMarker) 45.dp else 36.dp))
+                                Image(painterResource(v.icon), null, Modifier.size(40.dp))
                                 Spacer(Modifier.width(10.dp))
                                 Column {
                                     Text(v.soortLabel.uppercase(), color = v.kleur, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -516,7 +624,7 @@ fun MapScreen(nav: Nav) {
                     PreviewCard(onClose = { selected = null }) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Image(painterResource(R.drawable.verkeer_flitser), null, Modifier.size(36.dp, 45.dp))
+                                Image(painterResource(R.drawable.weg_flitser), null, Modifier.size(40.dp))
                                 Spacer(Modifier.width(10.dp))
                                 Text(if (f.isTraject) tr("Trajectcontrole", "Average speed check") else tr("Flitser", "Speed camera"), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                             }
@@ -533,17 +641,36 @@ fun MapScreen(nav: Nav) {
                                 Column { Text(l.naam, fontWeight = FontWeight.SemiBold); Text(listOfNotNull(l.soortLabel, l.plaats).joinToString(" · "), color = Muted, fontSize = 12.sp) }
                             }
                             Store.helikopters.filter { it.voorspelling?.id == l.id }.forEach { h ->
-                                Text(tr("${h.naam} is waarschijnlijk onderweg hierheen", "${h.naam} is probably on its way here") + (h.voorspelling?.etaMin?.let { " · ± $it min" } ?: ""), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                Text(tr("${h.kaartNaam} is waarschijnlijk onderweg hierheen", "${h.kaartNaam} is probably on its way here") + (h.voorspelling?.etaMin?.let { " · ± $it min" } ?: ""), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                             }
                         }
                     }
                 }
                 sel.startsWith("w:") -> Store.waarschuwing(sel.removePrefix("w:"))?.let { w -> PreviewCard(onClose = { selected = null }) { WaarschuwingRow(w) { nav.waarschuwing(w.id) } } }
+                sel.startsWith("p:") -> KaartData.posten?.firstOrNull { it.id == sel.removePrefix("p:") }?.let { p ->
+                    PreviewCard(onClose = { selected = null }) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                PostIcoon(p.soort, 36.dp, open = p.soort == "bruggen" && p.open == true); Spacer(Modifier.width(10.dp))
+                                Column { Text(p.naam, fontWeight = FontWeight.SemiBold); Text(listOfNotNull(PostSoort.naam(p.soort), p.plaats).joinToString(" · "), color = Muted, fontSize = 12.sp) }
+                            }
+                            if (p.soort == "bruggen") Text(when (p.open) {
+                                true -> tr("Open", "Open") + (parseInstant(p.sinds)?.let { tr(" sinds ", " since ") + Fmt.time(it) } ?: "")
+                                false -> tr("Dicht", "Closed")
+                                null -> tr("Of de brug open is, is niet bekend.", "Whether the bridge is open is not known.")
+                            }, fontWeight = FontWeight.SemiBold, color = if (p.open == true) Color(0xFFE5383B) else MaterialTheme.colorScheme.onSurface)
+                            if (p.stats) PostCijfersBlok(p.id)
+                        }
+                    }
+                }
+                // Natuurbrandrisico: its own bottom sheet (below).
+                sel.startsWith("nb:") -> {}
+                sel.startsWith("sw:") -> {}
                 sel.startsWith("k:") -> Werkgebied.kazernes.firstOrNull { it.id == sel.removePrefix("k:") }?.let { k ->
                     PreviewCard(onClose = { selected = null }) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                KazerneIcon(k.dienst, 36.dp); Spacer(Modifier.width(10.dp))
+                                PostIcoon(k.dienst.key, 36.dp); Spacer(Modifier.width(10.dp))
                                 Column { Text(k.naam, fontWeight = FontWeight.SemiBold); Text(k.plaats ?: "", color = Muted, fontSize = 12.sp) }
                             }
                             PostCijfersBlok(k.id)
@@ -585,38 +712,77 @@ fun MapScreen(nav: Nav) {
             },
             confirmButton = {}, dismissButton = { TextButton(onClick = { langGedrukt = null }) { Text(tr("Annuleer", "Cancel")) } })
     }
+    // Natuurbrandrisico: tap a phase label → region, phase, explanation, what you can do, updated, link.
+    KaartData.natuurbrand?.let { nbData -> nbData.regios.firstOrNull { "nb:${it.nr}" == selected }?.let { nb ->
+        ModalBottomSheet(onDismissRequest = { selected = null }, containerColor = MaterialTheme.colorScheme.surface) { NatuurbrandDetail(nb, nbData) }
+    } }
+    // Stookwijzer: tap a postcode area → the advice there.
+    selected?.takeIf { it.startsWith("sw:") }?.let { id ->
+        ModalBottomSheet(onDismissRequest = { selected = null }, containerColor = MaterialTheme.colorScheme.surface) { StookwijzerVel(id.removePrefix("sw:")) }
+    }
     if (showLayers) ModalBottomSheet(onDismissRequest = { showLayers = false }, containerColor = MaterialTheme.colorScheme.background) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(tr("Kaartlagen", "Map layers"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            LAAG_GROEPEN.forEach { (titel, lagen) ->
-                Text(titel.uppercase(), color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
-                lagen.forEach { l ->
-                    SwitchRow(l.label, checked = l.key in Settings.kaartLagen) { Settings.kaartLagen = Settings.kaartLagen.toggle(l.key) }
-                }
+        KaartlagenBlad(nav, radar) { showLayers = false }
+    }
+    if (showOpties) ModalBottomSheet(onDismissRequest = { showOpties = false }, containerColor = MaterialTheme.colorScheme.background) {
+        KaartOpties(onRegio = { showOpties = false; besturing.naar(APELDOORN.lat, APELDOORN.lon, APELDOORN.zoom) }, onLagen = { showOpties = false; showLayers = true })
+    }
+    if (showFilter) ModalBottomSheet(onDismissRequest = { showFilter = false }, containerColor = MaterialTheme.colorScheme.background) {
+        FilterKaart(aantal = meldingen.size, onKlaar = { showFilter = false })
+    }
+}
+
+/** Time bar of Neerslagradar and Bliksem: play, slider, the time and "Live" (the past hour plus the forecast when there is one). */
+@Composable
+private fun RadarTijdbalk(frames: List<RadarFrame>, gekozen: Int?, speelt: Boolean, onKies: (Int) -> Unit, onSpeel: () -> Unit, onLive: () -> Unit) {
+    val nu = frames.indexOfLast { !it.verwachting }.coerceAtLeast(0)
+    val i = gekozen ?: nu
+    val f = frames.getOrNull(i)
+    val rood = Color(0xFFB3261E)
+    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface, shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)) {
+        Row(Modifier.padding(start = 4.dp, end = 16.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onSpeel) { Icon(if (speelt) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (speelt) tr("Pauze", "Pause") else tr("Afspelen", "Play"), tint = rood) }
+            Slider(value = i.toFloat(), onValueChange = { onKies(it.toInt().coerceIn(0, frames.size - 1)) }, valueRange = 0f..(frames.size - 1).coerceAtLeast(1).toFloat(),
+                modifier = Modifier.weight(1f), colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = rood.copy(alpha = 0.75f)))
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.clickable(onClick = onLive), horizontalAlignment = Alignment.End) {
+                Text(f?.atInstant?.let { Fmt.time(it) } ?: "", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(if (f?.verwachting == true) tr("Verwachting", "Forecast") else if (gekozen == null || i == nu) "Live" else tr("Terug naar live", "Back to live"),
+                    color = if (f?.verwachting == true) MaterialTheme.colorScheme.primary else Muted, fontSize = 12.sp)
             }
-            // Layer Luchtvaart: which kinds of aircraft show on the map, with the number flying now.
-            if (KaartLaag.HELIKOPTERS.key in Settings.kaartLagen) {
-                Text(tr("Toestellen op de kaart", "Aircraft on the map"), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
-                val alle = Store.helikopters + Store.luchtAlle
-                LaunchedEffect(Unit) { Store.refreshLuchtAlle() }
-                LUCHT_SOORTEN.forEach { (k, naam, img) ->
-                    val n = alle.count { it.keuzeSoort == k && !it.opGrond }
-                    Row(Modifier.fillMaxWidth().clickable { Settings.luchtSoorten = Settings.luchtSoorten.toggle(k) }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = k in Settings.luchtSoorten, onCheckedChange = { Settings.luchtSoorten = Settings.luchtSoorten.toggle(k) })
-                        Image(painterResource(img), null, Modifier.width(56.dp).height(22.dp))
-                        Spacer(Modifier.width(8.dp)); Text(naam, Modifier.weight(1f), fontSize = 14.sp)
-                        if (n > 0) Text("$n", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Muted)
-                    }
-                }
-            }
-            if (regiosAan) NavRow(tr("Regio-indeling", "Region layout"), tr("Bekijk de grenzen van veiligheidsregio's", "View the borders of the safety regions")) { showLayers = false; nav.open("regio-indeling") }
-            if (KaartLaag.BUIENRADAR.key in Settings.kaartLagen) Text(
-                if (radar?.beschikbaar == false) tr("De buienradar is nog niet beschikbaar.", "The rain radar is not available yet.") else tr("Buienradar: KNMI, elke 5 minuten nieuw.", "Rain radar: KNMI, updated every 5 minutes."),
-                color = Muted, fontSize = 12.sp)
-            NavRow(tr("Kaart en helikopters", "Map and helicopters"), tr("Licht of donker, routespoor, eenheden", "Light or dark, route trail, units")) { showLayers = false; nav.open("kaartweergave") }
-            Text(tr("Kaart: © OpenFreeMap, © OpenMapTiles, © OpenStreetMap. Helikopters: open ADS-B (adsb.lol ODbL, adsb.fi, OpenSky), posities kunnen achterlopen.",
-                "Map: © OpenFreeMap, © OpenMapTiles, © OpenStreetMap. Helicopters: open ADS-B (adsb.lol ODbL, adsb.fi, OpenSky), positions may lag."), color = Muted, fontSize = 11.sp)
         }
+    }
+}
+
+/** Natuurbrandrisico of one safety region: name, phase badge and risk, explanation, what you can do, updated and the link. */
+@Composable
+private fun NatuurbrandDetail(nb: NatuurbrandRegio, data: Natuurbrand) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(tr("Natuurbrandrisico", "Wildfire risk"), color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(nb.naam, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.clip(RoundedCornerShape(50)).background(Color.White).padding(2.dp)) { FaseBadge(nb.fase) }
+            Spacer(Modifier.width(10.dp))
+            Text(Natuurbrand.titel(nb.fase), color = Natuurbrand.kleur(nb.fase), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Text(when (nb.fase) {
+            3 -> tr("Er is een grote kans op een natuurbrand, en een brand is lastig te blussen.", "There is a high chance of a wildfire, and a fire is hard to put out.")
+            2 -> tr("Een natuurbrand kan makkelijk ontstaan en zich snel uitbreiden.", "A wildfire can start easily and spread quickly.")
+            else -> tr("Er is weinig kans op een natuurbrand. Dit is de normale stand.", "There is little chance of a wildfire. This is the normal level.")
+        }, fontSize = 15.sp)
+        val advies = (nb.advies ?: data.fases.firstOrNull { it.fase == nb.fase }?.advies)?.split(Regex("(?<=[.!?])\\s+|\\n+"))?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+            .ifEmpty { listOf(tr("Wees voorzichtig met vuur in de natuur.", "Be careful with fire in nature."), tr("Zie je een natuurbrand? Bel direct 112.", "Do you see a wildfire? Call 112 right away.")) }
+        Text(tr("Wat kun je doen?", "What can you do?"), fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
+        advies.forEach { a ->
+            Row(verticalAlignment = Alignment.Top) {
+                Icon(Icons.Filled.CheckCircle, null, tint = Color(0xFF34C759), modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp)); Text(a, fontSize = 15.sp)
+            }
+        }
+        parseInstant(data.bijgewerkt)?.let { Text(tr("Bijgewerkt ", "Updated ") + Fmt.dayTimeLang(it), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)) }
+        Text(tr("Meer op brandweer.nl", "More on brandweer.nl"), color = Muted, fontSize = 13.sp, modifier = Modifier.clickable {
+            runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(data.link ?: "https://www.brandweer.nl/natuurbrandrisico/"))) }
+        })
     }
 }
 
@@ -638,12 +804,12 @@ private fun HeliCard(h: Helikopter, bereik: SpoorBereik, onBereik: (SpoorBereik)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(painterResource(h.afbeelding), null, Modifier.width(80.dp).graphicsLayer { scaleX = if (h.vliegtWest) -1f else 1f })
                 Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) { Text(h.naam, fontWeight = FontWeight.Bold, fontSize = 17.sp); Text(h.soortLabel + (h.basis?.let { " · $it" } ?: ""), color = Muted, fontSize = 13.sp) }
+                Column(Modifier.weight(1f)) { Text(h.kaartNaam, fontWeight = FontWeight.Bold, fontSize = 17.sp); Text(h.kaartOndertitel, color = Muted, fontSize = 13.sp) }
                 // The bell on this aircraft: a push when it takes off, wherever that is.
                 val volgt = h.id in Settings.heliVolg
                 IconButton(onClick = { Settings.heliVolg = if (volgt) Settings.heliVolg - h.id else if (Settings.heliVolg.size < 40) Settings.heliVolg + h.id else Settings.heliVolg }, modifier = Modifier.padding(end = 24.dp)) {
                     Icon(if (volgt) Icons.Filled.Notifications else Icons.Outlined.Notifications,
-                        if (volgt) tr("Geen melding meer als ${h.naam} opstijgt", "No more notification when ${h.naam} takes off") else tr("Melding als ${h.naam} opstijgt", "Notify me when ${h.naam} takes off"),
+                        if (volgt) tr("Geen melding meer als ${h.kaartNaam} opstijgt", "No more notification when ${h.kaartNaam} takes off") else tr("Melding als ${h.kaartNaam} opstijgt", "Notify me when ${h.kaartNaam} takes off"),
                         tint = if (volgt) androidx.compose.ui.graphics.Color(0xFFF59E0B) else Muted)
                 }
             }

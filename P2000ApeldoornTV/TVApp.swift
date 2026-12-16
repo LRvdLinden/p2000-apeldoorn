@@ -40,6 +40,8 @@ final class TVSettings {
     var alarmSeconds: Int { didSet { d.set(alarmSeconds, forKey: "tv.alarmSeconds") } }
     /// The map flies past the latest alerts by itself.
     var autoTour: Bool { didSet { d.set(autoTour, forKey: "tv.tour") } }
+    /// Dynamic legend on the meldkamer map (2.1.1): only the layers that are on.
+    var legenda: Bool { didSet { d.set(legenda, forKey: "tv.legenda") } }
     /// Keep the screen on (no screensaver).
     var keepAwake: Bool { didSet { d.set(keepAwake, forKey: "tv.awake"); UIApplication.shared.isIdleTimerDisabled = keepAwake } }
 
@@ -48,6 +50,7 @@ final class TVSettings {
         alarmOnlyUrgent = d.object(forKey: "tv.alarmUrgent") as? Bool ?? false
         alarmSeconds = d.object(forKey: "tv.alarmSeconds") as? Int ?? 15
         autoTour = d.object(forKey: "tv.tour") as? Bool ?? true
+        legenda = d.object(forKey: "tv.legenda") as? Bool ?? true
         keepAwake = d.object(forKey: "tv.awake") as? Bool ?? true
     }
 }
@@ -67,9 +70,9 @@ struct TVRootView: View {
             TabView(selection: $tab) {
                 MeldkamerView().tabItem { Label(L("Meldkamer"), systemImage: "light.beacon.max") }.tag(0)
                 TVWaarschuwingenView().tabItem { Label(L("Waarschuwingen"), systemImage: "exclamationmark.triangle") }.tag(3)
-                TVNieuwsView().tabItem { Label(L("Nieuws"), systemImage: "newspaper") }.tag(4)
+                TVNieuwsView().tabItem { Label(L("Actueel"), image: "tab_actueel") }.tag(4)
                 TVStatsView().tabItem { Label(L("Statistieken"), systemImage: "chart.bar.xaxis") }.tag(1)
-                TVSettingsView().tabItem { Label(L("Instellingen"), systemImage: "gearshape") }.tag(2)
+                TVSettingsView().tabItem { Label(L("Instellingen"), systemImage: "gear") }.tag(2)
             }
             if let alarm {
                 AlarmOverlay(melding: alarm, seconds: tv.alarmSeconds) { nextAlarm() }

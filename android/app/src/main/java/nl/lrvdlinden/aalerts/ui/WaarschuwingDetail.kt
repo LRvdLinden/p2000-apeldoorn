@@ -165,7 +165,7 @@ fun WaarschuwingDetail(id: String, nav: Nav) {
                 if (x.bron != "knmi" && nearby.isNotEmpty()) SectionCard(if (x.isVnog) tr("P2000-meldingen bij dit incident", "P2000 alerts for this incident") else tr("Meldingen in de buurt", "Alerts nearby"), Icons.Outlined.NotificationsActive) {
                     nearby.forEach { m ->
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { nav.melding(m.guid) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            DienstIcon(m.soort, 28.dp); Spacer(Modifier.width(10.dp))
+                            MeldingIcoon(m, 28.dp); Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(m.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                                 Text(m.plaatsText, color = Muted, fontSize = 12.sp, maxLines = 1)

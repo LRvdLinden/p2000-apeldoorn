@@ -272,14 +272,49 @@ struct KaartWeergaveView: View {
     }
 }
 
+/// Instellingen › Uiterlijk › Kaartkleuren (2.1.1): the colour options of the map, from "Kaart en helikopters".
+/// The other map and helicopter options stay in "Kaart en helikopters" (linked at the bottom, and under Lagen on the map).
+struct KaartKleurenView: View {
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        @Bindable var settings = settings
+        Form {
+            Section {
+                Picker(L("Kleuren"), selection: $settings.kaartThema) {
+                    Text(L("Licht")).tag("licht")
+                    Text(L("Donker")).tag("donker")
+                    Text(L("Automatisch")).tag("auto")
+                }
+                Toggle(L("Rustige kaartkleuren"), isOn: $settings.gedemptKaart)
+                Toggle(L("Eigen kleur per helikopter"), isOn: $settings.heliKleurPerToestel)
+            } footer: {
+                Text(L("Automatisch volgt de lichte of donkere modus van je apparaat. Met rustige kleuren vallen meldingen en helikopters beter op."))
+            }
+            Section {
+                NavigationLink {
+                    KaartWeergaveView()
+                } label: {
+                    SettingsRow(icon: "slider.horizontal.3", color: .orange, title: L("Kaart en helikopters"))
+                }
+            } footer: {
+                Text(L("Routespoor, grootte en eenheden van helikopters en de prestatiemodus."))
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle(L("Kaartkleuren"))
+    }
+}
+
 extension MapStyleSetting {
     @MainActor static func style(for settings: AppSettings, pointsOfInterest: Bool = false) -> MapStyle {
         let poi: PointOfInterestCategories = pointsOfInterest ? .all : .excludingAll
         let nadruk: MapStyle.StandardEmphasis = settings.gedemptKaart ? .muted : .automatic
+        let hoogte: MapStyle.Elevation = settings.kaart3D ? .realistic : .flat
         switch settings.mapType {
-        case "satellite": return .imagery(elevation: .realistic)
-        case "hybrid": return .hybrid(elevation: .realistic, pointsOfInterest: poi)
-        default: return .standard(elevation: .realistic, emphasis: nadruk, pointsOfInterest: poi)
+        case "satellite": return .imagery(elevation: hoogte)
+        case "hybrid": return .hybrid(elevation: hoogte, pointsOfInterest: poi)
+        default: return .standard(elevation: hoogte, emphasis: nadruk, pointsOfInterest: poi)
         }
     }
 }
@@ -464,7 +499,7 @@ struct ToestelIDRow: View {
             Task { try? await Task.sleep(for: .seconds(2)); gekopieerd = false }
         } label: {
             HStack {
-                SettingsRow(icon: "number", color: .gray, title: L("Toestel-ID"))
+                SettingsRow(icon: "touchid", color: .gray, title: L("Toestel-ID"))
                 Spacer()
                 Text(gekopieerd ? L("Gekopieerd") : InstallPing.toestelID)
                     .font(.body.monospaced())

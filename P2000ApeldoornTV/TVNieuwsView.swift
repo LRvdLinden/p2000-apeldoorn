@@ -1,11 +1,21 @@
 import SwiftUI
 
-/// Tab Nieuws on Apple TV: large image cards with the title on the photo; select one to read it.
+/// Tab Actueel on Apple TV (2.1.1, was Nieuws): large image cards with the title on the photo, with traffic near you
+/// sorted in by time; select one to read it.
 struct TVNieuwsView: View {
+    @Environment(AppSettings.self) private var settings
     @State private var store = NieuwsStore.shared
     @State private var filter: NieuwsItem.Soort?
+    @State private var alleenVerkeer = false
+    @State private var verkeerItems: [VerkeerItem] = []
 
-    private var zichtbaar: [NieuwsItem] { store.items.filter { $0.hoortBij(filter) } }
+    private var verkeer: [VerkeerItem] { ActueelVerkeer.filter(settings, verkeerItems) }
+    private var zichtbaar: [ActueelRegel] {
+        if alleenVerkeer { return ActueelRegel.lijst(nieuws: [], verkeer: verkeer) }
+        if filter != nil { return store.items.filter { $0.hoortBij(filter) }.map(ActueelRegel.nieuws) }
+        // "Alles": only news and liveblogs, as before; traffic only under the button Verkeer.
+        return store.items.map(ActueelRegel.nieuws)
+    }
     private let kolommen = [GridItem(.adaptive(minimum: 540), spacing: 48)]
 
     var body: some View {
@@ -14,20 +24,28 @@ struct TVNieuwsView: View {
                 VStack(alignment: .leading, spacing: 36) {
                     HStack(spacing: 20) {
                         filterKnop(L("Alles"), nil)
-                        filterKnop(L("Liveblogs"), .liveblog)
-                        filterKnop(L("Politie"), .politie)
-                        filterKnop("112 Nieuws", .regionaal)
-                        filterKnop(L("Weer"), .weer)
+                        // Only the categories that have something now (2.1.1); "Alles" always.
+                        if heeft(.liveblog) { filterKnop(L("Liveblogs"), .liveblog) }
+                        if heeft(.politie) { filterKnop(L("Politie"), .politie) }
+                        if heeft(.regionaal) { filterKnop("112 Nieuws", .regionaal) }
+                        if heeft(.weer) { filterKnop(L("Weer"), .weer) }
+                        if !verkeer.isEmpty { filterKnop(L("Verkeer"), nil, verkeer: true) }
                     }
-                    if store.loading && store.items.isEmpty {
+                    if store.loading && store.items.isEmpty && verkeer.isEmpty {
                         ProgressView().frame(maxWidth: .infinity).padding(.top, 120)
                     } else if zichtbaar.isEmpty {
                         Text(L("Er is nu geen nieuws in deze categorie.")).font(AppFont.body(28)).foregroundStyle(.secondary).padding(.top, 80)
                     } else {
                         LazyVGrid(columns: kolommen, spacing: 56) {
-                            ForEach(zichtbaar) { item in
-                                NavigationLink { TVNieuwsDetail(id: item.id) } label: { TVNieuwsKaart(item: item) }
-                                    .buttonStyle(.card)
+                            ForEach(zichtbaar) { regel in
+                                switch regel {
+                                case .nieuws(let item):
+                                    NavigationLink { TVNieuwsDetail(id: item.id) } label: { TVNieuwsKaart(item: item) }
+                                        .buttonStyle(.card)
+                                case .verkeer(let v):
+                                    NavigationLink { ScrollView { VerkeerDetail(item: v).frame(maxWidth: 1100) }.focusable() } label: { TVVerkeerKaart(item: v) }
+                                        .buttonStyle(.card)
+                                }
                             }
                         }
                     }
@@ -36,22 +54,59 @@ struct TVNieuwsView: View {
                 }
                 .padding(.horizontal, 80).padding(.vertical, 40)
             }
+            .onChange(of: store.items.map(\.id) + verkeer.map(\.id)) { _, _ in
+                if let f = filter, !heeft(f) { filter = nil }
+                if alleenVerkeer, verkeer.isEmpty { alleenVerkeer = false }
+            }
             .task {
-                await store.load()
+                await laad(force: false)
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(120))
-                    await store.load(force: true)
+                    await laad(force: true)
                 }
             }
         }
     }
 
-    private func filterKnop(_ titel: String, _ soort: NieuwsItem.Soort?) -> some View {
-        Button { filter = soort } label: {
-            Text(titel).font(AppFont.body(24, filter == soort ? .bold : .regular))
+    private func laad(force: Bool) async {
+        await store.load(force: force)
+        if let lijst = await VerkeerStore.shared.laadBuurt() { verkeerItems = lijst }
+    }
+
+    private func heeft(_ soort: NieuwsItem.Soort) -> Bool {
+        store.items.contains { $0.hoortBij(soort) }
+    }
+
+    private func filterKnop(_ titel: String, _ soort: NieuwsItem.Soort?, verkeer: Bool = false) -> some View {
+        let aan = verkeer ? alleenVerkeer : (!alleenVerkeer && filter == soort)
+        return Button { filter = soort; alleenVerkeer = verkeer } label: {
+            Text(titel).font(AppFont.body(24, aan ? .bold : .regular))
         }
         .buttonStyle(.bordered)
-        .tint(filter == soort ? Theme.red : nil)
+        .tint(aan ? Theme.red : nil)
+    }
+}
+
+/// Traffic in the style of TVNieuwsKaart: a block in the colour of its kind with the map icon instead of a photo.
+struct TVVerkeerKaart: View {
+    let item: VerkeerItem
+    var body: some View {
+        Color.clear
+            .frame(maxWidth: .infinity).frame(height: 320)
+            .overlay { VerkeerBeeld(item: item, iconGrootte: 90, iconOffset: -50) }
+            .overlay { LinearGradient(colors: [.clear, .black.opacity(0.88)], startPoint: .center, endPoint: .bottom) }
+            .overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(verbatim: "\(L("Verkeer")) · \(item.soort.label)".uppercased()).font(AppFont.body(18, .bold)).foregroundStyle(.black)
+                        .padding(.horizontal, 12).padding(.vertical, 5).background(.white, in: Capsule())
+                    Text(item.titelLokaal).font(AppFont.heading(30)).foregroundStyle(.white).lineLimit(2)
+                    Text(verbatim: [ActueelVerkeer.regel(item), item.startDatum.map(NieuwsItem.wanneer)].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · "))
+                        .font(AppFont.body(18)).foregroundStyle(.white.opacity(0.85)).lineLimit(2)
+                }
+                .padding(24)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .clipped()
     }
 }
 
@@ -60,8 +115,16 @@ struct TVNieuwsKaart: View {
     var body: some View {
         Color.clear
             .frame(maxWidth: .infinity).frame(height: 320)
-            .overlay { NieuwsAfbeeldingTV(item: item) }
+            .overlay { NieuwsAfbeeldingTV(item: item, lijst: true) }
             .overlay { LinearGradient(colors: [.clear, .black.opacity(0.88)], startPoint: .center, endPoint: .bottom) }
+            .overlay(alignment: .topTrailing) {
+                if let credit = item.lijstFotoCredit {
+                    Text(Lf("Foto: %@", credit)).font(AppFont.body(16, .semibold)).foregroundStyle(.white)
+                        .padding(.horizontal, 12).padding(.vertical, 5)
+                        .background(.black.opacity(0.55), in: Capsule())
+                        .padding(18)
+                }
+            }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(item.label.uppercased()).font(AppFont.body(18, .bold)).foregroundStyle(.black)
@@ -78,8 +141,18 @@ struct TVNieuwsKaart: View {
 
 struct NieuwsAfbeeldingTV: View {
     let item: NieuwsItem
+    /// In the Actueel grid: for 112 Nieuws the original photo (bron_foto) when the server sends it.
+    var lijst = false
     var body: some View {
-        AsyncImage(url: item.afbeelding) { fase in
+        if item.isStookwijzer {
+            Image("banner_stookwijzer").resizable().scaledToFill()
+        } else {
+            foto
+        }
+    }
+
+    private var foto: some View {
+        AsyncImage(url: lijst ? item.lijstFoto : item.afbeelding) { fase in
             if let img = fase.image { img.resizable().scaledToFill() }
             else { LinearGradient(colors: [item.kleur, item.kleur.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing) }
         }

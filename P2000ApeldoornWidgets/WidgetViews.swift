@@ -73,7 +73,7 @@ struct LatestMeldingView: View {
     private func small(_ m: Melding) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .top) {
-                DienstIcon(dienst: m.dienst, size: 30)
+                DienstIcon(dienst: m.dienst, subdienst: m.subdienst, size: 30)
                 Spacer()
                 PrioBadge(melding: m)
             }
@@ -97,7 +97,7 @@ struct LatestMeldingView: View {
     private func medium(_ m: Melding) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 12) {
-                DienstIcon(dienst: m.dienst, size: 44)
+                DienstIcon(dienst: m.dienst, subdienst: m.subdienst, size: 44)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
                         Text(m.dienst.label.uppercased())
@@ -128,7 +128,7 @@ struct LatestMeldingView: View {
     #if !os(macOS)
     private func rectangular(_ m: Melding) -> some View {
         HStack(spacing: 6) {
-            DienstIcon(dienst: m.dienst, size: 22).widgetAccentable()
+            DienstIcon(dienst: m.dienst, subdienst: m.subdienst, size: 22).widgetAccentable()
             VStack(alignment: .leading, spacing: 0) {
                 Text(m.title).font(AppFont.heading(18, relativeTo: .headline)).lineLimit(2).minimumScaleFactor(0.8)
                 (Text(m.stad?.capitalizedPlaats ?? "Apeldoorn") + Text(" · ") + Text(m.datum, style: .time))
@@ -219,7 +219,7 @@ struct MeldingenListView: View {
     private func row(_ m: Melding) -> some View {
         Link(destination: AppGroup.link(for: m.guid)) {
             HStack(spacing: 8) {
-                DienstIcon(dienst: m.dienst, size: family == .systemMedium ? 20 : 24)
+                DienstIcon(dienst: m.dienst, subdienst: m.subdienst, size: family == .systemMedium ? 20 : 24)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(m.title).font(AppFont.body(12.5, .semibold)).lineLimit(1)
                     Text("\(m.plaatsText) · \(m.prioriteitText)")
