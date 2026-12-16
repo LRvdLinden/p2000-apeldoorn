@@ -154,6 +154,19 @@ fun KaartlagenBlad(nav: Nav, radar: RadarInfo?, onSluit: () -> Unit) {
                             }
                         }
                     }
+                    // Now in the air: the trauma and police helicopters, a Lifeliner with its number (as iOS).
+                    Kopje(tr("Nu in de lucht", "In the air now"))
+                    val inDeLucht = Store.helikopters.filter { !it.opGrond && (it.isTrauma || it.soort == "politie") }
+                    Kaart {
+                        if (inDeLucht.isEmpty()) Text(tr("Er is nu geen trauma- of politiehelikopter in de lucht.", "There is no trauma or police helicopter in the air right now."), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
+                        inDeLucht.forEach { h ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Image(painterResource(h.afbeelding), null, Modifier.width(56.dp).height(22.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) { Text(h.kaartNaam, fontSize = 15.sp, fontWeight = FontWeight.SemiBold); Text(h.kaartOndertitel, color = Muted, fontSize = 12.sp) }
+                            }
+                        }
+                    }
                     Kaart { NavRow(tr("Kaart en helikopters", "Map and helicopters"), tr("Routespoor, grootte, eenheden, prestatiemodus", "Route trail, size, units, performance mode")) { onSluit(); nav.open("kaartweergave") } }
                 }
             }

@@ -125,7 +125,7 @@ private fun MeldingContent(m: Melding, weer: AlertWeather?, weerKlaar: Boolean, 
                     routes.forEach { r -> r.geschattePositie(now, la to lo)?.let { (pla, plo) ->
                         pts += MapPoint("v:${r.kazerne.id}", pla, plo, r.kazerne.dienst.icon ?: R.drawable.icon_brandweer, 22, tr("schatting", "estimate"), anchorBottom = false, kazerne = r.kazerne.dienst.color.toArgb().toLong())
                     } }
-                    heli?.let { h -> pts += MapPoint("h:${h.id}", heliPos!!.first, heliPos.second, h.afbeelding, Settings.heliBreedte, label = h.naam, flip = h.vliegtWest, anchorBottom = false) }
+                    heli?.let { h -> pts += MapPoint("h:${h.id}", heliPos!!.first, heliPos.second, h.afbeelding, Settings.heliBreedte, label = h.kaartNaam, flip = h.vliegtWest, anchorBottom = false) }
                     // Motorway picture (alert with a hectometre post or within 300 m of a motorway): posts, matrix and text signs, jam.
                     val wegBeeld = rememberWegBeeld(la, lo)?.takeIf { m.hectometerpaal != null || it.dichtBij(la, lo, 0.3) }
                     var wegKeuze by remember(m.guid) { mutableStateOf<WegKeuze?>(null) }
@@ -517,7 +517,7 @@ fun HeliInzetRegel(x: nl.lrvdlinden.aalerts.data.HeliInzet) {
 /** The Lifeliner (or Zulu) of this alert, live: altitude, speed, distance to the scene and "Volg op kaart". */
 @Composable
 fun HeliLiveCard(m: Melding, h: Helikopter?, naam: String?, onFollow: (String) -> Unit) {
-    SectionCard(h?.naam ?: naam ?: tr("Traumahelikopter", "Air ambulance"), Icons.Outlined.Flight) {
+    SectionCard(h?.kaartNaam ?: naam ?: tr("Traumahelikopter", "Air ambulance"), Icons.Outlined.Flight) {
         // Probably cancelled on its way here, or did not take off (worked out from the flight).
         Store.inzetVoor(m.guid)?.let { HeliInzetRegel(it) }
         if (h == null) {

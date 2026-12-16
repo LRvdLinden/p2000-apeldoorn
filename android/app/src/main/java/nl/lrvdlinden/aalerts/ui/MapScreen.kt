@@ -380,7 +380,7 @@ fun MapScreen(nav: Nav) {
     }
     if (KaartLaag.HELIKOPTERS.key in lagen) vliegend.forEach { h ->
         val (la, lo) = h.geschat(nu)
-        points += MapPoint("h:${h.id}", la, lo, h.afbeelding, Settings.heliBreedte, label = h.naam.takeIf { h.id == selHeli }, flip = h.vliegtWest, anchorBottom = false)
+        points += MapPoint("h:${h.id}", la, lo, h.afbeelding, Settings.heliBreedte, label = (if (h.lifelinerNaam != null) h.lifelinerNaam else h.naam.takeIf { h.id == selHeli }), flip = h.vliegtWest, anchorBottom = false)
         val spoor = if (h.id == selHeli && selSpoor.isNotEmpty()) selSpoor else sporen[h.id].orEmpty()
         val afspelen = h.id == selHeli && afspeelPunt != null
         if (spoor.isNotEmpty()) lines += MapLine("spoor:${h.id}", spoor.lijn() + listOfNotNull((la to lo).takeIf { !afspelen }),
@@ -636,7 +636,7 @@ fun MapScreen(nav: Nav) {
                                 Column { Text(l.naam, fontWeight = FontWeight.SemiBold); Text(listOfNotNull(l.soortLabel, l.plaats).joinToString(" · "), color = Muted, fontSize = 12.sp) }
                             }
                             Store.helikopters.filter { it.voorspelling?.id == l.id }.forEach { h ->
-                                Text(tr("${h.naam} is waarschijnlijk onderweg hierheen", "${h.naam} is probably on its way here") + (h.voorspelling?.etaMin?.let { " · ± $it min" } ?: ""), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                Text(tr("${h.kaartNaam} is waarschijnlijk onderweg hierheen", "${h.kaartNaam} is probably on its way here") + (h.voorspelling?.etaMin?.let { " · ± $it min" } ?: ""), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                             }
                         }
                     }
@@ -794,12 +794,12 @@ private fun HeliCard(h: Helikopter, bereik: SpoorBereik, onBereik: (SpoorBereik)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(painterResource(h.afbeelding), null, Modifier.width(80.dp).graphicsLayer { scaleX = if (h.vliegtWest) -1f else 1f })
                 Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) { Text(h.naam, fontWeight = FontWeight.Bold, fontSize = 17.sp); Text(h.soortLabel + (h.basis?.let { " · $it" } ?: ""), color = Muted, fontSize = 13.sp) }
+                Column(Modifier.weight(1f)) { Text(h.kaartNaam, fontWeight = FontWeight.Bold, fontSize = 17.sp); Text(h.kaartOndertitel, color = Muted, fontSize = 13.sp) }
                 // The bell on this aircraft: a push when it takes off, wherever that is.
                 val volgt = h.id in Settings.heliVolg
                 IconButton(onClick = { Settings.heliVolg = if (volgt) Settings.heliVolg - h.id else if (Settings.heliVolg.size < 40) Settings.heliVolg + h.id else Settings.heliVolg }, modifier = Modifier.padding(end = 24.dp)) {
                     Icon(if (volgt) Icons.Filled.Notifications else Icons.Outlined.Notifications,
-                        if (volgt) tr("Geen melding meer als ${h.naam} opstijgt", "No more notification when ${h.naam} takes off") else tr("Melding als ${h.naam} opstijgt", "Notify me when ${h.naam} takes off"),
+                        if (volgt) tr("Geen melding meer als ${h.kaartNaam} opstijgt", "No more notification when ${h.kaartNaam} takes off") else tr("Melding als ${h.kaartNaam} opstijgt", "Notify me when ${h.kaartNaam} takes off"),
                         tint = if (volgt) androidx.compose.ui.graphics.Color(0xFFF59E0B) else Muted)
                 }
             }

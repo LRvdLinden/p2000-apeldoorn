@@ -342,7 +342,33 @@ data class Helikopter(
     val samen: HeliSamen? = null,
     /** Medic 01: an ambulance helicopter (same drawing as a Lifeliner, but not a trauma helicopter). */
     val medic: Boolean = false,
+    /**
+     * 2.1.1: which Lifeliner (1–4), worked out by the server, also without a callsign. Read leniently: an object
+     * {naam_kort, herkenning, zeker} or the same fields on the helicopter itself; older servers send nothing.
+     */
+    val lifeliner: kotlinx.serialization.json.JsonElement? = null,
+    @SerialName("naam_kort") val naamKort: String? = null,
+    val herkenning: String? = null,
+    val zeker: Boolean? = null,
 ) {
+    private val llObject: kotlinx.serialization.json.JsonObject? get() = lifeliner as? kotlinx.serialization.json.JsonObject
+    private fun llVeld(k: String): kotlinx.serialization.json.JsonPrimitive? = (llObject?.get(k) as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it !is kotlinx.serialization.json.JsonNull }
+    /** "Lifeliner 3" when the number is known; null otherwise (then everything stays as before). */
+    val lifelinerNaam: String? get() {
+        llVeld("naam_kort")?.content?.takeIf { it.isNotBlank() }?.let { return it }
+        llVeld("nr")?.content?.toIntOrNull()?.let { return "Lifeliner $it" }
+        (lifeliner as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull()?.let { return "Lifeliner $it" }
+        naamKort?.takeIf { it.startsWith("Lifeliner", true) }?.let { return it }
+        return Regex("Lifeliner\\s*([1-4])", RegexOption.IGNORE_CASE).find(naam)?.let { "Lifeliner ${it.groupValues[1]}" }
+    }
+    /** False when the server only guessed the number ("waarschijnlijk"). */
+    val lifelinerZeker: Boolean get() = llVeld("zeker")?.content?.toBooleanStrictOrNull() ?: zeker ?: true
+    /** The name on the map and in the lists: "Lifeliner 3" when known, otherwise the name as before. */
+    val kaartNaam: String get() = lifelinerNaam ?: naam
+    /** "Traumahelikopter · PH-LLN" (· waarschijnlijk), or the usual line without a number. */
+    val kaartOndertitel: String get() = if (lifelinerNaam != null)
+        listOfNotNull(tr("Traumahelikopter", "Air ambulance"), registratie?.takeIf { it.isNotBlank() }, if (!lifelinerZeker) tr("waarschijnlijk", "probably") else null).joinToString(" · ")
+        else soortLabel + (basis?.let { " · $it" } ?: "")
     /** The same altitude and speed in the other unit (feet next to metres, knots next to km/h). */
     val hoogteTweede: String? get() = if (opGrond) null else hoogteFt?.let { if (Settings.eenheden == "luchtvaart") "${Math.round(it * 0.3048 / 10) * 10} m" else "${Math.round(it / 25) * 25} ft" }
     val snelheidTweede: String? get() = snelheidKt?.let { if (Settings.eenheden == "luchtvaart") tr("${Math.round(it * 1.852)} km/u", "${Math.round(it * 1.852)} km/h") else "${Math.round(it)} kn" }
