@@ -265,6 +265,13 @@ object Settings {
         get() = kaartThemaRaw.ifEmpty { "licht" }
         set(v) { kaartThemaRaw = v }
     var gedemptKaart by bool("gedemptKaart", false)
+    /** 2.1.1 Kaartopties: "standaard", "satelliet" or "hybride"; 3D buildings; alerts at one address as one group. */
+    var kaartType by str("kaartType", "standaard")
+    var kaartGebouwen3D by bool("kaartGebouwen3D", false)
+    var kaartSamenvoegen by bool("kaartSamenvoegen", true)
+    /** 2.1.1 "Filter kaart" (map only): services switched off (brandweer, ambulance, politie, traumaheli, knrm, brug) and priority ("alles", "spoed", "geen"). */
+    var kaartDienstenUit by set("kaartDienstenUit", emptySet())
+    var kaartPrioriteit by str("kaartPrioriteit", "alles")
     var prestatieModus by bool("prestatieModus", false)
 
     var heliZones: List<HeliZone>

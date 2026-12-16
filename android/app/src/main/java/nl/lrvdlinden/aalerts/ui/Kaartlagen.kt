@@ -3,6 +3,9 @@ package nl.lrvdlinden.aalerts.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -401,5 +404,209 @@ private fun BronLink(tekst: String, url: String) {
             Icon(Icons.AutoMirrored.Filled.OpenInNew, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(10.dp)); Text(tekst, color = MaterialTheme.colorScheme.primary, fontSize = 15.sp)
         }
+    }
+}
+
+// ------------------------------------------------------------------ 2.1.1 map: filter, floating buttons, legend, options
+
+/** The time window of "Filter kaart" (from, until in ms): hours back, or -1 today, -2 yesterday. */
+fun kaartVenster(periode: Int): Pair<Long, Long> {
+    val zone = nl.lrvdlinden.aalerts.ZONE
+    val vandaag = java.time.LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli()
+    return when (periode) {
+        -1 -> vandaag to Long.MAX_VALUE
+        -2 -> (vandaag - 86_400_000L) to vandaag
+        else -> (System.currentTimeMillis() - periode * 3600_000L) to Long.MAX_VALUE
+    }
+}
+
+/** Map-only filter: services (KNRM and bridge alerts by their subservice) and priority. */
+fun kaartFilterOk(m: Melding): Boolean {
+    if (m.icoonKey in Settings.kaartDienstenUit) return false
+    return when (Settings.kaartPrioriteit) { "spoed" -> m.isUrgent; "geen" -> !m.isUrgent; else -> true }
+}
+
+private val KAART_DIENSTEN get() = listOf(
+    Triple("brandweer", tr("Brandweer", "Fire"), 0xFFE30613), Triple("ambulance", tr("Ambulance", "Ambulance"), 0xFFE6B800),
+    Triple("politie", tr("Politie", "Police"), 0xFF1F3C88), Triple("traumaheli", tr("Traumaheli", "Trauma heli"), 0xFF9333EA),
+    Triple("knrm", "KNRM", 0xFFFF6600), Triple("brug", tr("Bruggen", "Bridges"), 0xFF3E9E78),
+)
+private fun periodeNaam(p: Int) = when (p) { -1 -> tr("Vandaag", "Today"); -2 -> tr("Gisteren", "Yesterday"); 168 -> tr("7 dagen", "7 days"); else -> tr("$p uur", "$p h") }
+
+/** "Laatste 6 uur · alle diensten" on the filter pill. */
+fun kaartFilterTekst(periode: Int): String {
+    val tijd = if (periode < 0 || periode == 168) periodeNaam(periode) else tr("Laatste $periode uur", "Last $periode h")
+    val uit = Settings.kaartDienstenUit
+    val diensten = if (uit.isEmpty()) tr("alle diensten", "all services") else tr("${KAART_DIENSTEN.size - uit.size} diensten", "${KAART_DIENSTEN.size - uit.size} services")
+    val prio = when (Settings.kaartPrioriteit) { "spoed" -> " · " + tr("spoed", "urgent"); "geen" -> " · " + tr("geen spoed", "not urgent"); else -> "" }
+    return "$tijd · $diensten$prio"
+}
+
+/** Round floating button on the map; [onLong] for a long press (Lagen → Kaartopties). */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun KaartKnop(label: String, onLong: (() -> Unit)? = null, onClick: () -> Unit, content: @Composable () -> Unit) {
+    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp,
+        modifier = Modifier.size(46.dp).clip(CircleShape).combinedClickable(onClickLabel = label, onClick = onClick, onLongClick = onLong)
+            .then(Modifier.semantics { contentDescription = label })) {
+        Box(contentAlignment = Alignment.Center) { content() }
+    }
+}
+
+/** "Filter kaart": period, services and priority, for the map only. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun FilterKaart(aantal: Int, onKlaar: () -> Unit) {
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.fillMaxWidth()) {
+            TextButton(onClick = { Settings.kaartPeriode = 6; Settings.kaartDienstenUit = emptySet(); Settings.kaartPrioriteit = "alles" }, modifier = Modifier.align(Alignment.CenterStart)) { Text(tr("Herstel", "Reset"), color = Muted) }
+            Text(tr("Filter kaart", "Filter map"), fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.align(Alignment.Center))
+            TextButton(onClick = onKlaar, modifier = Modifier.align(Alignment.CenterEnd)) { Text(tr("Klaar", "Done"), color = Color(0xFFB3261E), fontWeight = FontWeight.Bold) }
+        }
+        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("$aantal", fontSize = 40.sp, fontWeight = FontWeight.Black, color = Color(0xFFB3261E))
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Text(tr("meldingen op de kaart", "alerts on the map"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(kaartFilterTekst(Settings.kaartPeriode), color = Muted, fontSize = 13.sp)
+                }
+            }
+        }
+        Text(tr("Periode", "Period"), color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 4) {
+            listOf(1, 2, 6, 12, 24, -1, -2, 168).forEach { p ->
+                val aan = Settings.kaartPeriode == p
+                Surface(shape = RoundedCornerShape(12.dp), color = if (aan) Color(0xFFB3261E) else MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.weight(1f).clickable { Settings.kaartPeriode = p }) {
+                    Text(periodeNaam(p), color = if (aan) Color.White else MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(vertical = 11.dp))
+                }
+            }
+        }
+        Text(tr("Diensten", "Services"), color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 2) {
+            KAART_DIENSTEN.forEach { (k, naam, kleur) ->
+                val aan = k !in Settings.kaartDienstenUit
+                val c = Color(kleur)
+                Surface(shape = RoundedCornerShape(14.dp), color = c.copy(alpha = if (aan) 0.12f else 0.05f), border = androidx.compose.foundation.BorderStroke(1.dp, c.copy(alpha = if (aan) 0.5f else 0.2f)),
+                    modifier = Modifier.weight(1f).clickable { Settings.kaartDienstenUit = Settings.kaartDienstenUit.toggle(k) }) {
+                    Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RondMarkerIcoon(rondIcoon(k), 30.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(naam, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1)
+                        Box(Modifier.size(22.dp).clip(CircleShape).background(if (aan) c else Color.Gray.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(15.dp))
+                        }
+                    }
+                }
+            }
+        }
+        Text(tr("Prioriteit", "Priority"), color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("alles" to tr("Alles", "All"), "spoed" to tr("Spoed (A1/P1)", "Urgent (A1/P1)"), "geen" to tr("Geen spoed", "Not urgent")).forEach { (k, naam) ->
+                val aan = Settings.kaartPrioriteit == k
+                Surface(shape = RoundedCornerShape(12.dp), color = if (aan) Color(0xFFB3261E) else MaterialTheme.colorScheme.surface, modifier = Modifier.weight(1f).clickable { Settings.kaartPrioriteit = k }) {
+                    Text(naam, color = if (aan) Color.White else MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(vertical = 11.dp))
+                }
+            }
+        }
+        Text(tr("Werkt alleen op de kaart. Je vaste filters stel je in bij Instellingen › Filteren.", "Works on the map only. You set your fixed filters in Settings › Filters."), color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+/** Legend: only the sections of the layers that are on now; it follows every switch at once. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun KaartLegenda(onSluit: () -> Unit) {
+    @Composable fun Sectie(titel: String, inhoud: @Composable () -> Unit) {
+        Text(titel.uppercase(), color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+        inhoud()
+    }
+    @Composable fun Item(tekst: String, icoon: @Composable () -> Unit) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 10.dp, bottom = 4.dp)) { icoon(); Spacer(Modifier.width(6.dp)); Text(tekst, fontSize = 13.sp) }
+    }
+    @Composable fun Blok(kleur: Long) { Box(Modifier.size(18.dp, 10.dp).clip(RoundedCornerShape(3.dp)).background(Color(kleur))) }
+    val lagen = Settings.kaartLagen
+    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp, modifier = Modifier.widthIn(max = 320.dp).heightIn(max = 460.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Legenda", "Legend"), fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.weight(1f))
+                IconButton(onClick = onSluit, modifier = Modifier.size(28.dp)) { Icon(Icons.Filled.Close, tr("Sluiten", "Close"), modifier = Modifier.size(18.dp)) }
+            }
+            var iets = false
+            if (KaartLaag.MELDINGEN.key in lagen) { iets = true; Sectie(tr("Meldingen", "Alerts")) {
+                FlowRow { KAART_DIENSTEN.filter { it.first !in Settings.kaartDienstenUit }.forEach { (k, naam, _) -> Item(naam) { RondMarkerIcoon(rondIcoon(k), 18.dp) } } }
+            } }
+            if (KaartLaag.HELIKOPTERS.key in lagen) { iets = true; Sectie(tr("Luchtvaart", "Aviation")) {
+                Column {
+                    LUCHT_SOORTEN.filter { it.first in Settings.luchtSoorten }.forEach { (_, naam, img) -> Item(naam) { Image(painterResource(img), null, Modifier.width(40.dp).height(16.dp)) } }
+                    Item(tr("Afgelopen uur", "Past hour")) { Box(Modifier.width(40.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFF5C518).copy(alpha = 0.7f))) }
+                }
+            } }
+            if (KaartLaag.VERKEER.key in lagen) { iets = true; Sectie(tr("Wegen", "Roads")) {
+                FlowRow {
+                    listOf("ongeval" to tr("Ongeval", "Accident"), "pech" to tr("Pech", "Breakdown"), "file" to tr("File", "Jam"), "afsluiting" to tr("Afsluiting", "Closure"),
+                        "werk" to tr("Werk", "Works"), "omleiding" to tr("Omleiding", "Detour")).filter { it.first !in Settings.wegSoortenUit }
+                        .forEach { (k, naam) -> Item(naam) { Image(painterResource(wegIcoon(k)), null, Modifier.size(20.dp)) } }
+                    if (KaartLaag.FLITSERS.key in lagen) Item(tr("Flitser", "Speed camera")) { Image(painterResource(wegIcoon("flitser")), null, Modifier.size(20.dp)) }
+                }
+            } } else if (KaartLaag.FLITSERS.key in lagen) { iets = true; Sectie(tr("Flitsers", "Speed cameras")) { Item(tr("Flitser", "Speed camera")) { Image(painterResource(wegIcoon("flitser")), null, Modifier.size(20.dp)) } } }
+            if (KaartLaag.BUIENRADAR.key in lagen) { iets = true; Sectie(tr("Neerslagradar", "Precipitation radar")) {
+                FlowRow { listOf(0xFFCFE8FF to tr("Licht", "Light"), 0xFF5AA9F2 to tr("Matig", "Moderate"), 0xFF2A6FDB to tr("Zwaar", "Heavy"), 0xFF1A2A9C to tr("Extreem", "Extreme"))
+                    .forEach { (c, naam) -> Item(naam) { Box(Modifier.size(4.dp, 14.dp).background(Color(c))) } } }
+            } }
+            if (KaartLaag.BLIKSEM.key in lagen && KaartData.bliksem != null) { iets = true; Sectie(tr("Bliksem, laatste half uur", "Lightning, last half hour")) {
+                FlowRow { Item(tr("Nieuwst", "Newest")) { Blok(Bliksem.kleur(0)) }; Item("5–15 min") { Blok(Bliksem.kleur(10)) }; Item("15–30 min") { Blok(Bliksem.kleur(25)) } }
+            } }
+            if (KaartLaag.NATUURBRAND.key in lagen && KaartData.natuurbrand != null) { iets = true; Sectie(tr("Natuurbrandrisico", "Wildfire risk")) {
+                FlowRow { (1..3).forEach { f -> Item(tr("Fase $f", "Phase $f")) { Blok(Natuurbrand.kleurArgb(f)) } } }
+            } }
+            if (KaartLaag.KNMI.key in lagen) { iets = true; Sectie("KNMI") {
+                FlowRow { listOf("yellow" to tr("Geel", "Yellow"), "orange" to tr("Oranje", "Orange"), "red" to tr("Rood", "Red")).forEach { (c, naam) ->
+                    Item(naam) { Box(Modifier.size(18.dp, 10.dp).clip(RoundedCornerShape(3.dp)).background(Waarschuwing.codeColor(c).copy(alpha = 0.7f))) } } }
+            } }
+            if (KaartLaag.VEILIGHEIDSREGIOS.key in lagen) { iets = true; Sectie(tr("Regio's", "Regions")) {
+                Item(tr("Grens per veiligheidsregio, elk in een eigen kleur", "Border per safety region, each in its own colour")) { Box(Modifier.size(18.dp, 3.dp).background(Color(0xFF6D5BD0))) }
+            } }
+            val posten = PostSoort.ALLE.filter { it in Settings.postSoorten && KaartData.heeftSoort(it) }
+            if (posten.isNotEmpty()) { iets = true; Sectie(tr("Posten", "Stations")) {
+                FlowRow { posten.forEach { s -> Item(PostSoort.naam(s)) { PostIcoon(s, 20.dp) } } }
+            } }
+            Text(if (iets) tr("Alleen wat nu aan staat wordt getoond.", "Only what is on now is shown.") else tr("Er staat nu geen kaartlaag aan.", "No map layer is on right now."),
+                color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
+        }
+    }
+}
+
+/** Kaartopties (long press on the Lagen button): map type, display, back to my region, Kaartlagen…. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun KaartOpties(onRegio: () -> Unit, onLagen: () -> Unit) {
+    Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 28.dp)) {
+        Text(tr("Kaartopties", "Map options"), fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Kopje(tr("Kaarttype", "Map type"))
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            listOf("standaard" to tr("Standaard", "Standard"), "satelliet" to tr("Satelliet", "Satellite"), "hybride" to tr("Hybride", "Hybrid")).forEachIndexed { i, (k, naam) ->
+                SegmentedButton(selected = Settings.kaartType == k, onClick = { Settings.kaartType = k }, shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(naam, fontSize = 13.sp) }
+            }
+        }
+        Kopje(tr("Weergave", "Display"))
+        Kaart {
+            SwitchRow(tr("3D-gebouwen", "3D buildings"), checked = Settings.kaartGebouwen3D) { Settings.kaartGebouwen3D = it }
+            SwitchRow(tr("Rustige kaartkleuren", "Calm map colours"), checked = Settings.gedemptKaart) { Settings.gedemptKaart = it }
+            SwitchRow(tr("Meldingen samenvoegen per adres", "Group alerts per address"), checked = Settings.kaartSamenvoegen) { Settings.kaartSamenvoegen = it }
+        }
+        Kaart {
+            Row(Modifier.fillMaxWidth().clickable(onClick = onRegio).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.MyLocation, null, tint = Color(0xFFB3261E)); Spacer(Modifier.width(10.dp)); Text(tr("Terug naar mijn regio", "Back to my region"), color = Color(0xFFB3261E), fontSize = 16.sp)
+            }
+            HorizontalDivider()
+            Row(Modifier.fillMaxWidth().clickable(onClick = onLagen).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Layers, null, tint = Color(0xFFB3261E)); Spacer(Modifier.width(10.dp)); Text(tr("Kaartlagen…", "Map layers…"), color = Color(0xFFB3261E), fontSize = 16.sp)
+            }
+        }
+        if (Settings.kaartType != "standaard") Voetje(tr("Luchtfoto: PDOK (Beeldmateriaal Nederland), alleen boven Nederland.", "Aerial photo: PDOK (Beeldmateriaal Nederland), only above the Netherlands."))
     }
 }

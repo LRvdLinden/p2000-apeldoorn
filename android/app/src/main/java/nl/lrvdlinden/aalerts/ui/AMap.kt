@@ -86,6 +86,18 @@ fun uitwaaierPosities(n: Int, afstand: Double = 38.0, eerste: Double = 46.0, sta
     }
     return uit
 }
+/** 2.1.1: the floating map buttons move the camera through this (my location, 3D/2D, compass, back to my region). */
+class KaartBesturing {
+    internal var map: MapLibreMap? = null
+    /** Bearing (degrees) and tilt now, for the compass and the 3D/2D button. */
+    var richting by mutableStateOf(0.0); private set
+    var kanteling by mutableStateOf(0.0); private set
+    internal fun bijwerken(m: MapLibreMap) { richting = m.cameraPosition.bearing; kanteling = m.cameraPosition.tilt }
+    fun naar(lat: Double, lon: Double, zoom: Double) { map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lon), zoom), 600) }
+    fun kantel(drieD: Boolean) { map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(org.maplibre.android.camera.CameraPosition.Builder(m.cameraPosition).tilt(if (drieD) 60.0 else 0.0).build()), 500) } }
+    fun noord() { map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(org.maplibre.android.camera.CameraPosition.Builder(m.cameraPosition).bearing(0.0).tilt(0.0).build()), 500) } }
+}
+
 /** An area of rings of [lon, lat]. */
 data class MapArea(val id: String, val rings: List<List<List<Double>>>, val color: Long, val fill: Double = 0.18, val dashed: Boolean = false, val width: Double = 2.0)
 /** A line: dashed (station or helicopter → alert) or solid (a helicopter's route). */
@@ -129,6 +141,12 @@ fun AMap(
     onWegClick: ((nl.lrvdlinden.aalerts.data.WegKeuze) -> Unit)? = null,
     /** When the map stops moving: zoom and the visible area (minLon, minLat, maxLon, maxLat). */
     onViewport: ((Double, Double, Double, Double, Double) -> Unit)? = null,
+    /** 2.1.1 Kaartopties: "standaard", "satelliet" (aerial photo) or "hybride" (photo with the names and roads on top). */
+    kaartType: String = "standaard",
+    /** 2.1.1: buildings in 3D (visible when the map is tilted). */
+    gebouwen3D: Boolean = false,
+    /** 2.1.1: the floating buttons (my location, 3D/2D, compass, back to my region) move the camera through this. */
+    besturing: KaartBesturing? = null,
 ) {
     val ctx = LocalContext.current
     // Map colours (light by default, dark or automatic) and "Rustige kaartkleuren" (Kaart en helikopters).
@@ -176,8 +194,8 @@ fun AMap(
         mapView.getMapAsync { m ->
             map = m
             m.uiSettings.apply {
-                isRotateGesturesEnabled = false
-                isTiltGesturesEnabled = false
+                isRotateGesturesEnabled = interactive && besturing != null
+                isTiltGesturesEnabled = interactive && besturing != null
                 isCompassEnabled = false
                 isScrollGesturesEnabled = interactive
                 isZoomGesturesEnabled = interactive
@@ -200,7 +218,8 @@ fun AMap(
                 m.cameraPosition.target?.let { t -> idle.value?.invoke(t.latitude, t.longitude) }
                 viewport.value?.let { v -> runCatching { m.projection.visibleRegion.latLngBounds }.getOrNull()?.let { b -> v(m.cameraPosition.zoom, b.longitudeWest, b.latitudeSouth, b.longitudeEast, b.latitudeNorth) } }
             }
-            m.addOnCameraMoveListener { val z = (m.cameraPosition.zoom * 20).toInt(); if (z != zoomStap) zoomStap = z }
+            m.addOnCameraMoveListener { val z = (m.cameraPosition.zoom * 20).toInt(); if (z != zoomStap) zoomStap = z; besturing?.bijwerken(m) }
+            besturing?.map = m
             style = null
             m.setStyle(Style.Builder().fromUri(if (dark) STYLE_DARK else if (muted) STYLE_MUTED else STYLE_LIGHT)) { s ->
                 s.addSource(GeoJsonSource("a-areas"))
@@ -243,6 +262,28 @@ fun AMap(
                 ))
                 style = s
             }
+        }
+    }
+
+    // Kaartopties: aerial photo (PDOK, open data) under our layers, for hybrid under the names of the map; 3D buildings.
+    LaunchedEffect(style, kaartType, gebouwen3D) {
+        val s = style ?: return@LaunchedEffect
+        s.getLayer("a-sat")?.let { s.removeLayer(it) }
+        s.getSource("a-sat")?.let { s.removeSource(it) }
+        s.getLayer("a-3d")?.let { s.removeLayer(it) }
+        if (kaartType == "satelliet" || kaartType == "hybride") {
+            s.addSource(org.maplibre.android.style.sources.RasterSource("a-sat",
+                org.maplibre.android.style.sources.TileSet("2.1.0", "https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/EPSG:3857/{z}/{x}/{y}.jpeg")
+                    .apply { minZoom = 6f; maxZoom = 19f; attribution = "Luchtfoto: PDOK (CC BY 4.0)" }, 256))
+            val onder = if (kaartType == "hybride") s.layers.firstOrNull { it is SymbolLayer && !it.id.startsWith("a-") }?.id ?: "a-fill" else "a-fill"
+            s.addLayerBelow(org.maplibre.android.style.layers.RasterLayer("a-sat", "a-sat"), onder)
+        }
+        if (gebouwen3D && s.getSource("openmaptiles") != null) {
+            s.addLayerBelow(org.maplibre.android.style.layers.FillExtrusionLayer("a-3d", "openmaptiles").withSourceLayer("building").withProperties(
+                org.maplibre.android.style.layers.PropertyFactory.fillExtrusionColor(if (dark) "#3a3a3c" else "#d9d4cc"),
+                org.maplibre.android.style.layers.PropertyFactory.fillExtrusionHeight(Expression.coalesce(Expression.toNumber(Expression.get("render_height")), Expression.literal(6))),
+                org.maplibre.android.style.layers.PropertyFactory.fillExtrusionBase(Expression.coalesce(Expression.toNumber(Expression.get("render_min_height")), Expression.literal(0))),
+                org.maplibre.android.style.layers.PropertyFactory.fillExtrusionOpacity(0.8f)), "a-fill")
         }
     }
 
