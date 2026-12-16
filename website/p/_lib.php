@@ -2,7 +2,7 @@
 declare(strict_types=1);
 /**
  * Pages of a-alerts.nl made on the server (PHP), so Google and link previews get the real content in the HTML:
- * /melding/{dienst}/{guid}, /plaats/{naam}, /eenheid/{capcode}, /post/{id}, /statistieken, /afkortingen and the
+ * /melding/{dienst}/{guid}, /plaats/{naam}, /eenheid/{capcode}, /post/{id}, /statistieken (+ /statistieken/{categorie}), /afkortingen and the
  * sitemap of those pages. The data comes from api.a-alerts.nl (public routes only, no keys on this site), cached here
  * for a minute. Ambulance alerts: the page works with the link but is never indexed. Street and house number are shown
  * for every alert as soon as they are known.
@@ -88,7 +88,8 @@ function ap_kop(array $o): void {
 <link rel="manifest" href="/site.webmanifest">
 <link rel="stylesheet" href="/assets/css/base.css?v=59">
 <link rel="stylesheet" href="/assets/css/pagina.css?v=1">
-<?php if (!empty($o['ld'])): ?><script type="application/ld+json"><?= json_encode($o['ld'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?></script>
+<?php foreach ($o['css'] ?? [] as $css): ?><link rel="stylesheet" href="<?= ap_h($css) ?>">
+<?php endforeach; ?><?php if (!empty($o['ld'])): ?><script type="application/ld+json"><?= json_encode($o['ld'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?></script>
 <?php endif; ?>
 <script src="/config.js?v=63"></script>
 <script src="/assets/js/consent.js?v=59" defer></script>

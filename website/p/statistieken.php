@@ -1,15 +1,36 @@
 <?php
 declare(strict_types=1);
-// /statistieken: the P2000 figures of the last 28 days (or ?dagen=7/90), made from the stored alerts.
-require __DIR__ . '/_lib.php';
+// /statistieken: overview of the statistics categories (2.1.1: P2000, Politie, Brandweer, Ambulance, Helikopters,
+// Hulpdienstlocaties; only the available ones) and below it the P2000 figures of the last 28 days (or ?dagen=7/90),
+// made from the stored alerts.
+require __DIR__ . '/_stat.php';
 
 $dagen = (int)($_GET['dagen'] ?? 28); if (!in_array($dagen, [7, 28, 90], true)) $dagen = 28;
 $st = ap_api('/v1/statistiek?dagen=' . $dagen, 600);
-ap_kop(['titel' => "P2000-statistieken: de laatste $dagen dagen", 'omschrijving' => "Hoeveel meldingen van brandweer, ambulance en politie waren er de laatste $dagen dagen? Per uur, per weekdag, per dienst en prioriteit, de drukste plaatsen en eenheden.",
-  'pad' => '/statistieken' . ($dagen !== 28 ? "?dagen=$dagen" : ''), 'nav' => 'stat', 'index' => $dagen === 28]);
+// Categories whose source is available, with at most two key figures each from the overview (never added up).
+$alleBronnen = st_bronnen();
+$cats = array_values(array_filter(array_keys(ST_CAT), fn($id) => st_bronnen_van($alleBronnen, $id)));
+$kern = [];
+$ov = $cats ? ap_api('/v1/statistics/overview', 900) : null;
+$doelNaarCat = ['heli' => 'helikopters', 'helikopters' => 'helikopters', 'locaties' => 'hulpdienstlocaties', 'hulpdienstlocaties' => 'hulpdienstlocaties'];
+foreach ((array)($ov['kerncijfers'] ?? []) as $k) {
+  if (!is_array($k)) continue;
+  $d = (string)($k['doel'] ?? $k['kleur'] ?? '');
+  $kern[$doelNaarCat[$d] ?? $d][] = $k;
+}
+ap_kop(['titel' => $cats ? 'Statistieken: P2000, politie, brandweer, ambulance en helikopters' : "P2000-statistieken: de laatste $dagen dagen",
+  'omschrijving' => $cats ? 'Officiële cijfers van politie, brandweer en ambulance, P2000-meldingen, waargenomen helikoptervluchten en hulpdienstlocaties, met grafieken en de bron bij elk cijfer.' : "Hoeveel meldingen van brandweer, ambulance en politie waren er de laatste $dagen dagen? Per uur, per weekdag, per dienst en prioriteit, de drukste plaatsen en eenheden.",
+  'pad' => '/statistieken' . ($dagen !== 28 ? "?dagen=$dagen" : ''), 'nav' => 'stat', 'index' => $dagen === 28, 'css' => ['/assets/css/statistieken.css?v=1']]);
 ?>
-<article class="pa">
+<?php if ($cats): ?>
+<article class="pa st" style="margin-bottom:18px">
   <h1>Statistieken</h1>
+  <p class="pa-m">Kies een onderwerp. P2000 komt uit de eigen meldingen van A-Alerts; politie, brandweer en ambulance uit hun officiële open data, met de bron bij elk cijfer.</p>
+  <div class="st-cats"><?php foreach ($cats as $id) echo st_kaart($id, $kern[$id] ?? []); ?></div>
+</article>
+<?php endif; ?>
+<article class="pa">
+  <?php if ($cats): ?><h2 style="margin-top:0">P2000 in de gemeente Apeldoorn</h2><?php else: ?><h1>Statistieken</h1><?php endif; ?>
   <p class="pa-m">P2000-meldingen van de laatste <?= $dagen ?> dagen. Test- en oefenmeldingen tellen niet mee.
     <span class="pt"><?php foreach ([7, 28, 90] as $d): ?><a href="/statistieken<?= $d !== 28 ? "?dagen=$d" : '' ?>"<?= $d === $dagen ? ' aria-current="page"' : '' ?>><?= $d ?> dagen</a><?php endforeach; ?></span></p>
   <?php if (!is_array($st)): ?>
