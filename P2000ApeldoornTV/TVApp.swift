@@ -40,6 +40,8 @@ final class TVSettings {
     var alarmSeconds: Int { didSet { d.set(alarmSeconds, forKey: "tv.alarmSeconds") } }
     /// The map flies past the latest alerts by itself.
     var autoTour: Bool { didSet { d.set(autoTour, forKey: "tv.tour") } }
+    /// Dynamic legend on the meldkamer map (2.1.1): only the layers that are on.
+    var legenda: Bool { didSet { d.set(legenda, forKey: "tv.legenda") } }
     /// Keep the screen on (no screensaver).
     var keepAwake: Bool { didSet { d.set(keepAwake, forKey: "tv.awake"); UIApplication.shared.isIdleTimerDisabled = keepAwake } }
 
@@ -48,6 +50,7 @@ final class TVSettings {
         alarmOnlyUrgent = d.object(forKey: "tv.alarmUrgent") as? Bool ?? false
         alarmSeconds = d.object(forKey: "tv.alarmSeconds") as? Int ?? 15
         autoTour = d.object(forKey: "tv.tour") as? Bool ?? true
+        legenda = d.object(forKey: "tv.legenda") as? Bool ?? true
         keepAwake = d.object(forKey: "tv.awake") as? Bool ?? true
     }
 }

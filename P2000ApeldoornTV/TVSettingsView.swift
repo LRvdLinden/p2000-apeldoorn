@@ -22,6 +22,7 @@ struct TVSettingsView: View {
                         Text("60 s").tag(60)
                     }
                     Toggle(L("Kaart gaat zelf langs de meldingen"), isOn: $tv.autoTour)
+                    Toggle(L("Legenda op de kaart"), isOn: $tv.legenda)
                     Toggle(L("Scherm altijd aan"), isOn: $tv.keepAwake)
                     Picker(L("Kaart"), selection: $settings.mapType) {
                         Text(L("Standaard")).tag("standard")
@@ -41,7 +42,7 @@ struct TVSettingsView: View {
                 ForEach(KaartLaagGroep.allCases) { groep in
                     Section {
                         // The TV map shows the region only: no layers for all of the Netherlands.
-                        ForEach(groep.lagen.filter { ![.verkeerNL, .knmiNL, .regio, .knrm, .bruggen, .natuurbrand, .bliksem].contains($0) }) { l in
+                        ForEach(groep.lagen.filter { ![.verkeerNL, .knmiNL, .regio, .buienradar].contains($0) }) { l in
                             Toggle(isOn: Binding(get: { settings.laag(l) }, set: { settings.setLaag(l, $0) })) {
                                 Label(l.titel, systemImage: l.systemImage)
                             }

@@ -310,10 +310,11 @@ extension MapStyleSetting {
     @MainActor static func style(for settings: AppSettings, pointsOfInterest: Bool = false) -> MapStyle {
         let poi: PointOfInterestCategories = pointsOfInterest ? .all : .excludingAll
         let nadruk: MapStyle.StandardEmphasis = settings.gedemptKaart ? .muted : .automatic
+        let hoogte: MapStyle.Elevation = settings.kaart3D ? .realistic : .flat
         switch settings.mapType {
-        case "satellite": return .imagery(elevation: .realistic)
-        case "hybrid": return .hybrid(elevation: .realistic, pointsOfInterest: poi)
-        default: return .standard(elevation: .realistic, emphasis: nadruk, pointsOfInterest: poi)
+        case "satellite": return .imagery(elevation: hoogte)
+        case "hybrid": return .hybrid(elevation: hoogte, pointsOfInterest: poi)
+        default: return .standard(elevation: hoogte, emphasis: nadruk, pointsOfInterest: poi)
         }
     }
 }

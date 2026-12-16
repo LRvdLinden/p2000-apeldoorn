@@ -277,15 +277,76 @@ final class NatuurbrandStore {
     }
 }
 
-/// "Fase 2" badge with a flame, in the colour of the phase.
+/// "Fase 2" badge with a flame, in the colour of the phase. On the map and in the sheet with a white rim and a shadow.
 struct FaseBadge: View {
     let fase: Int
+    var rand = false
+    var groot = false
     var body: some View {
         Label(Lf("Fase %lld", fase), systemImage: "flame.fill")
-            .font(AppFont.body(12, .bold, relativeTo: .caption))
+            .font(AppFont.body(groot ? 15 : 12, .bold, relativeTo: .caption))
             .foregroundStyle(.white)
-            .padding(.horizontal, 9).padding(.vertical, 4)
+            .padding(.horizontal, groot ? 12 : 9).padding(.vertical, groot ? 6 : 4)
             .background(NatuurbrandInfo.kleur(fase), in: Capsule())
+            .overlay { if rand { Capsule().strokeBorder(.white, lineWidth: 2) } }
+            .shadow(color: .black.opacity(rand ? 0.25 : 0), radius: 3, y: 1)
+    }
+}
+
+/// Tapped wildfire label on the map: region, phase, explanation, what you can do, time and a link.
+struct NatuurbrandVel: View {
+    let keuze: NatuurbrandKeuze
+    var onClose: () -> Void
+
+    /// Our own advice per phase (more from phase 2).
+    static func adviezen(_ fase: Int) -> [String] {
+        var a = [L("Wees voorzichtig met vuur in de natuur."), L("Zie je een natuurbrand? Bel direct 112.")]
+        if fase >= 2 {
+            a += [L("Barbecue en rook niet in de natuur."), L("Gooi geen sigaretten of glas weg."), L("Parkeer niet op droog gras.")]
+        }
+        if fase >= 3 {
+            a += [L("Open vuur is verboden, ook een vuurkorf of kampvuur."), L("Volg de aanwijzingen van brandweer en boswachters, en houd uitgangen vrij.")]
+        }
+        return a
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(L("Natuurbrandrisico")).font(AppFont.body(14, .semibold)).foregroundStyle(.secondary)
+                        Text(keuze.regio).font(AppFont.heading(26)).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer()
+                    Button(action: onClose) { Image(systemName: "xmark.circle.fill").font(.title2).foregroundStyle(.secondary) }
+                        .buttonStyle(.plain).accessibilityLabel(L("Sluit"))
+                }
+                HStack(spacing: 10) {
+                    FaseBadge(fase: keuze.fase, rand: true, groot: true)
+                    Text(NatuurbrandInfo.titel(keuze.fase)).font(AppFont.body(17, .semibold)).foregroundStyle(NatuurbrandInfo.kleur(keuze.fase))
+                }
+                Text(NatuurbrandInfo.uitleg(keuze.fase)).font(AppFont.body(16)).fixedSize(horizontal: false, vertical: true)
+                Text(L("Wat kun je doen?")).font(AppFont.heading(19)).padding(.top, 4)
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(Self.adviezen(keuze.fase), id: \.self) { a in
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(Color(hex: 0x34A853))
+                            Text(a).font(AppFont.body(16)).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    if let b = keuze.bijgewerkt {
+                        Text(Lf("Bijgewerkt %@", b.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).hour().minute())))
+                    }
+                    Link(L("Meer op brandweer.nl"), destination: keuze.link ?? URL(string: "https://www.brandweer.nl/natuurbrandrisico/")!)
+                }
+                .font(AppFont.body(14)).foregroundStyle(.secondary)
+                .padding(.top, 4)
+            }
+            .padding(22)
+        }
     }
 }
 
@@ -351,6 +412,15 @@ final class BliksemStore {
     private(set) var geladen: Date?
 
     var beschikbaar: Bool { info?.beschikbaar == true }
+    /// Time bar: show the discharges up to this many minutes before `tot` (nil = live, everything).
+    var tot: Int?
+
+    /// The squares to draw for the chosen moment on the time bar.
+    var zichtbareCellen: [BliksemInfo.Cel] {
+        guard let info else { return [] }
+        guard let t = tot else { return info.cellen }
+        return info.cellen.filter { $0.min >= t }
+    }
 
     func laad(force: Bool = false) async {
         guard force || geladen.map({ Date.now.timeIntervalSince($0) > 240 }) ?? true else { return }
@@ -413,10 +483,13 @@ struct RadarFrame: Decodable, Sendable, Identifiable, Hashable {
 }
 
 /// A tapped wildfire label: region, phase and advice.
-struct NatuurbrandKeuze: Equatable {
+struct NatuurbrandKeuze: Identifiable, Equatable {
     let regio: String
     let fase: Int
     let advies: String?
+    var bijgewerkt: Date? = nil
+    var link: URL? = nil
+    var id: String { regio }
 }
 
 extension Veiligheidsregio {

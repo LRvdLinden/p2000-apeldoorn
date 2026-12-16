@@ -8,20 +8,14 @@ struct MapScreen: View {
     @Environment(AppSettings.self) private var settings
     @Environment(WaarschuwingStore.self) private var waarschuwingen
 
-    enum Range: Int, CaseIterable, Identifiable {
-        case uur6 = 6, uur24 = 24, dagen7 = 168
-        var id: Int { rawValue }
-        var label: String {
-            switch self {
-            case .uur6: return L("6 uur")
-            case .uur24: return L("24 uur")
-            case .dagen7: return L("7 dagen")
-            }
-        }
-    }
-
-    /// The map opens on the last 6 hours.
-    @State private var range: Range = .uur6
+    /// The map opens on the last 6 hours. Map only (Filter kaart); the fixed filters stay in Instellingen › Filteren.
+    @State private var range: KaartPeriode = .uur6
+    /// Filter kaart: services (and KNRM/bridges) shown on the map, and priority.
+    @State private var zichtbareSub: Set<String> = ["knrm", "brug"]
+    @State private var kaartPrio: KaartPrioriteit = .alles
+    @State private var showFilter = false
+    @State private var showLegenda = false
+    @State private var showOpties = false
     @State private var selected: Melding?
     @State private var selectedCluster: PlaatsCluster?
     /// The group that is fanned out on the map (tap on a ring with a number).
@@ -70,17 +64,38 @@ struct MapScreen: View {
     static let apeldoorn = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: Config.center.lat, longitude: Config.center.lon),
                                               span: MKCoordinateSpan(latitudeDelta: 0.15, longitudeDelta: 0.15))
 
-    private var cutoff: Date { Date.now.addingTimeInterval(-Double(range.rawValue) * 3600) }
+    private var cutoff: Date { range.interval.van }
+    private var einde: Date { range.interval.tot }
+
+    /// The map filter of the alerts: period, service (KNRM and bridges apart), priority.
+    private func inKaartFilter(_ m: Melding) -> Bool {
+        guard m.datum >= cutoff, m.datum <= einde else { return false }
+        if let sub = m.subdienst, sub == "knrm" || sub == "brug" {
+            guard zichtbareSub.contains(sub) else { return false }
+        } else if !(visibleDiensten.contains(m.dienst) || !Dienst.selectable.contains(m.dienst)) {
+            return false
+        }
+        return kaartPrio.past(m)
+    }
+
+    /// Alerts on the map now (for the count in Filter kaart).
+    private var aantalOpKaart: Int {
+        guard settings.laag(.p2000) else { return 0 }
+        return store.meldingen.filter { $0.hasCoordinate && inKaartFilter($0) && settings.matchesList($0) }.count
+    }
+
+    /// "Laatste 6 uur · alle diensten"
+    private var filterTekst: String {
+        let alleDiensten = visibleDiensten.isSuperset(of: Dienst.selectable) && zichtbareSub.count == 2
+        var delen = [range.lang, alleDiensten ? L("alle diensten") : Lf("%lld diensten", visibleDiensten.count + zichtbareSub.count)]
+        if kaartPrio != .alles { delen.append(kaartPrio.label) }
+        return delen.joined(separator: " · ")
+    }
 
     /// Alerts with a street get their own pin; alerts with only a town name are grouped into one marker per town.
     private var layout: (pins: [MapPin], clusters: [PlaatsCluster]) {
         guard settings.laag(.p2000) else { return ([], []) }
-        let cutoff = cutoff
-        return MapLayout.build(store.meldingen.filter {
-            $0.datum >= cutoff
-                && (visibleDiensten.contains($0.dienst) || !Dienst.selectable.contains($0.dienst))
-                && settings.matchesList($0)
-        })
+        return MapLayout.build(store.meldingen.filter { inKaartFilter($0) && settings.matchesList($0) }, samenvoegen: settings.kaartSamenvoegen)
     }
 
     /// NL-Alert and Burgernet within the period (or still active), KNMI while it applies.
@@ -95,7 +110,7 @@ struct MapScreen: View {
             case .vnog: guard settings.laag(.vnog), w.coordinate != nil else { return false }
             case .knmi: guard settings.laag(.knmi), !w.isBeeindigd else { return false }
             }
-            guard !w.isBeeindigd || (w.einde ?? w.start) >= cutoff else { return false }
+            guard w.start <= einde, !w.isBeeindigd || (w.einde ?? w.start) >= cutoff else { return false }
             return settings.matchesList(w)
         }
     }
@@ -154,12 +169,20 @@ struct MapScreen: View {
             .mapStyle(MapStyleSetting.style(for: settings))
             .kaartThema()
             .mapControls {
+                MapUserLocationButton()
+                MapPitchToggle()
                 MapCompass()
                 MapScaleView()
-                MapUserLocationButton()
             }
             .overlay {
                 if settings.laag(.buienradar) { RadarOverlay(proxy: proxy, camera: cameraTeller) }
+            }
+            .overlay(alignment: .topLeading) {
+                if showLegenda {
+                    KaartLegenda(diensten: visibleDiensten, sub: zichtbareSub) { withAnimation { showLegenda = false } }
+                        .padding(.leading, 12).padding(.top, 170)
+                        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topLeading)))
+                }
             }
             .onMapCameraChange(frequency: .continuous) { ctx in
                 if settings.laag(.buienradar) { cameraTeller &+= 1 }
@@ -261,19 +284,16 @@ struct MapScreen: View {
                     try? await Task.sleep(for: .seconds(1800))
                 }
             }
-            .task(id: settings.laag(.bliksem)) {
+            .task(id: settings.laag(.bliksem) || settings.laag(.buienradar)) {
+                if settings.laag(.bliksem) || settings.laag(.buienradar) { await VeiligheidsregioStore.shared.laad() }
                 while settings.laag(.bliksem), !Task.isCancelled {
                     await bliksem.laad(force: true)
                     try? await Task.sleep(for: .seconds(300))
                 }
             }
-            .alert(gekozenNatuurbrand.map { Lf("%@: fase %lld", $0.regio, $0.fase) } ?? "",
-                   isPresented: Binding(get: { gekozenNatuurbrand != nil }, set: { if !$0 { gekozenNatuurbrand = nil } })) {
-                Button(L("OK"), role: .cancel) { gekozenNatuurbrand = nil }
-            } message: {
-                if let k = gekozenNatuurbrand {
-                    Text([NatuurbrandInfo.titel(k.fase), k.advies ?? NatuurbrandInfo.uitleg(k.fase)].joined(separator: ". "))
-                }
+            .sheet(item: $gekozenNatuurbrand) { k in
+                NatuurbrandVel(keuze: k) { gekozenNatuurbrand = nil }
+                    .presentationDetents([.medium, .large])
             }
             .task(id: settings.laag(.buienradar)) {
                 while settings.laag(.buienradar), !Task.isCancelled {
@@ -300,27 +320,19 @@ struct MapScreen: View {
             .toolbarBackground(.visible, for: .navigationBar)
             #endif
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button { showLagen = true } label: {
-                        Label(L("Kaartlagen"), systemImage: "square.3.layers.3d")
-                    }
+                // "Live": connected to the server or not (Kaartopties and the period moved onto the map, 2.1.1).
+                ToolbarItem(placement: .navigation) {
+                    LivePil(online: store.isOnline)
                 }
-                ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        Picker(L("Kaarttype"), selection: Bindable(settings).mapType) {
-                            Text(L("Standaard")).tag("standard")
-                            Text(L("Satelliet")).tag("satellite")
-                            Text(L("Hybride")).tag("hybrid")
-                        }
-                        Button {
-                            withAnimation { position = .region(Self.apeldoorn) }
-                        } label: {
-                            Label(L("Terug naar Apeldoorn"), systemImage: "scope")
-                        }
-                    } label: {
-                        Label(L("Kaartopties"), systemImage: "map")
-                    }
-                }
+            }
+            .sheet(isPresented: $showFilter) {
+                KaartFilterVel(periode: $range, diensten: $visibleDiensten, sub: $zichtbareSub, prio: $kaartPrio, aantal: aantalOpKaart)
+                    .presentationDetents([.medium, .large])
+            }
+            .sheet(isPresented: $showOpties) {
+                KaartOptiesVel(terug: { withAnimation { position = .region(Self.apeldoorn) } },
+                               lagen: { showOpties = false; Task { try? await Task.sleep(for: .milliseconds(450)); showLagen = true } })
+                    .presentationDetents([.medium, .large])
             }
             .onAppear { helis.start(); lucht.zet(luchtAan); volgGevraagd() }
             .onChange(of: luchtAan) { _, on in
@@ -390,6 +402,16 @@ struct MapScreen: View {
     }
 
     /// The region in the middle of the map when zoomed in far enough (layer on and the region ticked).
+    /// Time bar under the map: with the rain radar (frames from the server) or lightning on.
+    private var toonTijdbalk: Bool {
+        (settings.laag(.buienradar) && radar.frames.count > 1) || (settings.laag(.bliksem) && bliksem.beschikbaar)
+    }
+    /// The region in the middle of the map (pill above the time bar), also without the layer Veiligheidsregio's.
+    private var regioInBeeld: Veiligheidsregio? {
+        guard let z = zicht else { return nil }
+        return VeiligheidsregioStore.shared.regio(op: z.center)
+    }
+
     private var huidigeRegio: Veiligheidsregio? {
         guard settings.laag(.regios), let z = zicht, z.span.latitudeDelta < 0.35,
               let r = VeiligheidsregioStore.shared.regio(op: z.center), settings.regioZichtbaar(r.nr) else { return nil }
@@ -469,9 +491,12 @@ struct MapScreen: View {
             ForEach(VeiligheidsregioStore.shared.regios) { r in
                 if let n = natuurbrand.regio(r.nr) {
                     Annotation(r.naam, coordinate: r.labelPunt, anchor: .center) {
-                        FaseBadge(fase: n.fase)
-                            .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
-                            .onTapGesture { gekozenNatuurbrand = NatuurbrandKeuze(regio: r.naam, fase: n.fase, advies: n.advies) }
+                        FaseBadge(fase: n.fase, rand: true)
+                            .onTapGesture {
+                                gekozenNatuurbrand = NatuurbrandKeuze(regio: r.naam, fase: n.fase, advies: n.advies,
+                                                                      bijgewerkt: natuurbrand.info?.bijgewerkt.flatMap(Fmt.parseISO),
+                                                                      link: natuurbrand.info?.link.flatMap(URL.init(string:)))
+                            }
                             .accessibilityAddTraits(.isButton)
                             .accessibilityLabel(Lf("%@: natuurbrandrisico fase %lld", r.naam, n.fase))
                     }
@@ -480,7 +505,7 @@ struct MapScreen: View {
             }
         }
         if settings.laag(.bliksem), let b = bliksem.info, b.beschikbaar {
-            ForEach(b.cellen) { c in
+            ForEach(bliksem.zichtbareCellen) { c in
                 MapPolygon(coordinates: b.vierkant(c)).foregroundStyle(BliksemInfo.kleur(minuten: c.min).opacity(0.8))
             }
         }
@@ -692,13 +717,13 @@ struct MapScreen: View {
 
     private var onderkaart: some View {
         VStack(alignment: .trailing, spacing: 8) {
-            if settings.laag(.buienradar), radar.frames.count > 1 {
-                RadarTijdbalk()
-            }
-            if let r = huidigeRegio {
+            if let r = huidigeRegio ?? (toonTijdbalk ? regioInBeeld : nil) {
                 RegioPil(regio: r)
                     .transition(.opacity)
                     .animation(.easeOut(duration: 0.2), value: r.nr)
+            }
+            if toonTijdbalk {
+                RadarTijdbalk(radarAan: settings.laag(.buienradar), bliksemAan: settings.laag(.bliksem) && bliksem.beschikbaar)
             }
             Group {
                 if let selected {
@@ -758,13 +783,35 @@ struct MapScreen: View {
         return AppSettings.distanceKm(settings.currentLat, settings.currentLon, lat, lon)
     }
 
+    /// Left: Lagen (long press: Kaartopties) and Legenda; middle: the filter pill with the active choice.
+    /// Location, 3D/2D and the compass are the map's own buttons on the right.
+    private var kaartKnoppen: some View {
+        HStack(spacing: 8) {
+            KaartKnop(symbool: "square.3.layers.3d", label: L("Kaartlagen"))
+                .onTapGesture { showLagen = true }
+                .onLongPressGesture(minimumDuration: 0.45) { showOpties = true }
+                .accessibilityAction(named: Text(L("Kaartopties"))) { showOpties = true }
+            KaartKnop(symbool: "list.bullet", label: L("Legenda"), aan: showLegenda)
+                .onTapGesture { withAnimation(.snappy) { showLegenda.toggle() } }
+            Button { showFilter = true } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "line.3.horizontal.decrease.circle").font(.system(size: 15, weight: .semibold))
+                    Text(filterTekst).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                .font(AppFont.body(14, .semibold, relativeTo: .subheadline))
+                .foregroundStyle(Theme.red)
+                .padding(.horizontal, 14).padding(.vertical, 9)
+                .background(.regularMaterial, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(L("Filter kaart"))
+            Spacer(minLength: 0)
+        }
+    }
+
     private var controls: some View {
         VStack(spacing: 8) {
-            Picker(L("Periode"), selection: $range) {
-                ForEach(Range.allCases) { Text($0.label).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            kaartKnoppen
 
             // A pill with 0 is hidden and comes back as soon as there is one.
             // One row of filter chips: the disciplines, Burgernet and NL-Alert and the
@@ -835,8 +882,6 @@ struct MapScreen: View {
                 .padding(.horizontal, 1)
             }
         }
-        .padding(10)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .padding(.horizontal)
         .padding(.top, 6)
     }
@@ -848,6 +893,7 @@ struct MapScreen: View {
                 .font(AppFont.body(12, .bold, relativeTo: .caption).monospacedDigit())
                 .padding(.horizontal, 9).padding(.vertical, 5)
                 .background(on ? color.opacity(0.22) : Color.secondary.opacity(0.08), in: Capsule())
+                .background(.regularMaterial, in: Capsule())
                 .overlay(Capsule().strokeBorder(on ? color : .clear, lineWidth: 1))
                 .opacity(on ? 1 : 0.5)
         }
@@ -859,7 +905,7 @@ struct MapScreen: View {
     /// NL-Alert or Burgernet in the chosen period (or still active).
     private func aantal(_ bron: Waarschuwing.Bron) -> Int {
         let cutoff = cutoff
-        return waarschuwingen.items.filter { $0.bron == bron && (!$0.isBeeindigd || ($0.einde ?? $0.start) >= cutoff) && settings.matchesList($0) }.count
+        return waarschuwingen.items.filter { $0.bron == bron && $0.start <= einde && (!$0.isBeeindigd || ($0.einde ?? $0.start) >= cutoff) && settings.matchesList($0) }.count
     }
 
     private struct HeliSoort { let soort: String; let naam: String; let color: Color; let items: [Helikopter] }
@@ -892,7 +938,7 @@ struct MapScreen: View {
         let cutoff = cutoff
         // The same alerts as on the map: within the period and through the same filter (places, radius, priority,
         // hidden types), so the number on the pill is what you can find on the map.
-        return store.meldingen.filter { $0.dienst == d && $0.hasCoordinate && $0.datum >= cutoff && settings.matchesList($0) }.count
+        return store.meldingen.filter { $0.dienst == d && $0.hasCoordinate && $0.datum >= cutoff && $0.datum <= einde && settings.matchesList($0) }.count
     }
 }
 

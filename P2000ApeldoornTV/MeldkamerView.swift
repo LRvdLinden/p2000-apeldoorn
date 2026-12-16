@@ -69,6 +69,34 @@ struct MeldkamerView: View {
     // MARK: Map
 
     /// Hectometre signs, matrix signs, text signs and jams around the alert in focus, only while zoomed in on it.
+    /// 2.1.1: KNRM stations and bridges, wildfire risk (phase label per region, phase 2 and 3 coloured) and lightning.
+    @MapContentBuilder private var tvNieuweLagen: some MapContent {
+        ForEach(PostenStore.shared.items.filter { ($0.soort == .knrm || $0.soort == .bruggen) && settings.laag($0.soort.laag) }) { p in
+            Annotation(p.naam, coordinate: p.coordinate, anchor: .center) { PostIcon(soort: p.soort, size: 32, open: p.open) }
+                .annotationTitles(.hidden)
+        }
+        if settings.laag(.natuurbrand), NatuurbrandStore.shared.beschikbaar {
+            ForEach(VeiligheidsregioStore.shared.regios.filter { (NatuurbrandStore.shared.regio($0.nr)?.fase ?? 1) >= 2 }) { r in
+                let fase = NatuurbrandStore.shared.regio(r.nr)?.fase ?? 1
+                ForEach(Array(r.vlakken.enumerated()), id: \.offset) { _, ring in
+                    MapPolygon(coordinates: ring).foregroundStyle(NatuurbrandInfo.kleur(fase).opacity(0.22))
+                        .stroke(NatuurbrandInfo.kleur(fase).opacity(0.8), lineWidth: 2)
+                }
+            }
+            ForEach(VeiligheidsregioStore.shared.regios.filter { NatuurbrandStore.shared.regio($0.nr) != nil }) { r in
+                Annotation(r.naam, coordinate: r.labelPunt, anchor: .center) {
+                    FaseBadge(fase: NatuurbrandStore.shared.regio(r.nr)?.fase ?? 1, rand: true, groot: true)
+                }
+                .annotationTitles(.hidden)
+            }
+        }
+        if settings.laag(.bliksem), let b = BliksemStore.shared.info, b.beschikbaar {
+            ForEach(b.cellen) { c in
+                MapPolygon(coordinates: b.vierkant(c)).foregroundStyle(BliksemInfo.kleur(minuten: c.min).opacity(0.8))
+            }
+        }
+    }
+
     @MapContentBuilder private var snelwegLaag: some MapContent {
         if focusGuid != nil && dichtbij {
             SnelwegLaag(beeld: weg.beeld, schaal: 1.4, toonMatrix: settings.wegBeeldAan(.matrix), toonPalen: settings.wegBeeldAan(.hectometer))
@@ -151,6 +179,7 @@ struct MeldkamerView: View {
                     }
                 }
                 snelwegLaag
+                tvNieuweLagen
                 // Hospitals and helicopter bases.
                 if settings.laag(.ziekenhuizen) || settings.laag(.helibases) {
                     ForEach(LocatieStore.shared.items.filter { settings.laag($0.isBasis ? .helibases : .ziekenhuizen) }) { l in
@@ -227,6 +256,31 @@ struct MeldkamerView: View {
                 zicht = ctx.region
             }
             .task(id: settings.laag(.regios)) { if settings.laag(.regios) { await VeiligheidsregioStore.shared.laad() } }
+            .task(id: settings.laag(.knrm) || settings.laag(.bruggen)) {
+                while settings.laag(.knrm) || settings.laag(.bruggen), !Task.isCancelled {
+                    await PostenStore.shared.laad()
+                    await PostenStore.shared.vernieuwBruggen()
+                    try? await Task.sleep(for: .seconds(300))
+                }
+            }
+            .task(id: settings.laag(.natuurbrand)) {
+                guard settings.laag(.natuurbrand) else { return }
+                await VeiligheidsregioStore.shared.laad()
+                while settings.laag(.natuurbrand), !Task.isCancelled {
+                    await NatuurbrandStore.shared.laad(force: true)
+                    try? await Task.sleep(for: .seconds(1800))
+                }
+            }
+            .task(id: settings.laag(.bliksem)) {
+                while settings.laag(.bliksem), !Task.isCancelled {
+                    await BliksemStore.shared.laad(force: true)
+                    try? await Task.sleep(for: .seconds(300))
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                // Dynamic legend: only the layers that are on.
+                if tv.legenda { KaartLegenda(groot: true).padding(24).allowsHitTesting(false) }
+            }
             .overlay(alignment: .topTrailing) {
                 // The region in the middle of the map, small in the corner.
                 if settings.laag(.regios), let z = zicht, z.span.latitudeDelta < 0.35,

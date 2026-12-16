@@ -566,57 +566,237 @@ struct PostKaart: View {
     }
 }
 
-/// Time bar of the rain radar under the map: the last hour and the forecast for the next hour.
+/// Time bar under the map (rain radar and lightning): play button, slider, the time and "Live" on the right.
+/// Rain radar: the last hour and the forecast for the next hour (frames from the server). Lightning only: the last
+/// half hour in steps of 5 minutes (the squares up to that moment).
 struct RadarTijdbalk: View {
+    let radarAan: Bool
+    let bliksemAan: Bool
     @State private var radar = RadarStore.shared
+    @State private var bliksem = BliksemStore.shared
     @State private var speelt = false
 
+    private var metRadar: Bool { radarAan && radar.frames.count > 1 }
     private var frames: [RadarFrame] { radar.frames }
-    private var index: Int { radar.gekozen ?? radar.liveIndex ?? max(0, frames.count - 1) }
+    /// Number of steps and the step that is shown now.
+    private var aantal: Int { metRadar ? frames.count : 7 }
+    private var liveStap: Int { metRadar ? (radar.liveIndex ?? max(0, frames.count - 1)) : 6 }
+    private var stap: Int {
+        if metRadar { return radar.gekozen ?? liveStap }
+        return bliksem.tot.map { 6 - $0 / 5 } ?? 6
+    }
+    private var isLive: Bool { metRadar ? radar.gekozen == nil : bliksem.tot == nil }
+
+    private var tijd: Date? {
+        if metRadar { return frames.indices.contains(stap) ? frames[stap].at : radar.info?.tijd }
+        guard let tot = bliksem.info?.tot else { return nil }
+        return tot.addingTimeInterval(-Double((6 - stap) * 5) * 60)
+    }
+    private var isVerwachting: Bool { metRadar && frames.indices.contains(stap) && frames[stap].verwachting }
+    /// "+40 min" for the forecast, "-15 min" for the past; tap to go back to live.
+    private var verschilTekst: String {
+        let liveTijd: Date? = metRadar ? (frames.indices.contains(liveStap) ? frames[liveStap].at : nil) : bliksem.info?.tot
+        guard let t = tijd, let l = liveTijd else { return L("Live") }
+        let min = Int((t.timeIntervalSince(l) / 60).rounded())
+        return min > 0 ? Lf("+%lld min", min) : Lf("%lld min", min)
+    }
+
+    private func kies(_ i: Int) async {
+        if metRadar {
+            await radar.kies(i == liveStap ? nil : i)
+        } else {
+            bliksem.tot = i >= 6 ? nil : (6 - i) * 5
+        }
+    }
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Button {
                 speelt.toggle()
             } label: {
-                Image(systemName: speelt ? "pause.fill" : "play.fill").font(.system(size: 15, weight: .bold)).frame(width: 30, height: 30)
+                Image(systemName: speelt ? "pause.fill" : "play.fill").font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(Theme.red).frame(width: 32, height: 32)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(speelt ? L("Pauzeer") : L("Afspelen"))
-            VStack(spacing: 2) {
-                Slider(value: Binding(get: { Double(index) }, set: { v in
-                    speelt = false
-                    Task { await radar.kies(Int(v.rounded())) }
-                }), in: 0...Double(max(1, frames.count - 1)), step: 1)
-                .tint(frames.indices.contains(index) && frames[index].verwachting ? .orange : Theme.red)
-                HStack {
-                    Text(L("-1 uur"))
-                    Spacer()
-                    if frames.indices.contains(index) {
-                        Text((frames[index].verwachting ? L("Verwachting") + " " : "") + Fmt.time(frames[index].at)).bold()
-                    }
-                    Spacer()
-                    Text(L("+1 uur"))
-                }
-                .font(AppFont.body(11, relativeTo: .caption2)).foregroundStyle(.secondary)
-            }
-            Button(L("Nu")) {
+            Slider(value: Binding(get: { Double(stap) }, set: { v in
                 speelt = false
-                Task { await radar.kies(nil) }
+                Task { await kies(Int(v.rounded())) }
+            }), in: 0...Double(max(1, aantal - 1)), step: 1)
+            .tint(isVerwachting ? .orange : Theme.red)
+            .accessibilityLabel(L("Tijd"))
+            VStack(alignment: .trailing, spacing: 0) {
+                if let tijd { Text(Fmt.time(tijd)).font(AppFont.body(15, .semibold)).monospacedDigit() }
+                Button {
+                    speelt = false
+                    Task { await kies(liveStap) }
+                } label: {
+                    Text(isLive ? L("Live") : verschilTekst)
+                        .font(AppFont.body(12, .semibold))
+                        .foregroundStyle(isLive ? Color.secondary : (isVerwachting ? Color.orange : Theme.red))
+                }
+                .buttonStyle(.plain)
             }
-            .font(AppFont.body(13, .semibold))
-            .buttonStyle(.plain)
+            .frame(minWidth: 70, alignment: .trailing)
         }
-        .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .frame(maxWidth: 520)
+        .padding(.horizontal, 14).padding(.vertical, 8)
+        .background(.regularMaterial, in: Capsule())
+        .frame(maxWidth: 560)
         .task(id: speelt) {
-            guard speelt, !frames.isEmpty else { return }
-            var i = (index + 1) % frames.count
+            guard speelt, aantal > 1 else { return }
+            var i = (stap + 1) % aantal
             while speelt, !Task.isCancelled {
-                await radar.kies(i)
-                try? await Task.sleep(for: .milliseconds(600))
-                i = (i + 1) % frames.count
+                await kies(i)
+                try? await Task.sleep(for: .milliseconds(650))
+                i = (i + 1) % aantal
+            }
+        }
+    }
+}
+
+// MARK: - Filter kaart and Kaartopties (2.1.1)
+
+/// "Filter kaart": period, services and priority, only for the map.
+struct KaartFilterVel: View {
+    @Binding var periode: KaartPeriode
+    @Binding var diensten: Set<Dienst>
+    @Binding var sub: Set<String>
+    @Binding var prio: KaartPrioriteit
+    let aantal: Int
+    @Environment(\.dismiss) private var dismiss
+
+    private let kolommen = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+    private let periodeKolommen = Array(repeating: GridItem(.flexible(), spacing: 8), count: 4)
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack(spacing: 14) {
+                        Text("\(aantal)").font(AppFont.heading(44)).foregroundStyle(Theme.red).monospacedDigit()
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L("meldingen op de kaart")).font(AppFont.body(17, .semibold))
+                            Text(periode.lang).font(AppFont.body(13)).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                    }
+                    .padding(16)
+                    .background(Color.detailCard, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+
+                    Label(L("Periode"), systemImage: "clock").font(AppFont.body(14, .semibold)).foregroundStyle(.secondary)
+                    LazyVGrid(columns: periodeKolommen, spacing: 8) {
+                        ForEach(KaartPeriode.allCases) { p in
+                            Button { periode = p } label: {
+                                Text(p.label).font(AppFont.body(14, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                                    .frame(maxWidth: .infinity).padding(.vertical, 10)
+                                    .foregroundStyle(periode == p ? Color.white : Color.primary)
+                                    .background(periode == p ? Theme.red : Color.detailCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(periode == p ? .isSelected : [])
+                        }
+                    }
+
+                    Text(L("Diensten")).font(AppFont.body(14, .semibold)).foregroundStyle(.secondary)
+                    LazyVGrid(columns: kolommen, spacing: 10) {
+                        ForEach(Dienst.selectable) { d in
+                            dienstKaart(d.label, kleur: d.color, aan: diensten.contains(d)) { DienstMarker(dienst: d, size: 30) } actie: {
+                                if diensten.contains(d) { diensten.remove(d) } else { diensten.insert(d) }
+                            }
+                        }
+                        dienstKaart("KNRM", kleur: Color(hex: 0xFF6600), aan: sub.contains("knrm")) { DienstMarker(dienst: .onbekend, subdienst: "knrm", size: 30) } actie: {
+                            if sub.contains("knrm") { sub.remove("knrm") } else { sub.insert("knrm") }
+                        }
+                        dienstKaart(L("Bruggen"), kleur: Color(hex: 0x3E9E78), aan: sub.contains("brug")) { DienstMarker(dienst: .onbekend, subdienst: "brug", size: 30) } actie: {
+                            if sub.contains("brug") { sub.remove("brug") } else { sub.insert("brug") }
+                        }
+                    }
+
+                    Text(L("Prioriteit")).font(AppFont.body(14, .semibold)).foregroundStyle(.secondary)
+                    Picker(L("Prioriteit"), selection: $prio) {
+                        ForEach(KaartPrioriteit.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+
+                    Text(L("Werkt alleen op de kaart. Je vaste filters stel je in bij Instellingen › Filteren."))
+                        .font(AppFont.body(12)).foregroundStyle(.secondary)
+                }
+                .padding()
+            }
+            .background(Color.groupedBackground)
+            .navigationTitle(L("Filter kaart"))
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L("Herstel")) {
+                        periode = .uur6; diensten = Set(Dienst.selectable); sub = ["knrm", "brug"]; prio = .alles
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) { Button(L("Klaar")) { dismiss() } }
+            }
+        }
+    }
+
+    private func dienstKaart<I: View>(_ titel: String, kleur: Color, aan: Bool, @ViewBuilder icoon: () -> I, actie: @escaping () -> Void) -> some View {
+        Button(action: actie) {
+            HStack(spacing: 10) {
+                icoon()
+                Text(titel).font(AppFont.body(16, .semibold)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 4)
+                Image(systemName: aan ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 20)).foregroundStyle(aan ? kleur : Color.secondary.opacity(0.5))
+            }
+            .padding(12)
+            .background(kleur.opacity(aan ? 0.14 : 0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(kleur.opacity(aan ? 0.6 : 0.15), lineWidth: 1))
+            .opacity(aan ? 1 : 0.7)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(titel)
+        .accessibilityAddTraits(aan ? .isSelected : [])
+    }
+}
+
+/// "Kaartopties" (long press on the layers button): map type, view, back to my region, Kaartlagen.
+struct KaartOptiesVel: View {
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.dismiss) private var dismiss
+    let terug: () -> Void
+    let lagen: () -> Void
+
+    var body: some View {
+        @Bindable var settings = settings
+        NavigationStack {
+            Form {
+                Section(L("Kaarttype")) {
+                    Picker(L("Kaarttype"), selection: $settings.mapType) {
+                        Text(L("Standaard")).tag("standard")
+                        Text(L("Satelliet")).tag("satellite")
+                        Text(L("Hybride")).tag("hybrid")
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                }
+                Section(L("Weergave")) {
+                    Toggle(L("3D-gebouwen"), isOn: $settings.kaart3D)
+                    Toggle(L("Rustige kaartkleuren"), isOn: $settings.gedemptKaart)
+                    Toggle(L("Meldingen samenvoegen per adres"), isOn: $settings.kaartSamenvoegen)
+                }
+                Section {
+                    Button { terug(); dismiss() } label: { Label(L("Terug naar mijn regio"), systemImage: "scope") }
+                    Button { lagen() } label: { Label(L("Kaartlagen…"), systemImage: "square.3.layers.3d") }
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle(L("Kaartopties"))
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button(L("Klaar")) { dismiss() } }
             }
         }
     }

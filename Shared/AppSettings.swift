@@ -87,6 +87,9 @@ final class AppSettings {
     var kaartThema: String = "licht" { didSet { save(.kaartThema, kaartThema) } }
     /// Muted map colours.
     var gedemptKaart: Bool = false { didSet { save(.gedemptKaart, gedemptKaart) } }
+    /// Kaartopties (2.1.1): 3D buildings and relief, and several alerts at one address as one marker with a number.
+    var kaart3D: Bool = true { didSet { save(.kaart3D, kaart3D) } }
+    var kaartSamenvoegen: Bool = true { didSet { save(.kaartSamenvoegen, kaartSamenvoegen) } }
     /// Fewer animations and less frequent updates (older devices); device-only.
     var prestatieModus: Bool = false { didSet { defaults.set(prestatieModus, forKey: Key.prestatieModus.rawValue) } }
 
@@ -153,7 +156,7 @@ final class AppSettings {
         case useLocation, appLock, onboardingDone, currentLat, currentLon
         case volgCapcodes, waarschuwingFilter, pushNLAlert, pushBurgernet, pushKnmi, pushKnmiVooraf, pushKnmiOpgeheven, profielen, kaartLagen, luchtSoorten, pushAmber, pushVermistKind, pushVnog, pushNieuwsLiveblog, pushNieuwsPolitie, pushNieuwsRegio
         case heliVolg, heliVolgLanden, heliVolgTerug, heliVolgRoepnaam, heliMeerdere, heliZones, heliOpstijgen, heliLanden, heliBinnen, heliSoorten, heliPauzeTot, grootIncident, grootPlaatsen
-        case spoorStandaard, heliKleurPerToestel, heliIcoon, eenheden, donkereKaart, kaartThema, gedemptKaart, prestatieModus
+        case spoorStandaard, heliKleurPerToestel, heliIcoon, eenheden, donkereKaart, kaartThema, gedemptKaart, kaart3D, kaartSamenvoegen, prestatieModus
         case verborgenRegios
 
         var synced: Bool {
@@ -342,6 +345,8 @@ final class AppSettings {
         if let v = source(Key.eenheden.storageKey) as? String { eenheden = v }
         if let v = source(Key.kaartThema.storageKey) as? String, ["licht", "donker", "auto"].contains(v) { kaartThema = v }
         if let v = source(Key.gedemptKaart.storageKey) as? Bool { gedemptKaart = v }
+        if let v = source(Key.kaart3D.storageKey) as? Bool { kaart3D = v }
+        if let v = source(Key.kaartSamenvoegen.storageKey) as? Bool { kaartSamenvoegen = v }
         if let s = source(Key.profielen.storageKey) as? String, let data = s.data(using: .utf8),
            let list = try? JSONDecoder().decode([MeldingProfiel].self, from: data), !list.isEmpty {
             profielen = Array(list.prefix(MeldingProfiel.maximum))
@@ -384,7 +389,7 @@ final class AppSettings {
         verborgenRegios = []
         heliVolg = []; heliVolgLanden = false; heliVolgTerug = true; heliVolgRoepnaam = true; heliMeerdere = true; heliZones = []; heliOpstijgen = true; heliLanden = true; heliBinnen = true; heliSoorten = ["trauma"]; heliPauzeTot = 0
         grootIncident = false; grootPlaatsen = []
-        spoorStandaard = "vlucht"; heliKleurPerToestel = false; heliIcoon = "normaal"; eenheden = "metrisch"; kaartThema = "licht"; gedemptKaart = false
+        spoorStandaard = "vlucht"; heliKleurPerToestel = false; heliIcoon = "normaal"; eenheden = "metrisch"; kaartThema = "licht"; gedemptKaart = false; kaart3D = true; kaartSamenvoegen = true
         isLoading = false
         onNotificationSettingsChanged?()
     }
