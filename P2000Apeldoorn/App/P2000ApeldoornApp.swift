@@ -105,6 +105,24 @@ final class Router {
         nieuwsOpen = id
     }
 
+    /// 2.1.1: official message to open in Actueel (push with `bericht`), and statistics category (push `statistiek`).
+    var berichtOpen: String?
+    var statistiekOpen: StatCategorie?
+
+    func openBericht(id: String) {
+        presented = nil
+        presentedWaarschuwing = nil
+        tab = .nieuws
+        berichtOpen = id
+    }
+
+    func openStatistiek(_ categorie: StatCategorie) {
+        presented = nil
+        presentedWaarschuwing = nil
+        tab = .statistieken
+        statistiekOpen = categorie
+    }
+
     func openWaarschuwing(id: String) {
         tab = .pager
         presentedWaarschuwing = WaarschuwingRef(id: id)

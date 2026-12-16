@@ -513,6 +513,10 @@ struct ItemsKaart: View {
                             Text(i.naam).font(AppFont.body(15, .semibold))
                             let sub = [i.adres, i.plaats, i.gemeente].compactMap { $0 }.joined(separator: ", ")
                             if !sub.isEmpty { Text(sub).font(AppFont.body(13)).foregroundStyle(.secondary) }
+                            // Helicopters › Vluchten: when and how long the flight was observed.
+                            let vlucht = [i.start.map(StatFormat.datumTijd), i.duurMin.map { Lf("%lld min", Int($0)) },
+                                          i.afstandKm.map { StatFormat.getal($0, decimalen: 0) + " km" }].compactMap { $0 }.joined(separator: " · ")
+                            if !vlucht.isEmpty { Text(vlucht).font(AppFont.body(13)).foregroundStyle(.secondary) }
                         }
                         Spacer()
                         if let w = i.waarde {

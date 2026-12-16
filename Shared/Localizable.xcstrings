@@ -23613,6 +23613,40 @@
           }
         }
       }
+    },
+    "Politie-eenheid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Police unit"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Politie-eenheid"
+          }
+        }
+      }
+    },
+    "Gemeenten": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Municipalities"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemeenten"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

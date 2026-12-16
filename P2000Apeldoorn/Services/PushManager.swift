@@ -324,6 +324,20 @@ enum PushManager {
         if let open = openNieuws { open(id) } else { Router.shared.openNieuws(id: id) }
     }
 
+    /// 2.1.1: push of an official message (`soort` nieuws|vermissing|opsporing|getuigenoproep|incident|update, `bericht` = id).
+    /// Persalarm comes as a normal P2000 push (with guid) and opens the alert.
+    nonisolated static func berichtID(from data: [AnyHashable: Any]) -> String? {
+        guard let id = (data["bericht"] as? String), !id.isEmpty else { return nil }
+        let soort = data["soort"] as? String
+        return soort == "persalarm" || soort == "statistiek" ? nil : id
+    }
+
+    /// 2.1.1: push of a newly published statistics period (`soort: statistiek`, `statistiek` politie|brandweer|ambulance).
+    nonisolated static func statistiekCategorie(from data: [AnyHashable: Any]) -> String? {
+        guard (data["soort"] as? String) == "statistiek" || data["statistiek"] != nil else { return nil }
+        return (data["statistiek"] as? String) ?? "alle"
+    }
+
     nonisolated static func waarschuwingID(from data: [AnyHashable: Any]) -> String? {
         (data["waarschuwing"] as? String).flatMap { $0.isEmpty ? nil : $0 }
     }
@@ -364,6 +378,8 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
         let guid = PushManager.guid(from: info)
         let waarschuwing = PushManager.waarschuwingID(from: info)
         let nieuws = PushManager.nieuwsID(from: info)
+        let bericht = PushManager.berichtID(from: info)
+        let statistiek = PushManager.statistiekCategorie(from: info)
         let lat = PushManager.number(info["lat"]), lon = PushManager.number(info["lon"])
         // New version in the App Store (or another link of A-Alerts): a tap opens that link.
         let link = (info["url"] as? String).flatMap(URL.init(string:)).flatMap { u in
@@ -385,7 +401,11 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
                         #elseif os(iOS)
                         UIApplication.shared.open(link)
                         #endif
-                    } else if let nieuws { PushManager.route(nieuws: nieuws) }
+                    } else if let statistiek {
+                        let cat = StatCategorie.allCases.first { $0.aliassen.contains(statistiek.lowercased()) } ?? .alle
+                        Router.shared.openStatistiek(cat)
+                    } else if let bericht { Router.shared.openBericht(id: bericht) }
+                    else if let nieuws { PushManager.route(nieuws: nieuws) }
                     else if let waarschuwing { PushManager.route(waarschuwing: waarschuwing) }
                     else if let guid { PushManager.route(melding: guid) }
                 }

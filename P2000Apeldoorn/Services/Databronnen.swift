@@ -273,6 +273,8 @@ struct StatBron: Decodable, Identifiable, Hashable, Sendable {
     let frequentie: String?
     let actief: Bool
     let beschikbaar: Bool
+    /// Hidden in the beheer (then also `beschikbaar: false`).
+    let verborgen: Bool
     let reden: String?
     let tabs: [Tab]
     let laatsteSync: Date?
@@ -294,6 +296,7 @@ struct StatBron: Decodable, Identifiable, Hashable, Sendable {
         frequentie = c.str("frequentie")
         actief = c.bool("actief") ?? true
         beschikbaar = c.bool("beschikbaar", "available") ?? false
+        verborgen = c.bool("verborgen") ?? false
         reden = c.str("reden")
         tabs = c.list(Tab.self, "tabs")
         laatsteSync = c.datum("laatste_sync")
@@ -313,6 +316,10 @@ struct StatBron: Decodable, Identifiable, Hashable, Sendable {
 
     /// Usable: on and available.
     var bruikbaar: Bool { actief && beschikbaar }
+
+    /// Offers at least one tab: on, not hidden, and a tab with data. An import source without its own figures is
+    /// `beschikbaar: false`, but its category can still have tabs from other data (fire stations, ambulance posts).
+    var heeftTabs: Bool { actief && !verborgen && tabs.contains(where: \.beschikbaar) }
 
     /// Years from the oldest to the newest period ("2019-01" … "2026-11").
     var jaren: ClosedRange<Int>? {
@@ -558,7 +565,9 @@ struct StatBlock: Decodable, Hashable, Sendable {
         kaart = c.one(StatGeoJSON.self, "kaart")
         tabel = c.one(Tabel.self, "tabel")
         items = c.list(StatItem.self, "items")
-        opmerking = c.str("opmerking", "toelichting")
+        let meta = (try? c.decodeIfPresent([String: JSONWaarde].self, forKey: AnyKey("meta"))) ?? [:]
+        let notities = [c.str("opmerking", "toelichting"), meta["opmerking"]?.tekst, meta["kaart_bron"]?.tekst].compactMap { $0 }
+        opmerking = notities.isEmpty ? nil : notities.joined(separator: " ")
     }
 
     /// A block made from a plain list of items (an endpoint that answers with an array).
@@ -600,6 +609,12 @@ struct StatItem: Decodable, Hashable, Sendable, Identifiable {
     let afbeelding: URL?
     let waarde: Double?
     let eenheid: String?
+    let postcode: String?
+    let telefoon: String?
+    /// Helicopters › Vluchten: start and duration of an observed flight.
+    let start: Date?
+    let duurMin: Double?
+    let afstandKm: Double?
 
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: AnyKey.self)
@@ -625,6 +640,11 @@ struct StatItem: Decodable, Hashable, Sendable, Identifiable {
         afbeelding = c.str("afbeelding").flatMap(URL.init(string:))
         waarde = c.num("waarde")
         eenheid = c.str("eenheid")
+        postcode = c.str("postcode")
+        telefoon = c.str("telefoon")
+        start = c.datum("start")
+        duurMin = c.num("duur_min")
+        afstandKm = c.num("afstand_km")
     }
 
     var coordinaat: CLLocationCoordinate2D? {
@@ -752,6 +772,7 @@ struct StatRegio: Codable, Hashable, Sendable, Identifiable {
         if c.hasPrefix("GM") { return "gemeente" }
         if c.hasPrefix("WK") { return "wijk" }
         if c.hasPrefix("BU") { return "buurt" }
+        if c.hasPrefix("RE") { return "eenheid" }
         return "plaats"
     }
 
@@ -765,6 +786,7 @@ struct StatRegio: Codable, Hashable, Sendable, Identifiable {
         case "plaats": return L("Plaats")
         case "wijk": return L("Wijk")
         case "buurt": return L("Buurt")
+        case "eenheid": return L("Politie-eenheid")
         default: return n
         }
     }
@@ -847,10 +869,11 @@ struct OfficieelBericht: Decodable, Identifiable, Hashable, Sendable {
     var isVeiligheidsregio: Bool { bron == "vnog" || bron.hasPrefix("vr") || soort == "incident" || soort == "update" }
 
     var bronNaam: String {
+        // Police API and RSS are one source for the reader: "Politie" (the server names the technical feed).
+        if bron.hasPrefix("politie") { return L("Politie") }
+        if isVNOG { return "VNOG" }
         if let b = bronNaamServer, !b.isEmpty { return b }
         switch bron {
-        case "politie_api", "politie_rss", "politie": return L("Politie")
-        case "vnog": return "VNOG"
         default:
             if bron.hasPrefix("vr") { return L("Veiligheidsregio") }
             return bron.isEmpty ? L("Politie") : bron
@@ -872,8 +895,11 @@ struct OfficieelBericht: Decodable, Identifiable, Hashable, Sendable {
     /// "Politie · Vermissing · Apeldoorn".
     var label: String { [bronNaam, soortLabel, plaats].compactMap { $0 }.joined(separator: " · ") }
 
+    /// Veiligheidsregio Noord- en Oost-Gelderland (bron vr06, ids "vnog:…").
+    var isVNOG: Bool { bron == "vnog" || bron == "vr06" || id.hasPrefix("vnog:") }
+
     var icoon: String {
-        if bron == "vnog" { return "icon_vnog" }
+        if isVNOG { return "icon_vnog" }
         if isVeiligheidsregio { return "icon_brandweer" }
         return "icon_politie"
     }
@@ -995,18 +1021,18 @@ struct StatFilters: Codable, Hashable, Sendable {
         var q: [String: String] = [:]
         if let tab { q["tab"] = tab }
         if let code = geo.code { q["geo"] = code } else { q["plaats"] = geo.naam }
-        q["periode"] = periode == "aangepast" ? "dag" : periode
+        if geo.niveau == "plaats", let code = geo.code, code.hasPrefix("WP:") { q["plaats"] = String(code.dropFirst(3)) }
+        // "aangepast" is not a period type of the server: then only van/tot.
+        if periode != "aangepast" { q["periode"] = periode }
         switch periode {
         case "maand":
             q["jaar"] = String(jaar); q["maand"] = String(maand)
         case "week", "dag", "aangepast":
             if let van { q["van"] = StatFormat.dagSleutel(van) }
             if let tot { q["tot"] = StatFormat.dagSleutel(tot) }
-            if periode == "aangepast" { q["periode"] = "aangepast" }
         default:
             q["jaar"] = String(jaar)
         }
-        if let categorie, !categorie.isEmpty { q["categorie"] = categorie }
         if vergelijk != .geen { q["vergelijk"] = vergelijk.rawValue }
         let codes = vergelijkGeo.compactMap(\.code)
         if !codes.isEmpty { q["vergelijk_geo"] = codes.joined(separator: ",") }
@@ -1064,6 +1090,15 @@ extension P2000API {
         return try await getJSON(pad, query: query, as: Omhulsel.self).lijst.filter(\.isZichtbaar)
     }
 
+    /// One message (push tap): GET /v1/police/news/{id} or /v1/safety-regions/incidents/{id}; nil when withdrawn (404).
+    func officieelBericht(id: String) async -> OfficieelBericht? {
+        let enc = id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? id
+        let regio = id.hasPrefix("vnog:") || id.range(of: #"^vr\d\d:"#, options: .regularExpression) != nil
+        let pad = regio ? "v1/safety-regions/incidents/\(enc)" : "v1/police/news/\(enc)"
+        guard let b = try? await getJSON(pad, as: OfficieelBericht.self), b.isZichtbaar else { return nil }
+        return b
+    }
+
     /// GET /v1/incidents/{id}/timeline: the official messages linked to an incident (P2000 itself is in Verloop already).
     func incidentTijdlijn(_ id: String) async -> [OfficieelBericht] {
         struct Omhulsel: Decodable {
@@ -1112,7 +1147,7 @@ final class StatBronnenStore {
 
     /// Statistical sources of this category that are on and available and list at least one available tab.
     func bruikbaar(_ cat: StatCategorie) -> [StatBron] {
-        bronnen(van: cat).filter { $0.bruikbaar && $0.tabs.contains(where: \.beschikbaar) }
+        bronnen(van: cat).filter(\.heeftTabs)
     }
 
     /// The tabs to show, in the order of the contract (unknown tabs of the server after them).
@@ -1160,13 +1195,16 @@ final class StatBronnenStore {
     }
 
     /// Filters every source of this category supports (tokens such as "geo:gemeente", "periode:maand").
-    func filters(_ cat: StatCategorie) -> Set<String> { Set(bruikbaar(cat).flatMap(\.filters)) }
+    func filters(_ cat: StatCategorie) -> Set<String> {
+        // The category filter is left out: the server splits categories by tab, not by this parameter.
+        Set(bruikbaar(cat).flatMap(\.filters)).filter { !$0.hasPrefix("categorie:") }
+    }
 
     /// Years for the year picker: from the oldest to the newest period the sources have; at least this year.
     var jaren: [Int] {
         let nu = Calendar.current.component(.year, from: .now)
         var set = Set<Int>([nu])
-        for b in bronnen where b.bruikbaar { if let r = b.jaren { set.formUnion(r) } }
+        for b in bronnen where b.heeftTabs { if let r = b.jaren { set.formUnion(r) } }
         return set.sorted(by: >)
     }
 
@@ -1215,7 +1253,14 @@ enum StatGebiedRechten {
             return Werkgebied.shared.plaats(r.naam) != nil
         }
         if code == gm { return true }
+        // Also allowed by the server without more rights: the country, Gelderland, safety region and ambulance region
+        // Noord- en Oost-Gelderland and the municipalities in it (the server filters its region lists the same way).
+        if ["NL01", "PV25", "VR06", "RAV06"].contains(code) { return true }
+        if r.niveau == "gemeente", r.parent?.uppercased() == "VR06" { return true }
+        if code.hasPrefix("WP:"), r.parent?.uppercased() == gm { return true }
         if code.hasPrefix("WK" + gmNummer) || code.hasPrefix("BU" + gmNummer) { return true }
+        // Districts and neighbourhoods come from the server's lists, which follow the rights already.
+        if code.hasPrefix("WK") || code.hasPrefix("BU") { return true }
         if r.parent?.uppercased() == gm { return true }
         if r.niveau == "plaats", Werkgebied.shared.plaats(r.naam) != nil { return true }
         return false
@@ -1252,13 +1297,17 @@ final class OfficieleBerichtenStore {
         // Safety region: own region (Noord- en Oost-Gelderland), or the chosen regions in the whole country.
         var vr = gebied
         let gekozen = Landelijk.gekozenRegios
-        vr["regio"] = gekozen.isEmpty ? (Landelijk.effectiefGebied == .regio ? "VR06" : nil)
-            : gekozen.map { String(format: "VR%02d", $0) }.joined(separator: ",")
+        // The server filters on one region (regio=VRnn); several chosen regions: all, filtered here.
+        vr["regio"] = gekozen.count == 1 ? String(format: "VR%02d", gekozen[0]) : (Landelijk.effectiefGebied == .regio ? "VR06" : nil)
         async let nieuws = haal("v1/police/news", gebied)
         async let vermist = haal("v1/police/missing-persons", gebied)
         async let gezocht = haal("v1/police/wanted", gebied)
         async let regio = haal("v1/safety-regions/incidents", vr)
-        let alles = await nieuws + vermist + gezocht + regio
+        var alles = await nieuws + vermist + gezocht + regio
+        if gekozen.count > 1 {
+            let codes = Set(gekozen.map { String(format: "VR%02d", $0) })
+            alles = alles.filter { b in b.regio.map { codes.contains($0.uppercased()) } ?? true }
+        }
         // Police API and RSS can bring the same message: keep the newest version once.
         // Like the rest of Actueel: the last 30 days (the safety region also lists closed incidents of long ago).
         let grens = Date.now.addingTimeInterval(-30 * 86_400)
@@ -1272,7 +1321,7 @@ final class OfficieleBerichtenStore {
 
     private func haal(_ pad: String, _ q: [String: String]) async -> [OfficieelBericht] {
         var q = q
-        q["limit"] = "100"
+        q["per_pagina"] = "100"
         return (try? await P2000API.shared.officieleBerichten(pad, query: q)) ?? []
     }
 

@@ -208,6 +208,13 @@ struct StatGebiedKiezer: View {
     private var landelijk: Bool { StatGebiedRechten.landelijk }
     private func mag(_ niveau: String) -> Bool { niveaus.isEmpty || niveaus.contains(niveau) }
     private var werkgebiedCode: String { Werkgebied.shared.gemeente.code }
+    /// Districts of the chosen municipality (else of the working area).
+    private var wijkGemeente: String {
+        let g = StatFilterStore.shared.filters.geo
+        if g.niveau == "gemeente", let c = g.code, c.hasPrefix("GM") { return c }
+        if let p = g.parent, p.hasPrefix("GM") { return p }
+        return werkgebiedCode
+    }
 
     var body: some View {
         NavigationStack {
@@ -220,13 +227,17 @@ struct StatGebiedKiezer: View {
                         ForEach(alles) { rij($0, metNiveau: true) }
                     }
                 } else {
-                    if landelijk {
-                        if mag("land") { Section { rij(.nederland) } }
-                        sectie(L("Provincies"), "provincie")
-                        sectie(L("Veiligheidsregio's"), "veiligheidsregio")
-                        sectie(L("Ambulanceregio's"), "ambulanceregio")
+                    // The server already leaves out the areas this device may not choose.
+                    if mag("land") { Section { rij(.nederland) } }
+                    sectie(L("Provincies"), "provincie")
+                    sectie(L("Veiligheidsregio's"), "veiligheidsregio")
+                    sectie(L("Ambulanceregio's"), "ambulanceregio")
+                    if mag("gemeente") {
+                        Section(L("Gemeenten")) {
+                            rij(.werkgebied)
+                            ForEach((lijsten["gemeente"] ?? []).filter { $0.code != StatRegio.werkgebied.code }) { rij($0) }
+                        }
                     }
-                    if mag("gemeente") { Section(L("Gemeente")) { rij(.werkgebied) } }
                     sectie(L("Plaatsen"), "plaats")
                     if mag("wijk"), let wijken = lijsten["wijk"], !wijken.isEmpty {
                         Section(L("Wijken")) {
@@ -300,10 +311,13 @@ struct StatGebiedKiezer: View {
     private func laad() async {
         defer { laden = false }
         var nieuw: [String: [StatRegio]] = [:]
-        if landelijk {
-            for n in ["provincie", "veiligheidsregio", "ambulanceregio"] where mag(n) {
-                nieuw[n] = (try? await P2000API.shared.statRegios(niveau: n)) ?? []
-            }
+        for n in ["provincie", "veiligheidsregio", "ambulanceregio"] where mag(n) {
+            nieuw[n] = (try? await P2000API.shared.statRegios(niveau: n)) ?? []
+        }
+        if mag("gemeente"), !landelijk {
+            // The municipalities of the own safety region (all of them with more rights: search).
+            nieuw["gemeente"] = ((try? await P2000API.shared.statRegios(niveau: "gemeente", parent: "VR06")) ?? [])
+                .sorted { $0.naam.localizedCompare($1.naam) == .orderedAscending }
         }
         if mag("plaats") {
             var plaatsen = (try? await P2000API.shared.statRegios(niveau: "plaats", parent: werkgebiedCode)) ?? []
@@ -321,10 +335,11 @@ struct StatGebiedKiezer: View {
             nieuw["plaats"] = plaatsen.sorted { $0.naam.localizedCompare($1.naam) == .orderedAscending }
         }
         if mag("wijk") {
-            nieuw["wijk"] = ((try? await P2000API.shared.statRegios(niveau: "wijk", parent: werkgebiedCode)) ?? [])
+            nieuw["wijk"] = ((try? await P2000API.shared.statRegios(niveau: "wijk", parent: wijkGemeente)) ?? [])
                 .sorted { $0.naam.localizedCompare($1.naam) == .orderedAscending }
         }
-        lijsten = nieuw.mapValues { $0.filter(StatGebiedRechten.toegestaan) }
+        // The server lists only what this device may choose.
+        lijsten = nieuw
     }
 }
 

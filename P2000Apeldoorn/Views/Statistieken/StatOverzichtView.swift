@@ -75,6 +75,7 @@ struct StatsView: View {
     @State private var overzicht: StatBlock?
     @State private var toonFilters = false
     @State private var toonGebied = false
+    @Environment(Router.self) private var router
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
@@ -117,6 +118,12 @@ struct StatsView: View {
             #endif
         }
         .task(id: filterStore.filters) { await laadOverzicht() }
+        // Push of a new statistics period: open that category.
+        .onChange(of: router.statistiekOpen, initial: true) { _, cat in
+            guard let cat else { return }
+            router.statistiekOpen = nil
+            selectie = cat
+        }
         .sheet(isPresented: $toonFilters) { StatFilterSheet(ondersteuning: ondersteuning) }
         .sheet(isPresented: $toonGebied) {
             StatGebiedKiezer(niveaus: ondersteuning.geoNiveaus, geselecteerd: [filterStore.filters.geo.id]) { r in
@@ -254,7 +261,7 @@ struct StatCategorieView: View {
 
     private var ondersteuning: StatOndersteuning {
         var t = bronnen.filters(categorie)
-        t.formUnion(block?.filters ?? [])
+        t.formUnion((block?.filters ?? []).filter { !$0.hasPrefix("categorie:") })
         if categorie == .locaties { t = t.filter { $0.hasPrefix("geo:") } }
         return StatOndersteuning(t)
     }

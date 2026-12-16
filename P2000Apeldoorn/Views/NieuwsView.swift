@@ -19,6 +19,8 @@ struct NieuwsView: View {
     @State private var officieel = OfficieleBerichtenStore.shared
     /// Filter button of one group of official messages (Vermissingen, Opsporing …).
     @State private var berichtGroep: BerichtGroep?
+    /// Opened from a push (`bericht`): the message page.
+    @State private var pushBericht: OfficieelBericht?
 
     private var verkeer: [VerkeerItem] { ActueelVerkeer.filter(settings, verkeerItems) }
     /// Official messages that are not already in the news list.
@@ -97,6 +99,8 @@ struct NieuwsView: View {
                 }
             }
             .onChange(of: router.nieuwsOpen) { _, _ in openUitRouter() }
+            .navigationDestination(item: $pushBericht) { BerichtDetailView(bericht: $0) }
+            .task(id: router.berichtOpen) { await openBerichtUitRouter() }
         }
     }
 
@@ -131,6 +135,16 @@ struct NieuwsView: View {
                 if groot { VerkeerHeroCard(item: v, hoogte: 230) } else { VerkeerRij(item: v) }
             }
             .buttonStyle(.plain)
+        }
+    }
+
+    /// A push of an official message: from the list when it is there, else fetched (nothing when it was withdrawn).
+    private func openBerichtUitRouter() async {
+        guard let id = router.berichtOpen else { return }
+        router.berichtOpen = nil
+        if let b = officieel.items.first(where: { $0.id == id }) ?? (await P2000API.shared.officieelBericht(id: id)) {
+            pad = []
+            pushBericht = b
         }
     }
 
