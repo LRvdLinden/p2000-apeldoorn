@@ -568,7 +568,8 @@ struct MapScreen: View {
     @MapContentBuilder private var radiusLaag: some MapContent {
         if settings.radiusActive, let c = settings.radiusCenter {
             MapCircle(center: CLLocationCoordinate2D(latitude: c.lat, longitude: c.lon), radius: settings.radiusKmInGebruik * 1000)
-                .foregroundStyle(Theme.red.opacity(0.08))
+                // Mijn buurt: only the dashed rim, no fill (2.1.1).
+                .foregroundStyle(.clear)
                 .stroke(Theme.red, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
         }
     }

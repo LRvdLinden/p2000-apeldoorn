@@ -113,8 +113,9 @@ struct MijnBuurtSections: View {
             Map(position: $position) {
                 if let center {
                     MapCircle(center: center, radius: settings.radiusKmInGebruik * 1000)
-                        .foregroundStyle(Theme.red.opacity(0.14))
-                        .stroke(Theme.red, lineWidth: 2)
+                        // Only the dashed rim, no fill (2.1.1), the same as on the big map.
+                        .foregroundStyle(.clear)
+                        .stroke(Theme.red, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
                     Annotation(L("Middelpunt"), coordinate: center, anchor: .center) {
                         Circle()
                             .fill(Theme.red)
