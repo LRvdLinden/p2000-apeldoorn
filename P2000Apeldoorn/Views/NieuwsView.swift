@@ -29,8 +29,8 @@ struct NieuwsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     chips
-                    // Stookwijzer for your place (on in Instellingen › Waarschuwingen): under Alles and Weer, not under Verkeer.
-                    if stook.aan, let a = stook.advies, !alleenVerkeer, filter == nil || filter == .weer {
+                    // Stookwijzer for your place (on in Instellingen › Waarschuwingen): only at code orange or red, under Alles and Weer, not under Verkeer.
+                    if stook.aan, let a = stook.advies, a.code == "oranje" || a.code == "rood", !alleenVerkeer, filter == nil || filter == .weer {
                         Button { toonStook = a } label: { StookKaartje(advies: a, plaats: stook.plaatsNaam) }
                             .buttonStyle(.plain)
                     }
