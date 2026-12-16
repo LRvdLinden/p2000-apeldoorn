@@ -151,6 +151,24 @@ object Api {
     /** Tab Nieuws. */
     suspend fun nieuws(soort: String? = null, limit: Int = 60): List<NieuwsItem> =
         nieuwsLijst(getGebied("${base}v1/nieuws?limit=$limit" + (soort?.let { "&soort=$it" } ?: ""), "nieuws"))
+    /**
+     * All news of the last 30 days (the server keeps every kind that long): pages of 100 (its maximum), further with
+     * before = the sort time of the oldest item (a liveblog by its last message), until a page is not full.
+     */
+    suspend fun nieuws30(): List<NieuwsItem> {
+        val alles = mutableListOf<NieuwsItem>()
+        var before: String? = null
+        repeat(10) {
+            val pagina = nieuwsLijst(getGebied("${base}v1/nieuws?limit=100" + (before?.let { "&before=" + enc(it) } ?: ""), "nieuws"))
+            alles += pagina.filter { n -> alles.none { it.id == n.id } }
+            if (pagina.size < 100) return alles
+            val oudste = pagina.minOf { it.laatste }
+            val volgende = oudste.toString()
+            if (volgende == before) return alles
+            before = volgende
+        }
+        return alles
+    }
     suspend fun nieuwsItem(id: String): NieuwsItem? = runCatching { AppJson.decodeFromString<NieuwsItem>(getText("${base}v1/nieuws/${enc(id)}")) }.getOrNull()
 
     suspend fun heliSpoor(id: String, bereik: SpoorBereik): List<HeliSpoorPunt> = runCatching { AppJson.decodeFromString<HeliSpoor>(getText("${base}v1/helikopters/${enc(id)}/spoor?scope=${bereik.key}")).punten }.getOrDefault(emptyList())
