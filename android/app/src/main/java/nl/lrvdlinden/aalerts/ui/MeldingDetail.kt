@@ -270,7 +270,7 @@ private fun MeldingContent(m: Melding, weer: AlertWeather?, weerKlaar: Boolean, 
                     // Why this device got no push (the alert is in the list, but not in your notifications), as on iOS.
                     SectionCard(tr("Geen pushmelding op dit toestel", "No notification on this device"), Icons.Outlined.NotificationsOff) {
                         Text(reden, fontSize = 14.sp)
-                        Text(tr("De melding staat wel in de lijst. Pas je meldingen aan in Instellingen › Meldingen.", "The alert is in the list. Change your notifications in Settings › Notifications."), color = Muted, fontSize = 12.sp)
+                        Text(tr("De melding staat wel in de lijst. Pas je meldingen aan in Instellingen › Notificaties.", "The alert is in the list. Change your notifications in Settings › Notifications."), color = Muted, fontSize = 12.sp)
                     }
                 }
                 if (knmi.isNotEmpty() || waarschuwingen.isNotEmpty()) SectionCard(if (knmi.isEmpty() && waarschuwingen.all { it.isVnog }) tr("Bericht van VNOG over dit incident", "Message from VNOG about this incident") else tr("Waarschuwingen in de buurt", "Warnings nearby"), Icons.Outlined.WarningAmber) {

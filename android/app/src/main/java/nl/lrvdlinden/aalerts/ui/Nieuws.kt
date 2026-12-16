@@ -110,12 +110,17 @@ fun NieuwsScreen(nav: Nav) {
         while (true) { delay(120_000); NieuwsStore.load(force = true) }
     }
     val lijst = NieuwsStore.items.filter { it.hoortBij(filter) }
+    // A chosen category that became empty after a refresh: back to Alles.
+    LaunchedEffect(NieuwsStore.items) { if (filter != null && NieuwsStore.items.isNotEmpty() && NieuwsStore.items.none { it.hoortBij(filter) }) filter = null }
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = { scope.launch { refreshing = true; NieuwsStore.load(force = true); refreshing = false } }) {
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
             item { Text(tr("Nieuws", "News"), fontSize = 30.sp, fontWeight = FontWeight.Bold) }
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(listOf(null to tr("Alles", "All"), "liveblog" to tr("Liveblogs", "Live blogs"), "politie" to tr("Politie", "Police"), "regionaal" to tr("Regio", "Region"), "weer" to tr("Weer", "Weather"))) { (k, t) ->
+                    // 2.1.1: only the categories that have something now ("Alles" always).
+                    val knoppen = listOf(null to tr("Alles", "All"), "liveblog" to tr("Liveblogs", "Live blogs"), "politie" to tr("Politie", "Police"), "regionaal" to tr("Regio", "Region"), "weer" to tr("Weer", "Weather"))
+                        .filter { (k, _) -> k == null || k == filter || NieuwsStore.items.any { it.hoortBij(k) } }
+                    items(knoppen) { (k, t) ->
                         FilterChip(selected = filter == k, onClick = { filter = k }, label = { Text(t) },
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = RED, selectedLabelColor = Color.White))
                     }

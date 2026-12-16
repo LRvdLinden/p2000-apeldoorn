@@ -96,23 +96,23 @@ private fun PostCijfersBlok(id: String) {
 
 /** The layers per category, as they are listed under "Kaartlagen". */
 private val LAAG_GROEPEN get() = listOf(
-    tr("Meldingen en alerts", "Alerts") to listOf(KaartLaag.MELDINGEN, KaartLaag.WAARSCHUWINGEN, KaartLaag.KNMI, KaartLaag.KNMI_NL),
+    tr("Meldingen en alerts", "Alerts") to listOf(KaartLaag.MELDINGEN, KaartLaag.WAARSCHUWINGEN, KaartLaag.KNMI),
     tr("Lucht", "Air") to listOf(KaartLaag.HELIKOPTERS),
-    tr("Verkeer", "Traffic") to listOf(KaartLaag.VERKEER, KaartLaag.VERKEER_NL, KaartLaag.FLITSERS),
+    tr("Verkeer", "Traffic") to listOf(KaartLaag.VERKEER, KaartLaag.FLITSERS),
     tr("Posten en ziekenhuizen", "Stations and hospitals") to listOf(KaartLaag.KAZERNES, KaartLaag.ZIEKENHUIZEN),
-    tr("Kaart", "Map") to listOf(KaartLaag.WERKGEBIED, KaartLaag.REGIO, KaartLaag.VEILIGHEIDSREGIOS, KaartLaag.BUIENRADAR),
+    tr("Kaart", "Map") to listOf(KaartLaag.WERKGEBIED, KaartLaag.VEILIGHEIDSREGIOS, KaartLaag.BUIENRADAR),
 )
 
 enum class KaartLaag(val key: String) {
     MELDINGEN("meldingen"), WAARSCHUWINGEN("waarschuwingen"), KNMI("knmi"), HELIKOPTERS("helikopters"), KAZERNES("kazernes"), ZIEKENHUIZEN("ziekenhuizen"), VERKEER("verkeer"), FLITSERS("flitsers"), WERKGEBIED("werkgebied"), BUIENRADAR("buienradar"), REGIO("regio"), KNMI_NL("knmiNL"), VERKEER_NL("verkeerNL"), VEILIGHEIDSREGIOS("veiligheidsregios");
     val label get() = when (this) {
-        MELDINGEN -> tr("Meldingen", "Alerts"); WAARSCHUWINGEN -> "NL-Alert & Burgernet"; KNMI -> tr("KNMI-codes", "KNMI codes")
+        MELDINGEN -> tr("Meldingen", "Alerts"); WAARSCHUWINGEN -> "NL-Alert & Burgernet"; KNMI -> tr("KNMI-weer", "KNMI weather")
         HELIKOPTERS -> tr("Luchtvaart (live)", "Aviation (live)"); KAZERNES -> tr("Kazernes en posten (brandweer, ambulance, politie)", "Stations (fire, ambulance, police)")
         ZIEKENHUIZEN -> tr("Ziekenhuizen en vliegbases", "Hospitals and air bases"); WERKGEBIED -> tr("Gemeentegrens", "Municipal border")
         BUIENRADAR -> tr("Buienradar (KNMI)", "Rain radar (KNMI)")
         REGIO -> tr("Grens veiligheidsregio", "Border of the safety region")
         VEILIGHEIDSREGIOS -> tr("Veiligheidsregio's", "Safety regions")
-        VERKEER -> tr("Verkeer (NDW)", "Traffic (NDW)"); FLITSERS -> tr("Flitsers (vast)", "Speed cameras (fixed)")
+        VERKEER -> tr("Verkeer", "Traffic"); FLITSERS -> tr("Flitsers (vast)", "Speed cameras (fixed)")
         KNMI_NL -> tr("Weercodes in heel Nederland", "Weather codes in all of the Netherlands"); VERKEER_NL -> tr("Verkeer in heel Nederland", "Traffic in all of the Netherlands")
     }
 }
@@ -154,7 +154,7 @@ fun MapScreen(nav: Nav) {
         }
     }
     // KNMI codes in all of the Netherlands: every 5 minutes while that layer is on.
-    val weerNLAan = KaartLaag.KNMI_NL.key in lagen
+    val weerNLAan = KaartLaag.KNMI.key in lagen && KaartLaag.KNMI_NL.key in lagen
     LaunchedEffect(weerNLAan) {
         while (weerNLAan) { Store.refreshWeerNL(); delay(300_000) }
     }
@@ -170,8 +170,6 @@ fun MapScreen(nav: Nav) {
     val vliegend = heliLijst + luchtLijst
     // Always loaded: the Lifeliner and Zulu chips show even when the helicopter layer is off.
     // The border of the safety region is asked once, when its layer is switched on.
-    val regioAan = KaartLaag.REGIO.key in Settings.kaartLagen
-    LaunchedEffect(regioAan) { if (regioAan) Store.laadRegio() }
     val regiosAan = KaartLaag.VEILIGHEIDSREGIOS.key in Settings.kaartLagen
     LaunchedEffect(regiosAan) { if (regiosAan) Store.laadVeiligheidsregios() }
     LaunchedEffect(Unit) {
@@ -258,9 +256,7 @@ fun MapScreen(nav: Nav) {
     if (regiosAan) Store.veiligheidsregios.filter { "${it.nr}" !in Settings.regiosUit }.forEach { r ->
         areas += MapArea("vr:${r.nr}", r.vlakken, r.argb, 0.0, width = 2.0)
     }
-    // The border of the safety region (CBS, via PDOK): a solid teal line, hardly any fill.
-    if (KaartLaag.REGIO.key in lagen && Store.regio.isNotEmpty()) areas += MapArea("regio", Store.regio, 0xFF0F766E, 0.0, width = 2.5)
-    if (KaartLaag.KNMI_NL.key in lagen) Store.weerNL.forEach { g ->
+    if (weerNLAan) Store.weerNL.forEach { g ->
         areas += MapArea("nl:${g.id}", g.gebied ?: emptyList(), Waarschuwing.codeColor(g.niveau).toArgb().toLong(), if (g.status == "verwacht") 0.08 else 0.16, dashed = g.status == "verwacht", width = 1.5)
     }
     if (KaartLaag.KNMI.key in lagen) warns.filter { it.bron == "knmi" && !it.isBeeindigd }.forEach { areas += MapArea(it.id, it.gebied ?: emptyList(), it.color.toArgb().toLong(), 0.18) }
@@ -592,6 +588,12 @@ fun MapScreen(nav: Nav) {
                 Text(titel.uppercase(), color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
                 lagen.forEach { l ->
                     SwitchRow(l.label, checked = l.key in Settings.kaartLagen) { Settings.kaartLagen = Settings.kaartLagen.toggle(l.key) }
+                    // 2.1.1: Verkeer and KNMI-weer each have one switch with the choice "Mijn regio / Heel Nederland"
+                    // (the former layers "Verkeer in heel Nederland" and "Weercodes in heel Nederland").
+                    val nlKey = when (l) { KaartLaag.VERKEER -> KaartLaag.VERKEER_NL.key; KaartLaag.KNMI -> KaartLaag.KNMI_NL.key; else -> null }
+                    if (nlKey != null && l.key in Settings.kaartLagen) RegioOfNL(nlKey in Settings.kaartLagen) { nl ->
+                        Settings.kaartLagen = if (nl) Settings.kaartLagen + nlKey else Settings.kaartLagen - nlKey
+                    }
                 }
             }
             // Layer Luchtvaart: which kinds of aircraft show on the map, with the number flying now.
@@ -613,7 +615,7 @@ fun MapScreen(nav: Nav) {
             if (KaartLaag.BUIENRADAR.key in Settings.kaartLagen) Text(
                 if (radar?.beschikbaar == false) tr("De buienradar is nog niet beschikbaar.", "The rain radar is not available yet.") else tr("Buienradar: KNMI, elke 5 minuten nieuw.", "Rain radar: KNMI, updated every 5 minutes."),
                 color = Muted, fontSize = 12.sp)
-            NavRow(tr("Kaart en helikopters", "Map and helicopters"), tr("Licht of donker, routespoor, eenheden", "Light or dark, route trail, units")) { showLayers = false; nav.open("kaartweergave") }
+            NavRow(tr("Kaart en helikopters", "Map and helicopters"), tr("Routespoor, grootte, eenheden, prestatiemodus", "Route trail, size, units, performance mode")) { showLayers = false; nav.open("kaartweergave") }
             Text(tr("Kaart: © OpenFreeMap, © OpenMapTiles, © OpenStreetMap. Helikopters: open ADS-B (adsb.lol ODbL, adsb.fi, OpenSky), posities kunnen achterlopen.",
                 "Map: © OpenFreeMap, © OpenMapTiles, © OpenStreetMap. Helicopters: open ADS-B (adsb.lol ODbL, adsb.fi, OpenSky), positions may lag."), color = Muted, fontSize = 11.sp)
         }
@@ -771,6 +773,16 @@ private fun KaartChip(on: Boolean, color: Color, label: String, onClick: () -> U
         border = if (on) androidx.compose.foundation.BorderStroke(1.dp, color) else null,
         modifier = Modifier.alpha(if (on) 1f else 0.55f).semantics { contentDescription = label }) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, content = content)
+    }
+}
+
+/** Choice "Mijn regio / Heel Nederland" under a layer. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RegioOfNL(heelNL: Boolean, onKies: (Boolean) -> Unit) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+        SegmentedButton(selected = !heelNL, onClick = { onKies(false) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text(tr("Mijn regio", "My region"), fontSize = 13.sp) }
+        SegmentedButton(selected = heelNL, onClick = { onKies(true) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text(tr("Heel Nederland", "All of the Netherlands"), fontSize = 13.sp) }
     }
 }
 

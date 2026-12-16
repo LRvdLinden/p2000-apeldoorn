@@ -74,7 +74,58 @@ object Settings {
             luchtSoorten = luchtSoorten + "buitenland"
             prefs.edit().putBoolean("lucht.buitenland.v1", true).apply()
         }
+        migreerKaartlagen211()
     }
+
+    /**
+     * 2.1.1: map layers merged (once). "Grens veiligheidsregio" (regio) is gone: when it was on, the layer
+     * "Veiligheidsregio's" goes on with only Noord- en Oost-Gelderland (nr 6), unless that layer was on already.
+     * "Weercodes in heel Nederland" (knmiNL) is now the choice "Heel Nederland" of the layer "KNMI-weer" (knmi):
+     * when it was on, knmi goes on too. "Verkeer in heel Nederland" (verkeerNL) already only worked with "verkeer"
+     * and stays the choice "Heel Nederland" of the layer "Verkeer", so it needs nothing.
+     */
+    private fun migreerKaartlagen211() {
+        if (prefs.getBoolean("lagen.v211", false)) return
+        var l = kaartLagen
+        if ("regio" in l) {
+            l = l - "regio"
+            if ("veiligheidsregios" !in l) {
+                l = l + "veiligheidsregios"
+                regiosUit = (1..25).filter { it != 6 }.map { "$it" }.toSet()
+            }
+        }
+        if ("knmiNL" in l && "knmi" !in l) l = l + "knmi"
+        kaartLagen = l
+        prefs.edit().putBoolean("lagen.v211", true).apply()
+    }
+
+    // Warning pushes across all profiles (as iOS pushAan/zetPush: per profile it can still be changed in the profile).
+    /** Keys: "nlalert", "burgernet", "knmi", "amber", "vermistkind", "vnog". */
+    fun pushAan(bron: String): Boolean = when (bron) {
+        "nlalert" -> profielen.any { it.actief && it.nlalert }
+        "burgernet" -> profielen.any { it.actief && it.burgernet }
+        "knmi" -> profielen.any { it.actief && it.knmi.isNotEmpty() }
+        "amber" -> pushAmber
+        "vermistkind" -> pushVermistKind
+        "vnog" -> pushVnog
+        else -> false
+    }
+
+    fun zetPush(bron: String, aan: Boolean) {
+        when (bron) {
+            "amber" -> pushAmber = aan
+            "vermistkind" -> pushVermistKind = aan
+            "vnog" -> pushVnog = aan
+            "nlalert" -> profielen = profielen.map { it.copy(nlalert = aan) }
+            "burgernet" -> profielen = profielen.map { it.copy(burgernet = aan) }
+            "knmi" -> profielen = profielen.map { it.copy(knmi = if (aan) it.knmi.ifEmpty { setOf("orange", "red") } else emptySet()) }
+        }
+    }
+
+    /** KNMI codes of all active profiles; setting it gives every profile the same codes (as iOS knmiCodes). */
+    var knmiCodes: Set<String>
+        get() = profielen.filter { it.actief }.flatMap { it.knmi }.toSet()
+        set(v) { profielen = profielen.map { it.copy(knmi = v) } }
 
     var onPushSettingsChanged: (() -> Unit)? = null
     private val all = mutableListOf<P<*>>()
@@ -233,7 +284,7 @@ object Settings {
         fun hm(x: Int) = "%02d:%02d".format(x / 60, x % 60)
         if (quietMode) {
             val stil = if (quietFrom == quietTo) true else if (quietFrom < quietTo) min in quietFrom until quietTo else (min >= quietFrom || min < quietTo)
-            if (stil && !(criticalAlerts && m.isUrgent)) return tr("De melding kwam binnen tijdens je stille uren (${hm(quietFrom)}–${hm(quietTo)}).", "The alert came in during your quiet hours (${hm(quietFrom)}–${hm(quietTo)}).")
+            if (stil && !(criticalAlerts && m.isUrgent)) return tr("De melding kwam binnen tijdens je stille modus (${hm(quietFrom)}–${hm(quietTo)}).", "The alert came in during your quiet mode (${hm(quietFrom)}–${hm(quietTo)}).")
         }
         val dag = t.dayOfWeek.value
         fun geldt(p: MeldingProfiel): Boolean {

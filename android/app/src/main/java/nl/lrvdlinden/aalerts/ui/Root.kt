@@ -160,7 +160,12 @@ fun AAlertsRoot(activity: MainActivity) {
                         MeldingenLijstScreen(if (it.arguments?.getString("soort") == "eenheid") MeldingFilter.Eenheid(waarde, naam) else MeldingFilter.Plaats(waarde), nav)
                     }
                     composable("status") { StatusScreen(nav) }
-                    composable("buurt") { RadiusScreen(nav) }
+                    // 2.1.1: Mijn buurt only lives in Filteren; the old route opens that screen.
+                    composable("buurt") { FilterScreen(nav) }
+                    composable("filteren") { FilterScreen(nav) }
+                    composable("notificaties") { NotificatiesScreen(nav) }
+                    composable("waarschuwingen-instellingen") { WaarschuwingenInstellingenScreen(nav) }
+                    composable("knmi-drempel") { KnmiDrempelScreen(nav) }
                 }
                 ReviewPrompt()
             }

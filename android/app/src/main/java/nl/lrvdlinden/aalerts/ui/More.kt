@@ -130,46 +130,50 @@ fun updateLocation(ctx: Context) {
     lastLocation(ctx)?.let { (la, lo) -> Settings.currentLat = Math.round(la * 1000) / 1000.0; Settings.currentLon = Math.round(lo * 1000) / 1000.0 }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * "Mijn buurt" (2.1.1: only in Filteren): on/off, radius, centre (my location or a fixed place) and a small map.
+ * Same settings and keys as the former Mijn buurt screen.
+ */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun RadiusScreen(nav: Nav) {
+fun MijnBuurtSectie() {
     val ctx = LocalContext.current
     val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { updateLocation(ctx); if (Settings.radiusEnabled) Push.sync() }
     LaunchedEffect(Unit) { updateLocation(ctx) }
     val c = Settings.radiusCenter
-    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { BackBar(tr("Mijn buurt", "My area"), nav) }) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionCard {
-                SwitchRow(tr("Alleen meldingen in mijn buurt", "Only alerts in my area"), tr("Voor de lijst, de kaart en pushmeldingen", "For the list, the map and notifications"), Settings.radiusEnabled) { Settings.radiusEnabled = it }
-                Text(tr("Straal: ${Settings.radiusKm.toInt()} km", "Radius: ${Settings.radiusKm.toInt()} km"), fontWeight = FontWeight.Medium)
-                // Up to 150 km for a device with access to all of the Netherlands; otherwise as before (25 km).
-                val max = Landelijk.maxBuurtKm
-                Slider(Settings.radiusKm.toFloat().coerceAtMost(max.toFloat()), { Settings.radiusKm = it.toInt().toDouble() }, valueRange = 1f..max.toFloat(), steps = if (max == 25) 23 else 0)
-            }
-            SectionCard(tr("Middelpunt", "Centre"), Icons.Outlined.MyLocation) {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    SegmentedButton(Settings.radiusMode == "huidig", { Settings.radiusMode = "huidig" }, SegmentedButtonDefaults.itemShape(0, 2)) { Text(tr("Mijn locatie", "My location")) }
-                    SegmentedButton(Settings.radiusMode == "vast", { Settings.radiusMode = "vast" }, SegmentedButtonDefaults.itemShape(1, 2)) { Text(tr("Vaste plaats", "Fixed place")) }
-                }
-                if (Settings.radiusMode == "huidig") {
-                    if (Settings.currentLat == 0.0) {
-                        Text(tr("A-Alerts heeft je locatie nodig. Die blijft op je toestel; de server krijgt alleen een afgeronde positie (±100 m) voor pushmeldingen.",
-                            "A-Alerts needs your location. It stays on your device; the server only gets a rounded position (±100 m) for notifications."), color = Muted, fontSize = 13.sp)
-                        Button(onClick = { perm.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)) }) { Text(tr("Locatie gebruiken", "Use location")) }
-                    } else Text(tr("Huidige locatie bekend (afgerond).", "Current location known (rounded)."), color = Muted, fontSize = 13.sp)
-                } else {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Werkgebied.namen.forEach { n -> SelectChip(n, Settings.fixedPlaats == n) { Settings.fixedPlaats = n } }
-                    }
-                }
-            }
-            if (c != null) AMap(Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(18.dp)),
-                areas = listOf(MapArea("r", listOf(circle(c.first, c.second, Settings.radiusKm)), 0xFFCF0A1E, 0.12)),
-                camera = MapCamera(c.first, c.second, when { Settings.radiusKm <= 2 -> 13.0; Settings.radiusKm <= 6 -> 11.5; Settings.radiusKm <= 12 -> 10.5; else -> 9.5 }, key = "${c.first}${Settings.radiusKm}"),
-                interactive = false)
+    SectionCard(tr("Mijn buurt", "My area"), Icons.Outlined.MyLocation) {
+        SwitchRow(tr("Alleen meldingen in mijn buurt", "Only alerts in my area"), tr("Voor de lijst, de kaart en pushmeldingen", "For the list, the map and notifications"), Settings.radiusEnabled) { Settings.radiusEnabled = it }
+        Text(tr("Straal: ${Settings.radiusKm.toInt()} km", "Radius: ${Settings.radiusKm.toInt()} km"), fontWeight = FontWeight.Medium)
+        // Up to 150 km for a device with access to all of the Netherlands; otherwise as before (25 km).
+        val max = Landelijk.maxBuurtKm
+        Slider(Settings.radiusKm.toFloat().coerceAtMost(max.toFloat()), { Settings.radiusKm = it.toInt().toDouble() }, valueRange = 1f..max.toFloat(), steps = if (max == 25) 23 else 0)
+        Text(tr("Middelpunt", "Centre"), fontWeight = FontWeight.Medium)
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            SegmentedButton(Settings.radiusMode == "huidig", { Settings.radiusMode = "huidig" }, SegmentedButtonDefaults.itemShape(0, 2)) { Text(tr("Mijn locatie", "My location")) }
+            SegmentedButton(Settings.radiusMode == "vast", { Settings.radiusMode = "vast" }, SegmentedButtonDefaults.itemShape(1, 2)) { Text(tr("Vaste plaats", "Fixed place")) }
         }
+        if (Settings.radiusMode == "huidig") {
+            if (Settings.currentLat == 0.0) {
+                Text(tr("A-Alerts heeft je locatie nodig. Die blijft op je toestel; de server krijgt alleen een afgeronde positie (±100 m) voor pushmeldingen.",
+                    "A-Alerts needs your location. It stays on your device; the server only gets a rounded position (±100 m) for notifications."), color = Muted, fontSize = 13.sp)
+                Button(onClick = { perm.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)) }) { Text(tr("Locatie gebruiken", "Use location")) }
+            } else Text(tr("Huidige locatie bekend (afgerond).", "Current location known (rounded)."), color = Muted, fontSize = 13.sp)
+        } else {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Werkgebied.namen.forEach { n -> SelectChip(n, Settings.fixedPlaats == n) { Settings.fixedPlaats = n } }
+            }
+        }
+        if (Settings.radiusEnabled && c != null) AMap(Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(14.dp)),
+            areas = listOf(MapArea("r", listOf(circle(c.first, c.second, Settings.radiusKm)), 0xFFCF0A1E, 0.12)),
+            camera = MapCamera(c.first, c.second, when { Settings.radiusKm <= 2 -> 13.0; Settings.radiusKm <= 6 -> 11.5; Settings.radiusKm <= 12 -> 10.5; else -> 9.5 }, key = "${c.first}${Settings.radiusKm}"),
+            interactive = false)
+        Text(tr("Met Mijn buurt zie je alleen meldingen binnen een straal rond je locatie of een vast punt, ook voor pushmeldingen. Je locatie blijft op je toestel en wordt alleen afgerond gedeeld voor de radius van je pushmeldingen.",
+            "With My area you only see alerts within a radius around your location or a fixed point, also for notifications. Your location stays on your device and is only shared rounded for the radius of your notifications."), color = Muted, fontSize = 12.sp)
     }
 }
+
+/** Short value for "Mijn buurt" ("5 km" or "Uit"), as on iOS. */
+fun mijnBuurtWaarde(): String = if (Settings.radiusEnabled) "${Settings.radiusKm.toInt()} km" else tr("Uit", "Off")
 
 /** A circle as a ring of [lon, lat]. */
 fun circle(lat: Double, lon: Double, km: Double): List<List<Double>> = (0..64).map { i ->
@@ -192,7 +196,7 @@ fun ContentScreen(name: String, nav: Nav) {
     var page by remember(name) { mutableStateOf<ContentPage?>(null) }
     var loaded by remember(name) { mutableStateOf(false) }
     LaunchedEffect(name) { page = Api.content(name); loaded = true }
-    val title = when (name) { "privacy" -> tr("Privacyverklaring", "Privacy policy"); "terms" -> tr("Gebruiksvoorwaarden", "Terms of use"); "cookies" -> tr("Cookiebeleid", "Cookie policy"); "hulp" -> tr("Hulp en veelgestelde vragen", "Help and FAQ"); else -> "Disclaimer" }
+    val title = when (name) { "privacy" -> tr("Privacyverklaring", "Privacy statement"); "terms" -> tr("Gebruiksvoorwaarden", "Terms of use"); "cookies" -> tr("Cookiebeleid", "Cookie policy"); "hulp" -> tr("Hulp en veelgestelde vragen", "Help and FAQ"); else -> "Disclaimer" }
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { BackBar(title, nav) }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
             val p = page
@@ -222,7 +226,7 @@ fun ContentScreen(name: String, nav: Nav) {
 fun ChangelogScreen(nav: Nav) {
     var list by remember { mutableStateOf<List<ChangelogEntry>?>(null) }
     LaunchedEffect(Unit) { list = Api.changelog() }
-    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { BackBar(tr("Wat is nieuw", "What's new"), nav) }) { pad ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { BackBar(tr("Changelog", "Changelog"), nav) }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val l = list
             if (l == null) item { Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
@@ -340,15 +344,15 @@ fun Onboarding(onDone: () -> Unit) {
                         listOf("yellow", "orange", "red").forEach { c -> Chip(Waarschuwing.codeLabel(c), c in p.knmi) { save(p.copy(knmi = p.knmi.toggle(c))) } }
                     }
                 }
-                4 -> Stap(tr("Even rust?", "Some quiet?"), tr("Tijdens je stille uren komen meldingen zonder geluid binnen. Spoedmeldingen mogen dan wel geluid maken.", "During your quiet hours notifications arrive silently. Urgent alerts may still make a sound.")) {
-                    Schakelaar(tr("Stille uren", "Quiet hours"), tr("Van ${hm(Settings.quietFrom)} tot ${hm(Settings.quietTo)}", "From ${hm(Settings.quietFrom)} to ${hm(Settings.quietTo)}"), Settings.quietMode) { Settings.quietMode = it }
+                4 -> Stap(tr("Even rust?", "Some quiet?"), tr("In de stille modus komen meldingen zonder geluid binnen. Spoedmeldingen mogen dan wel geluid maken.", "In quiet mode notifications arrive silently. Urgent alerts may still make a sound.")) {
+                    Schakelaar(tr("Stille modus", "Quiet mode"), tr("Van ${hm(Settings.quietFrom)} tot ${hm(Settings.quietTo)}", "From ${hm(Settings.quietFrom)} to ${hm(Settings.quietTo)}"), Settings.quietMode) { Settings.quietMode = it }
                     if (Settings.quietMode) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedButton(onClick = { android.app.TimePickerDialog(ctx, { _, h, m -> Settings.quietFrom = h * 60 + m }, Settings.quietFrom / 60, Settings.quietFrom % 60, true).show() }, Modifier.weight(1f)) { Text(tr("Van ", "From ") + hm(Settings.quietFrom), color = Color.White) }
                         OutlinedButton(onClick = { android.app.TimePickerDialog(ctx, { _, h, m -> Settings.quietTo = h * 60 + m }, Settings.quietTo / 60, Settings.quietTo % 60, true).show() }, Modifier.weight(1f)) { Text(tr("Tot ", "Until ") + hm(Settings.quietTo), color = Color.White) }
                     }
-                    Schakelaar(tr("Spoed altijd met geluid", "Urgent always with sound"), tr("A1 en P1 ook tijdens stille uren", "A1 and P1 also during quiet hours"), Settings.criticalAlerts) { Settings.criticalAlerts = it }
+                    Schakelaar(tr("Spoed altijd met geluid", "Urgent always with sound"), tr("A1 en P1 ook in de stille modus", "A1 and P1 also in quiet mode"), Settings.criticalAlerts) { Settings.criticalAlerts = it }
                 }
-                else -> Stap(tr("Je profiel staat klaar", "Your profile is ready"), tr("Zet pushmeldingen aan om ze te ontvangen. Alles pas je later aan in Instellingen › Meldingen. Bel bij nood altijd 112.", "Turn on notifications to receive them. You can change everything later in Settings › Notifications. In an emergency always call 112.")) {
+                else -> Stap(tr("Je profiel staat klaar", "Your profile is ready"), tr("Zet pushmeldingen aan om ze te ontvangen. Alles pas je later aan in Instellingen › Notificaties. Bel bij nood altijd 112.", "Turn on notifications to receive them. You can change everything later in Settings › Notifications. In an emergency always call 112.")) {
                     val waar = when { Settings.radiusEnabled -> tr("Binnen ${Settings.radiusKm.toInt()} km van je locatie", "Within ${Settings.radiusKm.toInt()} km of your location"); p.plaatsen.isNotEmpty() -> p.plaatsen.sorted().joinToString(", "); else -> tr("De hele gemeente Apeldoorn", "The whole municipality of Apeldoorn") }
                     val wsch = listOfNotNull("NL-Alert".takeIf { p.nlalert }, "Burgernet".takeIf { p.burgernet }, "AMBER Alert".takeIf { Settings.pushAmber },
                         p.knmi.takeIf { it.isNotEmpty() }?.let { k -> "KNMI " + listOf("yellow", "orange", "red").filter { it in k }.joinToString(", ") { Waarschuwing.codeLabel(it).substringAfter(" ") } })

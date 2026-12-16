@@ -112,7 +112,7 @@ fun HeliZonesScreen(nav: Nav) {
                         Settings.heliPauzeTot = LocalDate.now().plusDays(1).atTime(LocalTime.of(7, 0)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
                     }) { Text(tr("Tot morgen 07:00", "Until tomorrow 07:00")) }
                 }
-                Text(tr("Handig als je een dagje weg bent of een helikopterbasis in je zone hebt. De stille uren gelden ook voor zonemeldingen.", "Handy when you're away for a day or have a helicopter base in your zone. Quiet hours also apply to zone notifications."), color = Muted, fontSize = 12.sp)
+                Text(tr("Handig als je een dagje weg bent of een helikopterbasis in je zone hebt. De stille modus geldt ook voor zonemeldingen.", "Handy when you're away for a day or have a helicopter base in your zone. Quiet mode also applies to zone notifications."), color = Muted, fontSize = 12.sp)
             }
         }
     }
@@ -186,16 +186,10 @@ fun ExtraMeldingenCard(nav: Nav) {
 fun KaartWeergaveScreen(nav: Nav) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { BackBar(tr("Kaart en helikopters", "Map and helicopters"), nav) }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionCard(tr("Kaart", "Map"), Icons.Outlined.Map) {
-                Text(tr("Kleuren", "Colours"), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                Keuzes(listOf("licht" to tr("Licht", "Light"), "donker" to tr("Donker", "Dark"), "auto" to tr("Automatisch", "Automatic")), Settings.kaartThema) { Settings.kaartThema = it }
-                Text(tr("Automatisch volgt de lichte of donkere modus van je telefoon.", "Automatic follows your phone's light or dark mode."), color = Muted, fontSize = 12.sp)
-                SwitchRow(tr("Rustige kaartkleuren", "Muted map colours"), tr("Meldingen en helikopters vallen beter op", "Alerts and helicopters stand out more"), Settings.gedemptKaart) { Settings.gedemptKaart = it }
-            }
+            // 2.1.1: map colours, muted colours and own colour per helicopter moved to Instellingen › Uiterlijk.
             SectionCard(tr("Helikopters", "Helicopters"), Icons.Outlined.FlightTakeoff) {
                 Text(tr("Routespoor", "Route trail"), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 Keuzes(SpoorBereik.entries.map { it.key to it.label }, Settings.spoorStandaard) { Settings.spoorStandaard = it }
-                SwitchRow(tr("Eigen kleur per helikopter", "Own colour per helicopter"), checked = Settings.heliKleurPerToestel) { Settings.heliKleurPerToestel = it }
                 Text(tr("Grootte op de kaart", "Size on the map"), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 Keuzes(listOf("klein" to tr("Klein", "Small"), "normaal" to tr("Normaal", "Normal"), "groot" to tr("Groot", "Large")), Settings.heliIcoon) { Settings.heliIcoon = it }
                 Text(tr("Eenheden", "Units"), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
@@ -210,7 +204,7 @@ fun KaartWeergaveScreen(nav: Nav) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Keuzes(opties: List<Pair<String, String>>, gekozen: String, onKies: (String) -> Unit) {
+fun Keuzes(opties: List<Pair<String, String>>, gekozen: String, onKies: (String) -> Unit) {
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         opties.forEachIndexed { i, (k, l) ->
             SegmentedButton(selected = gekozen == k, onClick = { onKies(k) }, shape = SegmentedButtonDefaults.itemShape(i, opties.size)) { Text(l, fontSize = 12.sp, maxLines = 1) }
