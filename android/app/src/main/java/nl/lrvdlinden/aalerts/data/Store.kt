@@ -21,6 +21,7 @@ object Store {
         if (veiligheidsregios.isNotEmpty()) return
         runCatching { Api.veiligheidsregios().regios }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { l ->
             veiligheidsregios = l.sortedBy { it.nr }.map { r -> r.copy(vlakken = r.vlakken.map { ring -> ring.filter { it.size >= 2 }.map { listOf(it[1], it[0]) } }) }
+            Settings.controleerEigenRegio(veiligheidsregios)
         }
     }
     /** Alerts of an opened incident that the server knows but the list does not hold (any more). */

@@ -92,11 +92,22 @@ object Settings {
             if ("veiligheidsregios" !in l) {
                 l = l + "veiligheidsregios"
                 regiosUit = (1..25).filter { it != 6 }.map { "$it" }.toSet()
+                // Checked by name once the regions are loaded (as iOS), in case the server numbers them differently.
+                prefs.edit().putBoolean("lagen.v211.controle", true).apply()
             }
         }
         if ("knmiNL" in l && "knmi" !in l) l = l + "knmi"
         kaartLagen = l
         prefs.edit().putBoolean("lagen.v211", true).apply()
+    }
+
+    /** After the migration above: only Noord- en Oost-Gelderland ticked, by name (as iOS controleerEigenRegio). */
+    fun controleerEigenRegio(regios: List<VeiligheidsRegio>) {
+        if (!::prefs.isInitialized || !prefs.getBoolean("lagen.v211.controle", false) || regios.isEmpty()) return
+        prefs.edit().remove("lagen.v211.controle").apply()
+        val eigen = regios.firstOrNull { it.naam.contains("Noord- en Oost", ignoreCase = true) } ?: return
+        val uit = regios.map { it.nr }.filter { it != eigen.nr }.map { "$it" }.toSet()
+        if (regiosUit != uit) regiosUit = uit
     }
 
     // Warning pushes across all profiles (as iOS pushAan/zetPush: per profile it can still be changed in the profile).

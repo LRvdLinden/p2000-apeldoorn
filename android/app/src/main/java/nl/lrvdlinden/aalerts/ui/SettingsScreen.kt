@@ -106,13 +106,13 @@ fun SettingsScreen(nav: Nav) {
                 NavRow(tr("Filteren", "Filters"), if (Settings.listFilterActive) tr("Aan", "On") else tr("Uit", "Off"), Icons.Outlined.FilterList) { nav.open("filteren") }
                 NavRow(tr("Gevolgde capcodes", "Followed capcodes"), if (Settings.gevolgd.isEmpty()) tr("Geen", "None") else "${Settings.gevolgd.size}", Icons.Outlined.StarBorder) { nav.open("capcodes") }
             }
-            Voet(tr("Let op: niet alle meldingen van politie en ambulance staan in de app, omdat deze niet altijd via het P2000-netwerk worden verstuurd.",
-                "Note: not all police and ambulance alerts are in the app, because they are not always sent through the P2000 network."))
+            Voet(tr("Filteren: disciplines, plaatsen, prioriteit, Mijn buurt en welke meldingen je verbergt. Let op: niet alle meldingen van politie en ambulance staan in de app, omdat deze niet altijd via het P2000-netwerk worden verstuurd.",
+                "Filters: services, places, priority, My area and which alerts you hide. Please note: not all police and ambulance alerts appear in the app, because they are not always sent over the P2000 network."))
 
             // Uiterlijk
             Kop(tr("Uiterlijk", "Appearance"))
             SectionCard {
-                Text(tr("Donkere modus", "Dark mode"), fontSize = 15.sp)
+                Text(tr("Weergave", "Display mode"), fontSize = 15.sp)
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     listOf("systeem" to tr("Systeem", "System"), "licht" to tr("Licht", "Light"), "donker" to tr("Donker", "Dark")).forEachIndexed { i, (k, l) ->
                         SegmentedButton(selected = Settings.appearance == k, onClick = { Settings.appearance = k }, shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(l, fontSize = 13.sp) }
@@ -133,7 +133,8 @@ fun SettingsScreen(nav: Nav) {
                     ctx.startActivity(Intent(AndroidSettings.ACTION_APP_LOCALE_SETTINGS, Uri.parse("package:${ctx.packageName}")))
                 }
             }
-            Voet(tr("Je instellingen gaan mee in de Android-back-up (Google), zodat je ze op een nieuwe telefoon terugkrijgt.", "Your settings are part of the Android backup (Google), so you get them back on a new phone."))
+            Voet(tr("Afstand tonen: de afstand van jouw locatie tot de melding. Je locatie blijft op je apparaat.", "Show distance: the distance from your location to the alert. Your location stays on your device.")
+                + "\n" + tr("Je instellingen gaan mee in de Android-back-up (Google), zodat je ze op een nieuwe telefoon terugkrijgt.", "Your settings are part of the Android backup (Google), so you get them back on a new phone."))
 
             // Beveiliging
             val act = ctx as? MainActivity
@@ -153,7 +154,7 @@ fun SettingsScreen(nav: Nav) {
                 NavRow(tr("Gebruiksvoorwaarden", "Terms of use"), icon = Icons.AutoMirrored.Outlined.Article) { nav.open("content/terms") }
                 NavRow(tr("Privacyverklaring", "Privacy statement"), icon = Icons.Outlined.PrivacyTip) { nav.open("content/privacy") }
                 NavRow("Disclaimer", icon = Icons.Outlined.Gavel) { nav.open("content/disclaimer") }
-                NavRow(tr("Website a-alerts.nl", "Website a-alerts.nl"), icon = Icons.Outlined.Language) { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.WEBSITE))) }
+                NavRow(tr("Website", "Website"), "a-alerts.nl", Icons.Outlined.Language) { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.WEBSITE))) }
                 ToestelIdRow()
             }
             Voet(tr("Heb je een vraag of werkt iets niet? Geef dit toestel-ID door, dan kunnen we jouw toestel terugvinden. Er staat geen naam of telefoonnummer in.",
@@ -256,7 +257,7 @@ fun NotificatiesScreen(nav: Nav) {
                     Text(tr("Wijzigen", "Change"), color = MaterialTheme.colorScheme.primary, fontSize = 15.sp)
                 }
             }
-            Voet(tr("Met Mijn buurt krijg je voor alle profielen alleen meldingen binnen de gekozen afstand.", "With My area, all profiles only notify you about alerts within the chosen distance."))
+            Voet(tr("Met Mijn buurt krijg je voor alle profielen alleen meldingen binnen de gekozen afstand. Je stelt het in bij Filteren.", "With My area you only get notifications within the chosen distance, for all profiles. You set it up under Filters."))
 
             Kop(tr("Stille modus", "Quiet mode"))
             SectionCard {

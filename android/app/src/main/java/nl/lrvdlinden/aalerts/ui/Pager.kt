@@ -202,7 +202,7 @@ fun FilterInhoud() {
         }
     }
     MijnBuurtSectie()
-    SectionCard(tr("Meldingen verbergen", "Hide alerts")) {
+    SectionCard(tr("Verbergen", "Hide")) {
         SwitchRow(tr("Verberg \"Graag contact meldkamer\"", "Hide \"Graag contact meldkamer\""), checked = Settings.verbergContact) { Settings.verbergContact = it }
         SwitchRow(tr("Verberg testoproepen", "Hide test calls"), checked = Settings.verbergTest) { Settings.verbergTest = it }
         Text(tr("Geldt overal: in de lijst, op de kaart, in widgets en voor je pushmeldingen. Ook bij capcodes die je volgt.",
