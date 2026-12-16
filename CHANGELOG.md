@@ -1,6 +1,6 @@
 # Changelog
 
-## Nieuwe indeling en Actueel, 2.1.1 (134) (16-12-2026)
+## Nieuwe indeling en Actueel, 2.1.1 (135) (16-12-2026)
 - **Instellingen overzichtelijker (iOS, iPad, Mac, Android):** vaste volgorde Account, Meldingen, Wat je ziet, Uiterlijk, Beveiliging, Over deze app, Volg ons. Dezelfde namen op iPhone en Android.
 - **Eén filterscherm:** Filteren bevat nu disciplines, plaatsen, prioriteit, Mijn buurt en het verbergen van "Graag contact meldkamer" en testoproepen. De losse groepen Disciplines, Locatie en Meldingen filteren zijn weg.
 - **Mijn buurt op één plek:** straal, mijn locatie of een vast punt en de kaart staan in Filteren. Bij Notificaties zie je "Mijn buurt: 5 km" met een tik naar Filteren.
@@ -18,7 +18,7 @@
 - **Lifeliners met nummer:** op de kaart en in het kaartje "Lifeliner 1" t/m "4", ook zonder callsign (server leidt het af: eerder gezien, basis, laatste landing, P2000); "waarschijnlijk" als het niet zeker is.
 - **Mijn buurt op de kaart** alleen als gestippelde cirkel, zonder vulling.
 - Je instellingen blijven bewaard.
-- Versie 2.1.1, build 134, Android 2.1.1.
+- Versie 2.1.1, build 135, Android 2.1.1.
 
 ## Snelwegbeeld en buitenlandse traumaheli, 2.1.0 (128) (14-12-2026)
 - **Wat betekent deze melding? (iOS, Mac, Apple TV, build 129):** in het meldingdetail onder de meldingstekst een rode link die een vel opent met de soort melding (dienst, groep, titel, uitleg), de afkortingen in deze melding en de pagertekst zoals hij binnenkwam (afkortingen rood gestippeld; tikken licht ze in lijst en tekst op). Uit `GET /v1/meldingen/{guid}/uitleg` (token); zonder verbinding de afkortingen die de app zelf kent. "Klopt de uitleg niet?" gaat naar het bestaande foutmeldformulier. Het oude blok "Afkortingen in deze melding" in het detail vervalt. Apple TV toont de uitleg als blok naast de melding.

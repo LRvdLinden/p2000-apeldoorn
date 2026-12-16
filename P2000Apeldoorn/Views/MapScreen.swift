@@ -16,6 +16,7 @@ struct MapScreen: View {
     @State private var showFilter = false
     @State private var showLegenda = false
     @State private var showOpties = false
+    @State private var is3D = false
     @State private var selected: Melding?
     @State private var selectedCluster: PlaatsCluster?
     /// The group that is fanned out on the map (tap on a ring with a number).
@@ -169,8 +170,7 @@ struct MapScreen: View {
             .mapStyle(MapStyleSetting.style(for: settings))
             .kaartThema()
             .mapControls {
-                MapUserLocationButton()
-                MapPitchToggle()
+                // My location and 3D are own buttons in the row at the top; the compass shows when the map is turned.
                 MapCompass()
                 MapScaleView()
             }
@@ -797,16 +797,35 @@ struct MapScreen: View {
             Button { showFilter = true } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "line.3.horizontal.decrease.circle").font(.system(size: 15, weight: .semibold))
-                    Text(filterTekst).lineLimit(1).minimumScaleFactor(0.8)
+                    // Narrow screen or a long text: shortened with "…", so the buttons on the right keep fitting.
+                    Text(filterTekst).lineLimit(1).truncationMode(.tail)
                 }
                 .font(AppFont.body(14, .semibold, relativeTo: .subheadline))
                 .foregroundStyle(Theme.red)
-                .padding(.horizontal, 14).padding(.vertical, 9)
+                .padding(.horizontal, 14)
+                .frame(height: 44)
                 .background(.regularMaterial, in: Capsule())
+                .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
             }
             .buttonStyle(.plain)
+            .layoutPriority(-1)
             .accessibilityHint(L("Filter kaart"))
+            // My location and 3D/2D in the same row; the compass (system) appears below it when the map is turned.
+            KaartKnop(symbool: "location", label: L("Mijn locatie"))
+                .onTapGesture { withAnimation { position = .userLocation(fallback: .region(Self.apeldoorn)) } }
+            KaartKnopTekst(tekst: is3D ? "2D" : "3D", label: is3D ? L("Toon in 2D") : L("Toon in 3D"))
+                .onTapGesture { wissel3D() }
             Spacer(minLength: 0)
+        }
+    }
+
+    /// 3D/2D: tilt the camera around the middle of the map (and back flat).
+    private func wissel3D() {
+        is3D.toggle()
+        let z = zicht ?? Self.apeldoorn
+        let afstand = max(800, z.span.latitudeDelta * 111_000 * 1.6)
+        withAnimation(.easeInOut(duration: 0.6)) {
+            position = .camera(MapCamera(centerCoordinate: z.center, distance: afstand, heading: kaartHeading, pitch: is3D ? 60 : 0))
         }
     }
 

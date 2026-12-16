@@ -71,11 +71,30 @@ struct LivePil: View {
     var body: some View {
         HStack(spacing: 6) {
             Circle().fill(online ? Color(hex: 0x34C759) : Color.secondary).frame(width: 8, height: 8)
-            Text(online ? L("Live") : L("Niet verbonden")).font(AppFont.body(13, .semibold, relativeTo: .caption))
+            Text(online ? L("Live") : L("Offline")).font(AppFont.body(13, .semibold, relativeTo: .caption))
+                .lineLimit(1).fixedSize()
         }
         .padding(.horizontal, 10).padding(.vertical, 5)
-        .background(.regularMaterial, in: Capsule())
+        .fixedSize()
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Round floating map button with text ("3D" / "2D").
+struct KaartKnopTekst: View {
+    let tekst: String
+    let label: String
+    var body: some View {
+        Text(verbatim: tekst)
+            .font(.system(size: 16, weight: .bold, design: .rounded))
+            .foregroundStyle(Theme.red)
+            .frame(width: 44, height: 44)
+            .background(.regularMaterial, in: Circle())
+            .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
+            .contentShape(Circle())
+            .accessibilityElement()
+            .accessibilityLabel(label)
+            .accessibilityAddTraits(.isButton)
     }
 }
 

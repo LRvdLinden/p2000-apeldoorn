@@ -20468,6 +20468,40 @@
           }
         }
       }
+    },
+    "Toon in 2D": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show in 2D"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon in 2D"
+          }
+        }
+      }
+    },
+    "Toon in 3D": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show in 3D"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon in 3D"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

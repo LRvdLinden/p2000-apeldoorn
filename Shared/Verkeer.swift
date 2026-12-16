@@ -7,7 +7,7 @@ import CoreLocation
 // OpenStreetMap. The server reads them from the separate A-Alerts verkeer service.
 
 struct VerkeerItem: Decodable, Identifiable, Hashable, Sendable {
-    enum Soort: String, Decodable, Sendable, CaseIterable { case ongeval, afsluiting, file, pech, werk, omleiding }
+    enum Soort: String, Decodable, Sendable, CaseIterable { case ongeval, afsluiting, file, pech, werk, omleiding, verkeer }
 
     let id: String
     let soort: Soort
@@ -44,7 +44,7 @@ struct VerkeerItem: Decodable, Identifiable, Hashable, Sendable {
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
-        soort = (try? c.decode(Soort.self, forKey: .soort)) ?? .werk
+        soort = (try? c.decode(Soort.self, forKey: .soort)) ?? .verkeer  // unknown kind: the general traffic icon (2.1.1)
         titel = (try? c.decode(String.self, forKey: .titel)) ?? ""
         opmerking = try? c.decodeIfPresent(String.self, forKey: .opmerking)
         bron = try? c.decodeIfPresent(String.self, forKey: .bron)
@@ -130,6 +130,7 @@ extension VerkeerItem.Soort {
         case .pech: return L("Pech of obstakel")
         case .werk: return L("Werkzaamheden")
         case .omleiding: return L("Omleiding")
+        case .verkeer: return L("Verkeer")
         }
     }
     /// The colour of its round icon (2.1.1): accident, breakdown and closure red, jam orange, roadworks amber, detour blue.
@@ -139,6 +140,7 @@ extension VerkeerItem.Soort {
         case .file: return Color(hex: 0xE8913A)
         case .werk: return Color(hex: 0xDC8A2C)
         case .omleiding: return Color(hex: 0x2F7FF0)
+        case .verkeer: return Color(hex: 0x3A3A3C)
         }
     }
     /// Name of the round icon in the asset catalog (vector, the same everywhere: map, details, Actueel, layers).
@@ -151,6 +153,7 @@ extension VerkeerItem.Soort {
         case .pech: return "exclamationmark"
         case .werk: return "hammer.fill"
         case .omleiding: return "arrow.turn.up.right"
+        case .verkeer: return "car.fill"
         }
     }
 }
