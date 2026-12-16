@@ -1,16 +1,19 @@
 # Changelog
 
-## Nieuwe indeling, 2.1.1 (132) (16-12-2026)
+## Nieuwe indeling en Actueel, 2.1.1 (133) (16-12-2026)
 - **Instellingen overzichtelijker (iOS, iPad, Mac, Android):** vaste volgorde Account, Meldingen, Wat je ziet, Uiterlijk, Beveiliging, Over deze app, Volg ons. Dezelfde namen op iPhone en Android.
 - **Eén filterscherm:** Filteren bevat nu disciplines, plaatsen, prioriteit, Mijn buurt en het verbergen van "Graag contact meldkamer" en testoproepen. De losse groepen Disciplines, Locatie en Meldingen filteren zijn weg.
 - **Mijn buurt op één plek:** straal, mijn locatie of een vast punt en de kaart staan in Filteren. Bij Notificaties zie je "Mijn buurt: 5 km" met een tik naar Filteren.
 - **Helikopters in je zone** staat bij Notificaties.
 - **Uiterlijk:** Weergave, App-icoon (verhuisd uit Over deze app), Kaarttype en Kaartkleuren (met rustige kaartkleuren en eigen kleur per helikopter). Website a-alerts.nl staat nu bij Over deze app.
 - **Kaartlagen samengevoegd:** één schakelaar voor Verkeer en één voor KNMI-weer, met de keuze voor je eigen regio of het hele land. De laag Grens veiligheidsregio is opgegaan in Veiligheidsregio's (stond hij aan, dan zie je nu alleen de eigen regio).
-- **Nieuws:** filterknoppen alleen voor categorieën waar nu iets in staat. De pushschakelaar voor regionaal nieuws heet 112 Nieuws.
+- **Nieuws:** de pushschakelaar voor regionaal nieuws heet 112 Nieuws.
 - **Android:** nieuw scherm Waarschuwingen, net als op iPhone.
+- **Nieuw tabblad Actueel (iOS, iPad, Mac, Apple TV, Android, build 133):** het tabblad Nieuws heet nu Actueel (Engels Latest). Op één plek, nieuwste eerst: de waarschuwingen die nu gelden bovenaan onder "Nu actief" (zelfde filter als de pager, met Mijn buurt; AMBER Alert altijd), daaronder liveblogs, 112 Nieuws, politienieuws en verkeer in je buurt (ongevallen, afsluitingen, files en pech uit `/v1/verkeer`, zonder geplande werkzaamheden en flitsers; met Mijn buurt alleen binnen de straal). Filterknoppen Alles, Waarschuwingen, Nieuws en Verkeer, alleen als er iets in staat. Lege staat: "Op dit moment speelt er niets in je buurt."
+- **Nieuws 30 dagen:** berichten van 112 Nieuws en de politie blijven 30 dagen staan.
+- **Hulp ook in het Engels:** `worker/content/hulp.json` heeft `title_en` en `content_en`; draait de app in het Engels, dan toont Hulp de Engelse tekst (anders of zonder Engelse tekst het Nederlands). De Nederlandse hulp beschrijft Actueel.
 - Je instellingen blijven bewaard.
-- Versie 2.1.1, build 132, Android 2.1.1.
+- Versie 2.1.1, build 133, Android 2.1.1.
 
 ## Snelwegbeeld en buitenlandse traumaheli, 2.1.0 (128) (14-12-2026)
 - **Wat betekent deze melding? (iOS, Mac, Apple TV, build 129):** in het meldingdetail onder de meldingstekst een rode link die een vel opent met de soort melding (dienst, groep, titel, uitleg), de afkortingen in deze melding en de pagertekst zoals hij binnenkwam (afkortingen rood gestippeld; tikken licht ze in lijst en tekst op). Uit `GET /v1/meldingen/{guid}/uitleg` (token); zonder verbinding de afkortingen die de app zelf kent. "Klopt de uitleg niet?" gaat naar het bestaande foutmeldformulier. Het oude blok "Afkortingen in deze melding" in het detail vervalt. Apple TV toont de uitleg als blok naast de melding.

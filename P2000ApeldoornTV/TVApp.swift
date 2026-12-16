@@ -67,7 +67,7 @@ struct TVRootView: View {
             TabView(selection: $tab) {
                 MeldkamerView().tabItem { Label(L("Meldkamer"), systemImage: "light.beacon.max") }.tag(0)
                 TVWaarschuwingenView().tabItem { Label(L("Waarschuwingen"), systemImage: "exclamationmark.triangle") }.tag(3)
-                TVNieuwsView().tabItem { Label(L("Nieuws"), systemImage: "newspaper") }.tag(4)
+                TVNieuwsView().tabItem { Label(L("Actueel"), systemImage: "bolt.horizontal") }.tag(4)
                 TVStatsView().tabItem { Label(L("Statistieken"), systemImage: "chart.bar.xaxis") }.tag(1)
                 TVSettingsView().tabItem { Label(L("Instellingen"), systemImage: "gearshape") }.tag(2)
             }

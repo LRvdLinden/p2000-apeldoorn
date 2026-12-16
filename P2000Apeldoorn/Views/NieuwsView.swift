@@ -1,39 +1,53 @@
 import SwiftUI
 
-/// Tab Nieuws: police news about our places, weather articles and liveblogs (newest first).
+/// Tab Actueel (2.1.1, was Nieuws): what plays near you now, newest first. Pinned on top under "Nu actief" the active
+/// warnings (same filter as the pager), below the timeline with liveblogs, 112 Nieuws, police news (30 days) and
+/// traffic near you (accidents, closures, jams, breakdowns; the same /v1/verkeer data as the map layer).
 struct NieuwsView: View {
     @Environment(Router.self) private var router
+    @Environment(AppSettings.self) private var settings
     @State private var store = NieuwsStore.shared
-    @State private var filter: NieuwsItem.Soort?
-    @State private var pad: [String] = []
+    @State private var waarschuwingen = WaarschuwingStore.shared
+    @State private var verkeerItems: [VerkeerItem] = []
+    @State private var verkeerGeladen = false
+    @State private var filter: ActueelSoort?
+    @State private var pad: [ActueelDoel] = []
+    @State private var gekozenVerkeer: VerkeerItem?
     @Environment(\.horizontalSizeClass) private var sizeClass
 
-    private var zichtbaar: [NieuwsItem] { store.items.filter { $0.hoortBij(filter) } }
+    private var nuActief: [Waarschuwing] { Actueel.nuActief(settings, waarschuwingen.items) }
+    private var nieuws: [NieuwsItem] { Actueel.nieuws(store.items) }
+    private var verkeer: [VerkeerItem] { Actueel.verkeer(settings, verkeerItems) }
+    private var tijdlijn: [ActueelItem] {
+        Actueel.tijdlijn(nieuws: filter == nil || filter == .nieuws ? nieuws : [],
+                         verkeer: filter == nil || filter == .verkeer ? verkeer : [])
+    }
+    private var toonActief: Bool { (filter == nil || filter == .waarschuwingen) && !nuActief.isEmpty }
+    private var isLeeg: Bool { nuActief.isEmpty && nieuws.isEmpty && verkeer.isEmpty }
 
     var body: some View {
         NavigationStack(path: $pad) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     chips
-                    if store.loading && store.items.isEmpty {
+                    if store.loading && store.items.isEmpty && nuActief.isEmpty && !verkeerGeladen {
                         ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
-                    } else if let fout = store.error, store.items.isEmpty {
-                        ContentUnavailableView(L("Nieuws laden mislukt"), systemImage: "wifi.exclamationmark", description: Text(fout))
-                    } else if zichtbaar.isEmpty {
-                        ContentUnavailableView(L("Geen nieuws"), systemImage: "newspaper", description: Text(L("Er is nu geen nieuws in deze categorie.")))
-                    } else if sizeClass == .regular {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 330), spacing: 16)], spacing: 16) {
-                            ForEach(zichtbaar) { item in NavigationLink(value: item.id) { NieuwsHeroCard(item: item, hoogte: 230) } .buttonStyle(.plain) }
-                        }
+                    } else if isLeeg {
+                        ContentUnavailableView(L("Op dit moment speelt er niets in je buurt."), systemImage: "checkmark.shield")
+                            .padding(.top, 40)
                     } else {
-                        ForEach(Array(zichtbaar.enumerated()), id: \.element.id) { i, item in
-                            NavigationLink(value: item.id) {
-                                if i == 0 { NieuwsHeroCard(item: item, hoogte: 230) } else { NieuwsRij(item: item) }
-                            }
-                            .buttonStyle(.plain)
+                        if toonActief {
+                            kop(L("Nu actief"))
+                            kaarten(nuActief.map { w in
+                                AnyView(NavigationLink(value: ActueelDoel.waarschuwing(w.id)) { ActueelWaarschuwingKaart(waarschuwing: w) }.buttonStyle(.plain))
+                            })
+                        }
+                        if !tijdlijn.isEmpty {
+                            if toonActief { kop(L("Tijdlijn")).padding(.top, 6) }
+                            kaarten(tijdlijn.map { item in AnyView(kaart(item)) })
                         }
                     }
-                    Text(L("Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws, met hun eigen foto's."))
+                    Text(L("Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws, met hun eigen foto's. Verkeer: NDW."))
                         .font(AppFont.body(11)).foregroundStyle(.secondary).frame(maxWidth: .infinity).multilineTextAlignment(.center).padding(.top, 6)
                 }
                 .padding()
@@ -41,57 +55,106 @@ struct NieuwsView: View {
                 .frame(maxWidth: .infinity)
             }
             .background(Color.groupedBackground)
-            .navigationTitle(L("Nieuws"))
-            .navigationDestination(for: String.self) { id in
-                // Regional news: the source's own article, in the app.
-                if let item = store.items.first(where: { $0.id == id }), !item.bronnen.isEmpty {
-                    NieuwsWebScherm(bronnen: item.bronnen)
-                } else {
-                    NieuwsDetailView(id: id)
+            .navigationTitle(L("Actueel"))
+            .navigationDestination(for: ActueelDoel.self) { doel in
+                switch doel {
+                case .waarschuwing(let id):
+                    WaarschuwingDetailView(id: id)
+                case .nieuws(let id):
+                    // Regional news: the source's own article, in the app.
+                    if let item = store.items.first(where: { $0.id == id }), !item.bronnen.isEmpty {
+                        NieuwsWebScherm(bronnen: item.bronnen)
+                    } else {
+                        NieuwsDetailView(id: id)
+                    }
                 }
             }
-            .refreshable { await store.load(force: true) }
+            .sheet(item: $gekozenVerkeer) { item in
+                ScrollView { VerkeerDetail(item: item) }
+                    .presentationDetents([.height(320), .large])
+            }
+            .refreshable { await laadAlles(force: true) }
             .task {
-                await store.load()
+                await laadAlles(force: false)
                 openUitRouter()
                 // Refresh while the tab is open (liveblogs move up with each new message).
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(120))
-                    await store.load(force: true)
+                    await laadAlles(force: true)
                 }
             }
             .onChange(of: router.nieuwsOpen) { _, _ in openUitRouter() }
+            .onChange(of: beschikbaar) { _, _ in
+                // The chosen button has nothing any more: back to Alles.
+                if let f = filter, !beschikbaar.contains(f) { filter = nil }
+            }
         }
+    }
+
+    private func laadAlles(force: Bool) async {
+        await store.load(force: force)
+        await waarschuwingen.refresh()
+        if let lijst = await VerkeerStore.shared.laadBuurt() { verkeerItems = lijst }
+        verkeerGeladen = true
     }
 
     private func openUitRouter() {
         guard let id = router.nieuwsOpen else { return }
         router.nieuwsOpen = nil
-        pad = [id]
+        pad = [.nieuws(id)]
+    }
+
+    @ViewBuilder private func kaart(_ item: ActueelItem) -> some View {
+        switch item {
+        case .nieuws(let n):
+            NavigationLink(value: ActueelDoel.nieuws(n.id)) { ActueelNieuwsKaart(item: n) }.buttonStyle(.plain)
+        case .verkeer(let v):
+            Button { gekozenVerkeer = v } label: { ActueelVerkeerKaart(item: v) }.buttonStyle(.plain)
+        }
+    }
+
+    private func kop(_ tekst: String) -> some View {
+        Text(tekst).font(AppFont.heading(18)).accessibilityAddTraits(.isHeader)
+    }
+
+    /// One column on iPhone, a grid on iPad and Mac.
+    @ViewBuilder private func kaarten(_ views: [AnyView]) -> some View {
+        if sizeClass == .regular {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 330), spacing: 12)], spacing: 12) {
+                ForEach(views.indices, id: \.self) { views[$0] }
+            }
+        } else {
+            LazyVStack(spacing: 10) {
+                ForEach(views.indices, id: \.self) { views[$0] }
+            }
+        }
+    }
+
+    /// The buttons with something in them ("Alles" is always there).
+    private var beschikbaar: [ActueelSoort] {
+        var b: [ActueelSoort] = []
+        if !nuActief.isEmpty { b.append(.waarschuwingen) }
+        if !nieuws.isEmpty { b.append(.nieuws) }
+        if !verkeer.isEmpty { b.append(.verkeer) }
+        return b
     }
 
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 chip(L("Alles"), nil)
-                // Only the categories that have something now (2.1.1); "Alles" always.
-                if heeft(.liveblog) { chip(L("Liveblogs"), .liveblog) }
-                if heeft(.politie) { chip(L("Politie"), .politie) }
-                if heeft(.regionaal) { chip(L("Regio"), .regionaal) }
-                if heeft(.weer) { chip(L("Weer"), .weer) }
+                ForEach(beschikbaar, id: \.self) { soort in
+                    switch soort {
+                    case .waarschuwingen: chip(L("Waarschuwingen"), .waarschuwingen)
+                    case .nieuws: chip(L("Nieuws"), .nieuws)
+                    case .verkeer: chip(L("Verkeer"), .verkeer)
+                    }
+                }
             }
         }
-        .onChange(of: store.items.map(\.id)) { _, _ in
-            // The chosen category is empty now: back to Alles.
-            if let f = filter, !heeft(f) { filter = nil }
-        }
     }
 
-    private func heeft(_ soort: NieuwsItem.Soort) -> Bool {
-        store.items.contains { $0.hoortBij(soort) }
-    }
-
-    private func chip(_ titel: String, _ soort: NieuwsItem.Soort?) -> some View {
+    private func chip(_ titel: String, _ soort: ActueelSoort?) -> some View {
         let aan = filter == soort
         return Button { withAnimation(.snappy) { filter = soort } } label: {
             Text(titel).font(AppFont.body(14, .semibold))
@@ -101,6 +164,94 @@ struct NieuwsView: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(aan ? .isSelected : [])
+    }
+}
+
+/// Where a card in Actueel leads.
+enum ActueelDoel: Hashable {
+    case nieuws(String)
+    case waarschuwing(String)
+}
+
+/// The shape of every card in Actueel: kind icon, title, a line with source or place, and the time.
+struct ActueelKaartVorm<Icoon: View>: View {
+    let icoon: Icoon
+    let label: String
+    let labelKleur: Color
+    let titel: String
+    let regel: String?
+    let tijd: String
+    var live = false
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            icoon.frame(width: 40, height: 40)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(label).font(AppFont.body(11, .bold)).foregroundStyle(labelKleur).lineLimit(1)
+                    if live { Circle().fill(Color.red).frame(width: 7, height: 7).accessibilityHidden(true) }
+                    Spacer(minLength: 4)
+                    Text(tijd).font(AppFont.body(12)).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Text(titel).font(AppFont.body(15, .semibold)).lineLimit(3).multilineTextAlignment(.leading).foregroundStyle(.primary)
+                if let regel, !regel.isEmpty {
+                    Text(regel).font(AppFont.body(13)).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.detailCard, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct ActueelWaarschuwingKaart: View {
+    let waarschuwing: Waarschuwing
+    var body: some View {
+        let w = waarschuwing
+        ActueelKaartVorm(icoon: WaarschuwingIcon(waarschuwing: w, size: 40),
+                         label: w.kop.uppercased(), labelKleur: w.bron == .nlalert ? .orange : w.color,
+                         titel: w.titel,
+                         regel: [w.plaats, w.statusLabel].compactMap { $0 }.joined(separator: " · "),
+                         tijd: NieuwsItem.wanneer(w.start), live: true)
+    }
+}
+
+struct ActueelNieuwsKaart: View {
+    let item: NieuwsItem
+    var body: some View {
+        ActueelKaartVorm(icoon: Group {
+                            if let icoon = item.icoon { Image(icoon).resizable().scaledToFit() }
+                            else { Image(systemName: "newspaper").font(.title2).foregroundStyle(item.kleur) }
+                         },
+                         label: (item.isLiveblog ? "\(L("Liveblog")) · \(item.bronNaam)" : item.bronNaam).uppercased(),
+                         labelKleur: item.kleur,
+                         titel: item.titel,
+                         regel: regel,
+                         tijd: NieuwsItem.wanneer(item.isLiveblog ? item.laatste : item.at),
+                         live: item.isLive)
+    }
+
+    private var regel: String {
+        if item.isLiveblog {
+            return [Lf("%lld berichten", item.aantal ?? 0), item.plaats, item.isAfgerond ? L("afgerond") : nil].compactMap { $0 }.joined(separator: " · ")
+        }
+        return [item.plaats, item.ookBij].compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+struct ActueelVerkeerKaart: View {
+    let item: VerkeerItem
+    var body: some View {
+        ActueelKaartVorm(icoon: VerkeerIcon(soort: item.soort, size: 30),
+                         label: "\(L("Verkeer")) · \(item.soort.label)".uppercased(),
+                         labelKleur: item.soort.kleur,
+                         titel: item.titelLokaal,
+                         regel: [item.kop ?? item.weg, item.plaats, item.fileTekst].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · "),
+                         tijd: item.startDatum.map(NieuwsItem.wanneer) ?? "")
     }
 }
 
@@ -131,53 +282,6 @@ struct NieuwsAfbeelding: View {
             else { LinearGradient(colors: [item.kleur, item.kleur.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing) }
         }
         .accessibilityHidden(true)
-    }
-}
-
-struct NieuwsHeroCard: View {
-    let item: NieuwsItem
-    var hoogte: CGFloat = 230
-    var body: some View {
-        // The photo is an overlay of a fixed-size frame: a wide photo (scaledToFill) can then never make the card wider than the screen.
-        Color.clear
-            .frame(maxWidth: .infinity).frame(height: hoogte)
-            .overlay { NieuwsAfbeelding(item: item) }
-            .overlay { LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .center, endPoint: .bottom) }
-            .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: 6) {
-                    NieuwsLabel(item: item)
-                    Text(item.titel).font(AppFont.heading(20)).foregroundStyle(.white).lineLimit(3).multilineTextAlignment(.leading)
-                    Text(NieuwsMeta.tekst(item)).font(AppFont.body(12)).foregroundStyle(.white.opacity(0.85))
-                }
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .accessibilityElement(children: .combine)
-    }
-}
-
-struct NieuwsRij: View {
-    let item: NieuwsItem
-    var body: some View {
-        HStack(spacing: 12) {
-            Color.clear.frame(width: 128, height: 72) // 16:9, like every news image (1200x675): never cropped
-                .overlay { NieuwsAfbeelding(item: item) }
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            VStack(alignment: .leading, spacing: 4) {
-                Text(item.label).font(AppFont.body(11, .bold)).foregroundStyle(item.kleur).lineLimit(1)
-                Text(item.titel).font(AppFont.body(15, .semibold)).lineLimit(3).multilineTextAlignment(.leading).foregroundStyle(.primary)
-                if item.soort == .regionaal || item.soort == .politie, let intro = item.intro, !intro.isEmpty {
-                    Text(intro).font(AppFont.body(13)).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
-                }
-                Text(NieuwsMeta.tekst(item)).font(AppFont.body(12)).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(10)
-        .background(Color.detailCard, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .accessibilityElement(children: .combine)
     }
 }
 

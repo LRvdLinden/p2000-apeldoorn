@@ -186,7 +186,7 @@ struct MainTabs: View {
             Tab(L("Kaart"), systemImage: "map", value: Router.Destination.kaart) {
                 MapScreen()
             }
-            Tab(L("Nieuws"), systemImage: "newspaper", value: Router.Destination.nieuws) {
+            Tab(L("Actueel"), systemImage: "bolt.horizontal", value: Router.Destination.nieuws) {
                 NieuwsView()
             }
             Tab(L("Statistieken"), systemImage: "chart.bar.xaxis", value: Router.Destination.statistieken) {

@@ -1,11 +1,29 @@
 import SwiftUI
 
-/// Tab Nieuws on Apple TV: large image cards with the title on the photo; select one to read it.
+/// Tab Actueel on Apple TV (2.1.1, was Nieuws): the active warnings pinned on top under "Nu actief", then the
+/// timeline with liveblogs, 112 Nieuws, police news and traffic near you, newest first; select one to read it.
 struct TVNieuwsView: View {
+    @Environment(AppSettings.self) private var settings
     @State private var store = NieuwsStore.shared
-    @State private var filter: NieuwsItem.Soort?
+    @State private var waarschuwingen = WaarschuwingStore.shared
+    @State private var verkeerItems: [VerkeerItem] = []
+    @State private var filter: ActueelSoort?
+    @State private var gekozen: Waarschuwing?
 
-    private var zichtbaar: [NieuwsItem] { store.items.filter { $0.hoortBij(filter) } }
+    private var nuActief: [Waarschuwing] { Actueel.nuActief(settings, waarschuwingen.items) }
+    private var nieuws: [NieuwsItem] { Actueel.nieuws(store.items) }
+    private var verkeer: [VerkeerItem] { Actueel.verkeer(settings, verkeerItems) }
+    private var tijdlijn: [ActueelItem] {
+        Actueel.tijdlijn(nieuws: filter == nil || filter == .nieuws ? nieuws : [],
+                         verkeer: filter == nil || filter == .verkeer ? verkeer : [])
+    }
+    private var beschikbaar: [ActueelSoort] {
+        var b: [ActueelSoort] = []
+        if !nuActief.isEmpty { b.append(.waarschuwingen) }
+        if !nieuws.isEmpty { b.append(.nieuws) }
+        if !verkeer.isEmpty { b.append(.verkeer) }
+        return b
+    }
     private let kolommen = [GridItem(.adaptive(minimum: 540), spacing: 48)]
 
     var body: some View {
@@ -14,20 +32,38 @@ struct TVNieuwsView: View {
                 VStack(alignment: .leading, spacing: 36) {
                     HStack(spacing: 20) {
                         filterKnop(L("Alles"), nil)
-                        filterKnop(L("Liveblogs"), .liveblog)
-                        filterKnop(L("Politie"), .politie)
-                        filterKnop("112 Nieuws", .regionaal)
-                        filterKnop(L("Weer"), .weer)
+                        ForEach(beschikbaar, id: \.self) { soort in
+                            switch soort {
+                            case .waarschuwingen: filterKnop(L("Waarschuwingen"), .waarschuwingen)
+                            case .nieuws: filterKnop(L("Nieuws"), .nieuws)
+                            case .verkeer: filterKnop(L("Verkeer"), .verkeer)
+                            }
+                        }
                     }
-                    if store.loading && store.items.isEmpty {
+                    if store.loading && store.items.isEmpty && nuActief.isEmpty {
                         ProgressView().frame(maxWidth: .infinity).padding(.top, 120)
-                    } else if zichtbaar.isEmpty {
-                        Text(L("Er is nu geen nieuws in deze categorie.")).font(AppFont.body(28)).foregroundStyle(.secondary).padding(.top, 80)
+                    } else if nuActief.isEmpty && nieuws.isEmpty && verkeer.isEmpty {
+                        Text(L("Op dit moment speelt er niets in je buurt.")).font(AppFont.body(28)).foregroundStyle(.secondary).padding(.top, 80)
                     } else {
-                        LazyVGrid(columns: kolommen, spacing: 56) {
-                            ForEach(zichtbaar) { item in
-                                NavigationLink { TVNieuwsDetail(id: item.id) } label: { TVNieuwsKaart(item: item) }
+                        if (filter == nil || filter == .waarschuwingen) && !nuActief.isEmpty {
+                            Text(L("Nu actief")).font(AppFont.heading(30))
+                            ForEach(nuActief) { w in
+                                Button { gekozen = w } label: { TVWaarschuwingRow(waarschuwing: w) }
                                     .buttonStyle(.card)
+                            }
+                        }
+                        if !tijdlijn.isEmpty {
+                            LazyVGrid(columns: kolommen, spacing: 56) {
+                                ForEach(tijdlijn) { item in
+                                    switch item {
+                                    case .nieuws(let n):
+                                        NavigationLink { TVNieuwsDetail(id: n.id) } label: { TVNieuwsKaart(item: n) }
+                                            .buttonStyle(.card)
+                                    case .verkeer(let v):
+                                        NavigationLink { ScrollView { VerkeerDetail(item: v).frame(maxWidth: 1100) }.focusable() } label: { TVVerkeerKaart(item: v) }
+                                            .buttonStyle(.card)
+                                    }
+                                }
                             }
                         }
                     }
@@ -36,22 +72,50 @@ struct TVNieuwsView: View {
                 }
                 .padding(.horizontal, 80).padding(.vertical, 40)
             }
+            .fullScreenCover(item: $gekozen) { w in TVWaarschuwingDetail(waarschuwing: w) }
+            .onChange(of: beschikbaar) { _, _ in
+                if let f = filter, !beschikbaar.contains(f) { filter = nil }
+            }
             .task {
-                await store.load()
                 while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(120))
                     await store.load(force: true)
+                    await waarschuwingen.refresh()
+                    if let lijst = await VerkeerStore.shared.laadBuurt() { verkeerItems = lijst }
+                    try? await Task.sleep(for: .seconds(120))
                 }
             }
         }
     }
 
-    private func filterKnop(_ titel: String, _ soort: NieuwsItem.Soort?) -> some View {
+    private func filterKnop(_ titel: String, _ soort: ActueelSoort?) -> some View {
         Button { filter = soort } label: {
             Text(titel).font(AppFont.body(24, filter == soort ? .bold : .regular))
         }
         .buttonStyle(.bordered)
         .tint(filter == soort ? Theme.red : nil)
+    }
+}
+
+/// Traffic near you as a card in the grid (same height as a news card).
+struct TVVerkeerKaart: View {
+    let item: VerkeerItem
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 16) {
+                VerkeerIcon(soort: item.soort, size: 48)
+                Text(verbatim: "\(L("Verkeer")) · \(item.soort.label)".uppercased()).font(AppFont.body(18, .bold)).foregroundStyle(item.soort.kleur)
+                Spacer()
+                if let s = item.startDatum { Text(NieuwsItem.wanneer(s)).font(AppFont.body(18)).foregroundStyle(.secondary) }
+            }
+            Text(item.titelLokaal).font(AppFont.heading(30)).lineLimit(2)
+            Text([item.kop ?? item.weg, item.plaats, item.fileTekst].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · "))
+                .font(AppFont.body(20)).foregroundStyle(.secondary).lineLimit(2)
+            Spacer(minLength: 0)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: 320)
+        .background(Color.white.opacity(0.06))
     }
 }
 

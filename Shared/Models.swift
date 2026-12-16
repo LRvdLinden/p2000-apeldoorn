@@ -299,13 +299,21 @@ struct DayStats: Hashable {
 struct ContentPage: Codable, Hashable {
     var title: String?
     var content: String?
+    /// English text (only the help page for now, 2.1.1); missing or empty = no English, use the Dutch text.
+    var titleEn: String?
+    var contentEn: String?
     var version: String?
     var sourceName: String?
     var sourceURL: String?
 
     enum CodingKeys: String, CodingKey {
-        case title, content, version, sourceName = "source_name", sourceURL = "source_url"
+        case title, content, version, sourceName = "source_name", sourceURL = "source_url", titleEn = "title_en", contentEn = "content_en"
     }
+
+    /// The text in the language of the app: English when the app runs in English and there is an English text, otherwise Dutch.
+    var isEngels: Bool { Config.uiLanguage == "en" && !(contentEn ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    var titelInTaal: String? { isEngels ? (titleEn?.isEmpty == false ? titleEn : title) : title }
+    var inhoudInTaal: String? { isEngels ? contentEn : content }
 }
 
 struct ChangelogEntry: Codable, Hashable, Identifiable {
