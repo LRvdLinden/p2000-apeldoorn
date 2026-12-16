@@ -47,32 +47,61 @@ struct ClusterKaart: View {
 
     private var maxWaarde: Double { max(polygonen.compactMap(\.waarde).max() ?? 1, 1) }
 
+    private func vlakVulling(_ f: StatGeoJSON.Feature) -> Color {
+        guard let w = f.waarde else { return Color.gray.opacity(0.12) }
+        let deel: Double = w / maxWaarde
+        return kleur.color.opacity(0.15 + 0.6 * deel)
+    }
+
+    private func vlakRand(_ f: StatGeoJSON.Feature) -> (Color, CGFloat) {
+        let gekozenNu: Bool = gekozenVlak?.id == f.id
+        return gekozenNu ? (Color.primary, 2.5) : (kleur.color.opacity(0.6), 0.8)
+    }
+
+    @MapContentBuilder private var vlakkenLaag: some MapContent {
+        ForEach(polygonen) { (f: StatGeoJSON.Feature) in
+            let rand = vlakRand(f)
+            let vulling = vlakVulling(f)
+            ForEach(Array(f.ringen.enumerated()), id: \.offset) { item in
+                MapPolygon(coordinates: item.element)
+                    .foregroundStyle(vulling)
+                    .stroke(rand.0, lineWidth: rand.1)
+            }
+        }
+    }
+
+    @MapContentBuilder private var puntenLaag: some MapContent {
+        ForEach(groepen) { (g: Groep) in
+            if g.punten.count == 1, let p = g.punten.first {
+                Annotation(p.titel, coordinate: p.coordinaat, anchor: .center) {
+                    puntKnop(p)
+                }
+                .annotationTitles(.hidden)
+            } else {
+                Annotation("", coordinate: g.midden, anchor: .center) {
+                    groepKnop(g)
+                }
+                .annotationTitles(.hidden)
+            }
+        }
+    }
+
+    private func puntKnop(_ p: StatKaartPunt) -> some View {
+        Button { gekozen = p; gekozenVlak = nil } label: { StatKaartIcoon(soort: p.soort, kleur: kleur, groot: gekozen?.id == p.id) }
+            .buttonStyle(.plain)
+    }
+
+    private func groepKnop(_ g: Groep) -> some View {
+        Button { zoom(naar: g.punten) } label: { groepLabel(g) }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Lf("%lld locaties, tik om in te zoomen", g.punten.count))
+    }
+
     var body: some View {
         MapReader { proxy in
             Map(position: $positie) {
-                ForEach(polygonen) { f in
-                    ForEach(Array(f.ringen.enumerated()), id: \.offset) { _, ring in
-                        MapPolygon(coordinates: ring)
-                            .foregroundStyle(f.waarde.map { kleur.color.opacity(0.15 + 0.6 * ($0 / maxWaarde)) } ?? Color.gray.opacity(0.12))
-                            .stroke(gekozenVlak?.id == f.id ? Color.primary : kleur.color.opacity(0.6), lineWidth: gekozenVlak?.id == f.id ? 2.5 : 0.8)
-                    }
-                }
-                ForEach(groepen) { g in
-                    if g.punten.count == 1, let p = g.punten.first {
-                        Annotation(p.titel, coordinate: p.coordinaat, anchor: .center) {
-                            Button { gekozen = p; gekozenVlak = nil } label: { StatKaartIcoon(soort: p.soort, kleur: kleur, groot: gekozen?.id == p.id) }
-                                .buttonStyle(.plain)
-                        }
-                        .annotationTitles(.hidden)
-                    } else {
-                        Annotation("", coordinate: g.midden, anchor: .center) {
-                            Button { zoom(naar: g.punten) } label: { groepLabel(g) }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(Lf("%lld locaties, tik om in te zoomen", g.punten.count))
-                        }
-                        .annotationTitles(.hidden)
-                    }
-                }
+                vlakkenLaag
+                puntenLaag
             }
             .mapStyle(.standard(pointsOfInterest: .excludingAll))
             .onMapCameraChange(frequency: .onEnd) { ctx in span = ctx.region.span.latitudeDelta }
