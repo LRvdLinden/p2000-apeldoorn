@@ -34,9 +34,10 @@ ErrorDocument 404 /404.html
   RewriteCond %{QUERY_STRING} (^|&)p=changelog(&|$)
   RewriteRule ^info/?$ /wat-is-nieuw/? [R=301,L]
 
-  # Pagina's die de server maakt (website/p, PHP): statistieken, afkortingen, plaats, eenheid, post en de sitemap
+  # Pagina's die de server maakt (website/p, PHP): statistieken (met per categorie /statistieken/politie enz.), afkortingen, plaats, eenheid, post en de sitemap
   # daarvan. De inhoud staat meteen in de HTML (voor Google en link-previews).
   RewriteRule ^statistieken/?$ /p/statistieken.php [L,QSA]
+  RewriteRule ^statistieken/(p2000|politie|brandweer|ambulance|helikopters|hulpdienstlocaties)/?$ /p/statistiek.php?c=$1 [L,QSA]
   RewriteRule ^afkortingen/?$ /p/afkortingen.php [L]
   RewriteRule ^plaats/([a-z0-9-]{1,60})/?$ /p/plaats.php?s=$1 [L]
   RewriteRule ^eenheid/([0-9]{5,12})/?$ /p/eenheid.php?c=$1 [L]

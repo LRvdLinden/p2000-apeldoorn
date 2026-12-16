@@ -5,7 +5,20 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const tijd = (iso) => new Date(iso).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" });
 const datum = (iso) => new Date(iso).toLocaleDateString("nl-NL", { day: "numeric", month: "short" });
 const datumTijd = (iso) => new Date(iso).toLocaleString("nl-NL", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const LABEL = { ok: "Werkt", warn: "Verstoord", down: "Storing", maint: "Onderhoud", geen: "Geen gegevens" };
+const LABEL = { ok: "Werkt", warn: "Verminderde prestaties", partial: "Gedeeltelijke storing", down: "Grote storing", maint: "Onderhoud", wacht: "Werkt · wacht op publicatie", geen: "Geen gegevens" };
+// 2.1.1: the API may give the state as an English status word or with extra values; everything maps onto these keys.
+// "wacht" = a data source that has not published new figures yet according to its schedule (e.g. an annual dataset):
+// that is not an outage and never red.
+const STAAT = {
+  ok: "ok", operational: "ok", warn: "warn", degraded: "warn", degraded_performance: "warn", vertraagd: "warn",
+  partial: "partial", partial_outage: "partial", gedeeltelijk: "partial", down: "down", major_outage: "down", storing: "down",
+  maint: "maint", maintenance: "maint", onderhoud: "maint", wacht: "wacht", gepland: "wacht", scheduled: "wacht", geen_nieuwe_publicatie: "wacht", geen: "geen",
+};
+const staatVan = (x) => {
+  const s = STAAT[String((x && (x.staat ?? x.status)) ?? "geen").toLowerCase()] || "geen";
+  return s === "ok" && x && (x.wacht_op_publicatie || x.planning === "wacht") ? "wacht" : s;
+};
+const ERNST = { geen: 0, ok: 0, wacht: 0, maint: 1, warn: 2, partial: 3, down: 4 };
 const FASE = { onderzoek: "Onderzoek", oorzaak: "Oorzaak gevonden", herstel: "Herstel", monitoren: "Monitoren", opgelost: "Opgelost", gepland: "Gepland", bezig: "Bezig", afgerond: "Afgerond" };
 const SOORT = { storing: "Storing", vertraagd: "Verstoord", onderhoud: "Onderhoud" };
 const ago = (iso) => {
@@ -15,13 +28,14 @@ const ago = (iso) => {
 const pct = (v) => v == null ? "–" : `${String(v).replace(".", ",")}%`;
 
 function heroTekst(d) {
-  const slecht = d.groepen.flatMap((g) => g.onderdelen).filter((o) => o.staat !== "ok");
+  const slecht = d.groepen.flatMap((g) => g.onderdelen).filter((o) => ERNST[staatVan(o)] > 0);
+  const staat = staatVan(d);
   const actief = d.incidenten.actief[0];
   if (actief) return { titel: actief.titel, sub: actief.updates[0]?.tekst || "" };
-  if (d.staat === "ok") return { titel: "Alle systemen werken", sub: "Meldingen, pushmeldingen en live data komen normaal binnen." };
+  if (staat === "ok" || staat === "wacht" || staat === "geen" || !slecht.length) return { titel: "Alle systemen werken", sub: "Meldingen, pushmeldingen en live data komen normaal binnen." };
   const namen = slecht.map((o) => o.naam).join(", ");
-  if (d.staat === "maint") return { titel: "Onderhoud bezig", sub: `Onderhoud aan: ${namen}. Er gaan geen meldingen verloren.` };
-  return { titel: d.staat === "down" ? `Storing bij ${namen}` : `${namen}: verstoord`, sub: "We kijken ernaar. Deze pagina ververst elke minuut." };
+  if (staat === "maint") return { titel: "Onderhoud bezig", sub: `Onderhoud aan: ${namen}. Er gaan geen meldingen verloren.` };
+  return { titel: staat === "down" ? `Storing bij ${namen}` : staat === "partial" ? `Gedeeltelijke storing bij ${namen}` : `${namen}: verstoord`, sub: "We kijken ernaar. Deze pagina ververst elke minuut." };
 }
 
 function incidentHTML(inc, { opgelost = false } = {}) {
@@ -40,7 +54,8 @@ let naamVan = {};
 function render(d) {
   naamVan = Object.fromEntries(d.groepen.flatMap((g) => g.onderdelen.map((o) => [o.id, o.naam])));
   const hero = $("hero");
-  hero.dataset.staat = d.staat;
+  const hs = staatVan(d);
+  hero.dataset.staat = hs === "wacht" || hs === "geen" ? "ok" : hs;
   const h = heroTekst(d);
   $("heroTitel").textContent = h.titel;
   $("heroSub").textContent = h.sub;
@@ -48,14 +63,26 @@ function render(d) {
 
   $("actief").innerHTML = d.incidenten.actief.map((i) => incidentHTML(i)).join("");
 
-  $("groepen").innerHTML = d.groepen.map((g) => `<div class="card groep"><h3>${esc(g.naam)}</h3>${g.onderdelen.map((o) => `
+  $("groepen").innerHTML = d.groepen.map((g) => `<div class="card groep"><h3>${esc(g.naam)}</h3>${g.onderdelen.map((o) => {
+    const st = staatVan(o);
+    const extra = [
+      st === "wacht" ? "Nog geen nieuwe publicatie volgens planning" : null,
+      o.laatste_publicatie ? `laatste publicatie ${datum(o.laatste_publicatie)}` : null,
+      o.volgende_publicatie ? `volgende verwacht ${datum(o.volgende_publicatie)}` : null,
+      o.laatste_sync ? `gesynchroniseerd ${ago(o.laatste_sync)} geleden` : null,
+    ].filter(Boolean).join(" · ");
+    return `
     <div class="comp">
       <div class="comp-top"><b>${esc(o.naam)}</b>${o.detail ? `<span class="detail">${esc(o.detail)}</span>` : ""}
-        <span class="st ${o.staat}"><i class="dot ${o.staat}" aria-hidden="true"></i>${LABEL[o.staat]}</span></div>
-      <div class="bar" role="img" aria-label="${esc(o.naam)}: ${pct(o.uptime)} uptime in 90 dagen, nu ${LABEL[o.staat].toLowerCase()}">${o.dagen.map((x) =>
-        `<span class="${x.staat}" title="${esc(datum(x.dag))} · ${LABEL[x.staat]}${x.uptime != null && x.uptime < 1 ? ` · ${pct(Math.round(x.uptime * 1000) / 10)}` : ""}"></span>`).join("")}</div>
+        <span class="st ${st}"><i class="dot ${st}" aria-hidden="true"></i>${LABEL[st]}</span></div>
+      ${extra ? `<div class="comp-extra">${esc(extra)}</div>` : ""}
+      <div class="bar" role="img" aria-label="${esc(o.naam)}: ${pct(o.uptime)} uptime in 90 dagen, nu ${LABEL[st].toLowerCase()}">${(o.dagen || []).map((x) => {
+        const ds = staatVan(x);
+        return `<span class="${ds}" title="${esc(datum(x.dag))} · ${LABEL[ds]}${x.uptime != null && x.uptime < 1 ? ` · ${pct(Math.round(x.uptime * 1000) / 10)}` : ""}"></span>`;
+      }).join("")}</div>
       <div class="bar-foot"><span class="van"><span>90 dagen geleden</span></span><b>${pct(o.uptime)} uptime</b><span>Vandaag</span></div>
-    </div>`).join("")}</div>`).join("");
+    </div>`;
+  }).join("")}</div>`).join("");
 
   const v = d.vandaag;
   $("vandaag").innerHTML = [

@@ -1,12 +1,16 @@
 <?php
 declare(strict_types=1);
 // /sitemap-p2000.xml: the pages made from the alerts. Alerts of brandweer, politie and traumaheli of the last 30
-// days, the places and units that occur in them, the stations and the fixed pages. Never ambulance alerts.
+// days, the places and units that occur in them, the stations, the available statistics categories and the fixed
+// pages. Never ambulance alerts.
 require __DIR__ . '/_lib.php';
 
 header('Content-Type: application/xml; charset=utf-8');
 header('Cache-Control: public, max-age=900');
 $urls = [['/statistieken', null], ['/afkortingen', null]];
+require_once __DIR__ . '/_stat.php';
+$statBronnen = st_bronnen();
+foreach (array_keys(ST_CAT) as $id) if (st_bronnen_van($statBronnen, $id)) $urls[] = ['/statistieken/' . $id, null];
 $plaatsen = []; $eenheden = [];
 $before = null; $grens = time() - 30 * 86400;
 for ($i = 0; $i < 6; $i++) {
