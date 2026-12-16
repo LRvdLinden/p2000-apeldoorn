@@ -140,7 +140,28 @@ final class StookwijzerInstelling {
 
     func vernieuw() async {
         let p = plek
-        if let a = await Stookwijzer.laad(["lat": String(p.lat), "lon": String(p.lon)]), a.beschikbaar { advies = a }
+        if let a = await Stookwijzer.laad(["lat": String(p.lat), "lon": String(p.lon)]), a.beschikbaar {
+            advies = a
+        } else if let a = await Stookwijzer.laad(["plaats": "Apeldoorn"]), a.beschikbaar {
+            // No advice for the spot: the working area.
+            advies = a
+        }
+        geladen = .now
+    }
+
+    @ObservationIgnored private var geladen: Date?
+    /// Refreshed together with the warnings (like KNMI), at most every 10 minutes.
+    func vernieuwAlsNodig() async {
+        guard aan, geladen.map({ Date.now.timeIntervalSince($0) > 600 }) ?? true else { return }
+        await vernieuw()
+    }
+
+    /// For Alle waarschuwingen and the bar at the top of the pager: only code orange or red, only with the switch on,
+    /// and only when the warning filter lets "stookwijzer" through.
+    func waarschuwing(_ s: AppSettings) -> StookAdvies? {
+        guard aan, let a = advies, a.code == "oranje" || a.code == "rood" else { return nil }
+        guard s.waarschuwingFilter.isEmpty || s.waarschuwingFilter.contains("stookwijzer") else { return nil }
+        return a
     }
 
     /// For POST /v1/devices (settings.stookwijzer); `aan: false` switches the push off on the server.
@@ -298,6 +319,69 @@ struct StookKaartje: View {
         .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Stookwijzer.kleur(advies.code).opacity(0.5), lineWidth: 1))
         .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension StookAdvies {
+    /// "16:00–22:00" (the current block, local time).
+    var tijdvak: String? {
+        guard let b = verwachting.first else { return nil }
+        return "\(Fmt.time(b.van))–\(Fmt.time(b.tot))"
+    }
+    /// "ook morgen 06:00–12:00": the next block that is orange or red too (after the current one).
+    var ookTekst: String? {
+        guard let b = verwachting.dropFirst().first(where: { $0.code == "oranje" || $0.code == "rood" }) else { return nil }
+        let dag = Calendar.current.isDateInToday(b.van) ? L("vandaag") : Calendar.current.isDateInTomorrow(b.van) ? L("morgen") : b.van.formatted(.dateTime.weekday(.wide))
+        return Lf("ook %@ %@–%@", dag, Fmt.time(b.van), Fmt.time(b.tot))
+    }
+    /// "Stookwijzer Apeldoorn: code oranje"
+    func titel(_ plaats: String) -> String {
+        Lf("Stookwijzer %@: %@", plaats, Stookwijzer.codeTekst(code).lowercased())
+    }
+    var regel: String { [tijdvak, ookTekst].compactMap { $0 }.joined(separator: " · ") }
+}
+
+/// The bar at the top of the pager while the advice is orange or red (like a KNMI code), in the colour of the code.
+struct StookBalk: View {
+    let advies: StookAdvies
+    let plaats: String
+    var open: () -> Void
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 12) {
+                Image(systemName: "smoke.fill").font(.title3.weight(.semibold)).frame(width: 30)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(advies.titel(plaats)).font(AppFont.body(15, .bold, relativeTo: .subheadline))
+                    if !advies.regel.isEmpty { Text(advies.regel).font(AppFont.body(12, .regular, relativeTo: .caption)) }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption.weight(.bold)).opacity(0.7)
+            }
+            .foregroundStyle(Color.white)
+            .padding(12)
+            .background(Stookwijzer.kleur(advies.code), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(L("Open het stookadvies"))
+    }
+}
+
+/// One row in Alle waarschuwingen: icon, "Stookwijzer Apeldoorn: code oranje", the time slot.
+struct StookRij: View {
+    let advies: StookAdvies
+    let plaats: String
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "smoke.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
+                .frame(width: 36, height: 36).background(Stookwijzer.kleur(advies.code), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(advies.titel(plaats)).font(.subheadline.weight(.semibold)).foregroundStyle(Stookwijzer.kleur(advies.code))
+                Text(advies.advies?.tekst ?? Stookwijzer.uitleg(advies.code)).font(.body).lineLimit(3)
+                if !advies.regel.isEmpty { Text(advies.regel).font(.subheadline).foregroundStyle(.secondary) }
+            }
+        }
+        .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
     }
 }

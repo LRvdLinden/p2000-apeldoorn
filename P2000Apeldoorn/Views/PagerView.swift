@@ -17,6 +17,8 @@ struct PagerView: View {
     /// While searching: also find alerts outside the list filters.
     @AppStorage("zoekBuitenFilters") private var zoekBuitenFilters = false
     @State private var scope: Scope = .alle
+    @State private var stook = StookwijzerInstelling.shared
+    @State private var toonStook: StookAdvies?
     @State private var selection: String?
     @State private var showFilters = false
 
@@ -103,6 +105,10 @@ struct PagerView: View {
                         }
                     }
                 }
+                .sheet(item: $toonStook) { a in
+                    StookVel(advies: a) { toonStook = nil }
+                        .presentationDetents([.medium, .large])
+                }
                 .sheet(isPresented: $showFilters) {
                     NavigationStack { FilterSettingsView(isSheet: true) }
                         #if os(macOS)
@@ -154,6 +160,12 @@ struct PagerView: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .listRowSeparator(.hidden)
+                if scope == .alle, let a = stook.waarschuwing(settings) {
+                    StookBalk(advies: a, plaats: stook.plaatsNaam) { toonStook = a }
+                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
                 if !knmi.isEmpty {
                     KnmiBanner(items: knmi) { selection = $0.selectionTag }
                         .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))

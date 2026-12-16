@@ -376,6 +376,8 @@ final class WaarschuwingStore {
     @ObservationIgnored private var pollTask: Task<Void, Never>?
 
     func refresh() async {
+        // Stookwijzer (orange/red) is shown with the warnings: refreshed along, at most every 10 minutes.
+        await StookwijzerInstelling.shared.vernieuwAlsNodig()
         guard let list = try? await P2000API.shared.waarschuwingen() else { return }
         items = list
         lastUpdated = .now

@@ -182,6 +182,9 @@ struct WaarschuwingenHistorieView: View {
     @State private var items: [Waarschuwing] = []
     @State private var loading = true
     @State private var failed = false
+    @State private var stook = StookwijzerInstelling.shared
+    @State private var toonStook: StookAdvies?
+    @Environment(AppSettings.self) private var settings
 
     private var perDag: [(dag: Date, items: [Waarschuwing])] {
         let cal = Calendar.current
@@ -191,7 +194,16 @@ struct WaarschuwingenHistorieView: View {
 
     var body: some View {
         List {
-            if items.isEmpty && !loading {
+            // Stookwijzer for your place while it is orange or red (like a KNMI code).
+            if let a = stook.waarschuwing(settings) {
+                Section {
+                    Button { toonStook = a } label: { StookRij(advies: a, plaats: stook.plaatsNaam) }
+                        .buttonStyle(.plain)
+                } header: {
+                    Text(L("Nu"))
+                }
+            }
+            if items.isEmpty && !loading && stook.waarschuwing(settings) == nil {
                 ContentUnavailableView(failed ? L("Kon de waarschuwingen niet laden") : L("Geen waarschuwingen"),
                                        systemImage: "checkmark.shield",
                                        description: Text(failed ? L("Controleer je internetverbinding en probeer het opnieuw.") : L("Er waren de afgelopen dertig dagen geen waarschuwingen voor de gemeente Apeldoorn en Teuge.")))
@@ -208,7 +220,11 @@ struct WaarschuwingenHistorieView: View {
         }
         .overlay { if loading && items.isEmpty { ProgressView() } }
         .navigationTitle(L("Waarschuwingen"))
-        .refreshable { await load() }
+        .sheet(item: $toonStook) { a in
+            StookVel(advies: a) { toonStook = nil }
+                .presentationDetents([.medium, .large])
+        }
+        .refreshable { await load(); await stook.vernieuw() }
         .task { await load() }
     }
 

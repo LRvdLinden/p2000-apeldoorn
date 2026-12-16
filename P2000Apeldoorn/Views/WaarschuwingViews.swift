@@ -300,6 +300,7 @@ struct WaarschuwingFilterSection: View {
     private let keys: [(String, String)] = [
         ("nlalert", "NL-Alert"), ("burgernet", "Burgernet"), ("amber", "AMBER Alert"), ("vermistkind", L("Vermist Kind Alert")), ("vnog", L("VNOG-incidenten")),
         ("knmi:yellow", L("KNMI code geel")), ("knmi:orange", L("KNMI code oranje")), ("knmi:red", L("KNMI code rood")),
+        ("stookwijzer", L("Stookwijzer (oranje en rood)")),
     ]
 
     var body: some View {

@@ -274,6 +274,9 @@ struct TVWeerBlok: View {
 
 /// Tab "Waarschuwingen": NL-Alert, Burgernet and KNMI of the last two weeks, per day (like "Alle waarschuwingen").
 struct TVWaarschuwingenView: View {
+    @Environment(AppSettings.self) private var settings
+    @State private var stook: StookAdvies?
+    @State private var toonStook: StookAdvies?
     @State private var items: [Waarschuwing] = []
     @State private var loaded = false
     @State private var selected: Waarschuwing?
@@ -288,6 +291,11 @@ struct TVWaarschuwingenView: View {
             LazyVStack(alignment: .leading, spacing: 14) {
                 Text(L("NL-Alert, Burgernet en KNMI van de laatste 30 dagen voor de gemeente Apeldoorn en Teuge."))
                     .font(AppFont.body(20, .regular)).foregroundStyle(.secondary)
+                if let a = stook, a.code == "oranje" || a.code == "rood",
+                   settings.waarschuwingFilter.isEmpty || settings.waarschuwingFilter.contains("stookwijzer") {
+                    Button { toonStook = a } label: { StookRij(advies: a, plaats: a.plaats ?? "Apeldoorn").padding(14) }
+                        .buttonStyle(.card)
+                }
                 if loaded && items.isEmpty {
                     Text(L("Geen waarschuwingen in de laatste dertig dagen.")).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 200)
                 }
@@ -303,6 +311,8 @@ struct TVWaarschuwingenView: View {
             .padding(.vertical, 30)
         }
         .fullScreenCover(item: $selected) { w in TVWaarschuwingDetail(waarschuwing: w) }
+        .fullScreenCover(item: $toonStook) { a in StookVel(advies: a) { toonStook = nil } }
+        .task { if let a = await Stookwijzer.laad(["plaats": "Apeldoorn"]), a.beschikbaar { stook = a } }
         .task {
             items = (try? await P2000API.shared.waarschuwingen(days: 30)) ?? []
             loaded = true

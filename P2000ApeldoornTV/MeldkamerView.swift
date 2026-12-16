@@ -6,6 +6,9 @@ struct MeldkamerView: View {
     @Environment(MeldingStore.self) private var store
     @Environment(AppSettings.self) private var settings
     @Environment(TVSettings.self) private var tv
+    /// Stookwijzer for the working area (Apple TV has no own place), refreshed every 10 minutes.
+    @State private var stookTV: StookAdvies?
+    @State private var toonStookTV: StookAdvies?
     @State private var position: MapCameraPosition = .region(Self.overview)
     @State private var focusGuid: String?
     @State private var tourIndex = 0
@@ -279,6 +282,13 @@ struct MeldkamerView: View {
                     try? await Task.sleep(for: .seconds(1800))
                 }
             }
+            .task {
+                while !Task.isCancelled {
+                    if let a = await Stookwijzer.laad(["plaats": "Apeldoorn"]), a.beschikbaar { stookTV = a }
+                    try? await Task.sleep(for: .seconds(600))
+                }
+            }
+            .fullScreenCover(item: $toonStookTV) { a in StookVel(advies: a) { toonStookTV = nil } }
             .task(id: settings.laag(.stookwijzer)) {
                 while settings.laag(.stookwijzer), !Task.isCancelled {
                     await StookwijzerKaartStore.shared.laad(force: true)
@@ -506,6 +516,11 @@ struct MeldkamerView: View {
                 }
             }
 
+            // Stookwijzer for the working area while it is orange or red (like a KNMI code).
+            if let a = stookTV, a.code == "oranje" || a.code == "rood",
+               settings.waarschuwingFilter.isEmpty || settings.waarschuwingFilter.contains("stookwijzer") {
+                StookBalk(advies: a, plaats: a.plaats ?? "Apeldoorn") { toonStookTV = a }
+            }
             if !knmiActief.isEmpty {
                 TVKnmiBalk(items: knmiActief) { selectedWaarschuwing = $0 }
             }
