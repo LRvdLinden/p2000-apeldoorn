@@ -11,6 +11,8 @@ struct NieuwsView: View {
     @State private var alleenVerkeer = false
     @State private var verkeerItems: [VerkeerItem] = []
     @State private var gekozenVerkeer: VerkeerItem?
+    @State private var stook = StookwijzerInstelling.shared
+    @State private var toonStook: StookAdvies?
     @State private var pad: [String] = []
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -27,6 +29,11 @@ struct NieuwsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     chips
+                    // Stookwijzer for your place (on in Instellingen › Waarschuwingen): under Alles and Weer, not under Verkeer.
+                    if stook.aan, let a = stook.advies, !alleenVerkeer, filter == nil || filter == .weer {
+                        Button { toonStook = a } label: { StookKaartje(advies: a, plaats: stook.plaatsNaam) }
+                            .buttonStyle(.plain)
+                    }
                     if store.loading && store.items.isEmpty && verkeer.isEmpty {
                         ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
                     } else if let fout = store.error, store.items.isEmpty, verkeer.isEmpty {
@@ -57,6 +64,10 @@ struct NieuwsView: View {
                     NieuwsDetailView(id: id)
                 }
             }
+            .sheet(item: $toonStook) { a in
+                StookVel(advies: a) { toonStook = nil }
+                    .presentationDetents([.medium, .large])
+            }
             .sheet(item: $gekozenVerkeer) { item in
                 ScrollView { VerkeerDetail(item: item) }
                     .presentationDetents([.height(320), .large])
@@ -77,6 +88,7 @@ struct NieuwsView: View {
 
     private func laad(force: Bool) async {
         await store.load(force: force)
+        if stook.aan { await stook.vernieuw() }
         if let lijst = await VerkeerStore.shared.laadBuurt() { verkeerItems = lijst }
     }
 
@@ -162,6 +174,15 @@ struct NieuwsAfbeelding: View {
     /// In the Actueel list: for 112 Nieuws the original photo (bron_foto) when the server sends it.
     var lijst = false
     var body: some View {
+        if item.isStookwijzer {
+            // Stookwijzer news (code red): its own banner, in the style of the others.
+            Image("banner_stookwijzer").resizable().scaledToFill().accessibilityHidden(true)
+        } else {
+            foto
+        }
+    }
+
+    private var foto: some View {
         AsyncImage(url: lijst ? item.lijstFoto : item.afbeelding) { fase in
             if let img = fase.image { img.resizable().scaledToFill() }
             else { LinearGradient(colors: [item.kleur, item.kleur.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing) }

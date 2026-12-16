@@ -17,6 +17,7 @@
 - **Kaart vernieuwd (iOS, iPad, Mac, Android; Apple TV deels):** Live-pil, knoppen Lagen en Legenda links, Mijn locatie, 3D en kompas rechts, filterpil met vel Filter kaart (periode, diensten incl. KNRM en Bruggen, prioriteit), een legenda die alleen toont wat aan staat, en Kaartopties onder lang drukken op Lagen.
 - **Lifeliners met nummer:** op de kaart en in het kaartje "Lifeliner 1" t/m "4", ook zonder callsign (server leidt het af: eerder gezien, basis, laatste landing, P2000); "waarschijnlijk" als het niet zeker is.
 - **Mijn buurt op de kaart** alleen als gestippelde cirkel, zonder vulling.
+- **Stookwijzer: advies voor je plaats, als kaartlaag en als melding (iOS, iPad, Mac, Apple TV-kaart):** Instellingen › Waarschuwingen › Stookwijzer (plaats of mijn locatie, melding vanaf oranje of rood, ook bij weer geel; via `settings.stookwijzer` in `POST /v1/devices`), kaartlaag Stookwijzer onder Weer (PC4-vlakken oranje/rood uit `/v1/stookwijzer/kaart`, tik voor advies en verwachting per 6 uur), compacte kaart bovenaan Actueel (Alles en Weer) en een eigen banner voor stookwijzer-nieuws. Bron: RIVM Stookwijzer.
 - Je instellingen blijven bewaard.
 - Versie 2.1.1, build 135, Android 2.1.1.
 

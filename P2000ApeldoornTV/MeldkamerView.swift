@@ -90,6 +90,14 @@ struct MeldkamerView: View {
                 .annotationTitles(.hidden)
             }
         }
+        if settings.laag(.stookwijzer) {
+            ForEach(StookwijzerKaartStore.shared.vlakken) { v in
+                ForEach(Array(v.ringen.enumerated()), id: \.offset) { _, ring in
+                    MapPolygon(coordinates: ring).foregroundStyle(Stookwijzer.kleur(v.code).opacity(0.25))
+                        .stroke(Stookwijzer.kleur(v.code).opacity(0.7), lineWidth: 1.5)
+                }
+            }
+        }
         if settings.laag(.bliksem), let b = BliksemStore.shared.info, b.beschikbaar {
             ForEach(b.cellen) { c in
                 MapPolygon(coordinates: b.vierkant(c)).foregroundStyle(BliksemInfo.kleur(minuten: c.min).opacity(0.8))
@@ -269,6 +277,12 @@ struct MeldkamerView: View {
                 while settings.laag(.natuurbrand), !Task.isCancelled {
                     await NatuurbrandStore.shared.laad(force: true)
                     try? await Task.sleep(for: .seconds(1800))
+                }
+            }
+            .task(id: settings.laag(.stookwijzer)) {
+                while settings.laag(.stookwijzer), !Task.isCancelled {
+                    await StookwijzerKaartStore.shared.laad(force: true)
+                    try? await Task.sleep(for: .seconds(900))
                 }
             }
             .task(id: settings.laag(.bliksem)) {

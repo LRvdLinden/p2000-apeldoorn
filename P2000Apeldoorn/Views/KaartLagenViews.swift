@@ -48,6 +48,7 @@ struct KaartLagenView: View {
                     if bliksem.beschikbaar || settings.laag(.bliksem) {
                         rij(.bliksem) { BliksemLaagView() }
                     }
+                    rij(.stookwijzer) { StookwijzerLaagView() }
                 }
                 Section {
                     NavigationLink {
@@ -826,6 +827,115 @@ struct LaagTegelVoor: View {
         case .regios, .regio: TegelAfbeelding(naam: "tegel_veiligheidsregios", size: size)
         case .helikopters: LuchtTegel(size: size)
         default: LaagTegel(kleur: laag.tegelKleur, symbool: laag.systemImage, size: size)
+        }
+    }
+}
+
+/// Kaartlagen › Stookwijzer: switch, the advice now for your place, the codes explained, source.
+struct StookwijzerLaagView: View {
+    @Environment(AppSettings.self) private var settings
+    @State private var instelling = StookwijzerInstelling.shared
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle(isOn: Binding(get: { settings.laag(.stookwijzer) }, set: { settings.setLaag(.stookwijzer, $0) })) {
+                    Label { Text(L("Stookwijzer")) } icon: { LaagTegel(kleur: KaartLaag.stookwijzer.tegelKleur, symbool: "smoke.fill", size: 28) }
+                }
+            } footer: {
+                if let a = instelling.advies {
+                    Text(Lf("Nu voor %@: %@", instelling.plaatsNaam, Stookwijzer.codeTekst(a.code).lowercased()))
+                }
+            }
+            Section(L("De codes")) {
+                ForEach(["geel", "oranje", "rood"], id: \.self) { code in
+                    HStack(alignment: .top, spacing: 12) {
+                        StookBadge(code: code)
+                        Text(Stookwijzer.uitleg(code)).font(.callout).foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+            Section {
+            } footer: {
+                Text(L("Gebieden met code oranje of rood kleuren op de kaart; tik op een gebied voor het advies en de verwachting per 6 uur. Geel staat niet op de kaart. Bron: RIVM Stookwijzer."))
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle(L("Stookwijzer"))
+        .task { await instelling.vernieuw() }
+    }
+}
+
+/// Instellingen › Waarschuwingen › Stookwijzer: a push when the advice for your place goes orange or red.
+struct StookwijzerInstellingView: View {
+    @State private var instelling = StookwijzerInstelling.shared
+    @State private var zoek = ""
+    @State private var zoekt = false
+    @State private var fout: String?
+
+    var body: some View {
+        @Bindable var instelling = instelling
+        Form {
+            Section {
+                Toggle(L("Stookwijzer"), isOn: $instelling.aan)
+            } footer: {
+                Text(L("Een melding als het stookadvies voor je plaats code oranje of rood wordt. Bron: RIVM Stookwijzer."))
+            }
+            Section(L("Plaats")) {
+                Toggle(L("Mijn locatie"), isOn: $instelling.mijnLocatie)
+                if !instelling.mijnLocatie {
+                    LabeledContent(L("Plaats"), value: instelling.naam)
+                    HStack {
+                        TextField(L("Zoek een plaats of postcode"), text: $zoek)
+                            .onSubmit { Task { await zoekPlaats() } }
+                        if zoekt { ProgressView() }
+                    }
+                    if let fout { Text(fout).font(.footnote).foregroundStyle(.secondary) }
+                }
+            }
+            Section {
+                Picker(L("Melding vanaf"), selection: $instelling.vanaf) {
+                    Text(L("Code oranje")).tag("oranje")
+                    Text(L("Code rood")).tag("rood")
+                }
+                Toggle(L("Ook als het advies weer geel is"), isOn: $instelling.opgeheven)
+            }
+            if let a = instelling.advies {
+                Section(L("Nu")) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text(instelling.plaatsNaam).font(.headline)
+                            Spacer()
+                            StookBadge(code: a.code)
+                        }
+                        Text(a.advies?.tekst ?? Stookwijzer.uitleg(a.code)).font(.callout)
+                        if !a.verwachting.isEmpty { StookVerwachting(blokken: a.verwachting) }
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle(L("Stookwijzer"))
+        .task(id: "\(instelling.mijnLocatie)\(instelling.lat)\(instelling.lon)") { await instelling.vernieuw() }
+    }
+
+    private func zoekPlaats() async {
+        let q = zoek.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return }
+        zoekt = true; fout = nil
+        defer { zoekt = false }
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = q
+        request.region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 52.2, longitude: 5.4), latitudinalMeters: 350_000, longitudinalMeters: 350_000)
+        if let item = try? await MKLocalSearch(request: request).start().mapItems.first {
+            instelling.lat = item.placemark.coordinate.latitude
+            instelling.lon = item.placemark.coordinate.longitude
+            instelling.naam = item.placemark.locality ?? item.name ?? q
+            zoek = ""
+        } else {
+            fout = L("Niets gevonden.")
         }
     }
 }

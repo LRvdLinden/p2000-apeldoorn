@@ -204,6 +204,12 @@ struct KaartLegenda: View {
                 ForEach(1...3, id: \.self) { fase in regel(Lf("Fase %lld", fase)) { vlakje(NatuurbrandInfo.kleur(fase)) } }
             }
         }
+        if settings.laag(.stookwijzer) {
+            sectie(L("Stookwijzer")) {
+                regel(L("Code oranje")) { vlakje(Stookwijzer.kleur("oranje")) }
+                regel(L("Code rood")) { vlakje(Stookwijzer.kleur("rood")) }
+            }
+        }
         if settings.laagSchakelaar(.knmi) {
             sectie(L("KNMI")) {
                 regel(L("Geel")) { vlakje(Waarschuwing.codeColor("yellow")) }
@@ -239,7 +245,7 @@ struct KaartLegenda: View {
 
     private var heeftIets: Bool {
         settings.laag(.p2000) || settings.laag(.helikopters) || settings.laag(.verkeer) || settings.laag(.flitsers)
-            || settings.laag(.buienradar) || settings.laag(.bliksem) || settings.laag(.natuurbrand) || settings.laagSchakelaar(.knmi)
+            || settings.laag(.buienradar) || settings.laag(.bliksem) || settings.laag(.stookwijzer) || settings.laag(.natuurbrand) || settings.laagSchakelaar(.knmi)
             || settings.laag(.regios) || settings.laag(.werkgebied) || settings.laag(.ziekenhuizen)
             || Post.Soort.allCases.contains { settings.laag($0.laag) }
     }

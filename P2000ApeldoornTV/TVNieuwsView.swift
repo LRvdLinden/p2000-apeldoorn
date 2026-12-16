@@ -144,6 +144,14 @@ struct NieuwsAfbeeldingTV: View {
     /// In the Actueel grid: for 112 Nieuws the original photo (bron_foto) when the server sends it.
     var lijst = false
     var body: some View {
+        if item.isStookwijzer {
+            Image("banner_stookwijzer").resizable().scaledToFill()
+        } else {
+            foto
+        }
+    }
+
+    private var foto: some View {
         AsyncImage(url: lijst ? item.lijstFoto : item.afbeelding) { fase in
             if let img = fase.image { img.resizable().scaledToFill() }
             else { LinearGradient(colors: [item.kleur, item.kleur.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing) }

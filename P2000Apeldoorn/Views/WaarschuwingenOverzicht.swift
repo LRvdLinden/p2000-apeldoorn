@@ -78,6 +78,19 @@ struct WaarschuwingenOverzichtView: View {
                         Text(knmiSamenvatting).foregroundStyle(.secondary)
                     }
                 }
+                NavigationLink {
+                    StookwijzerInstellingView()
+                } label: {
+                    HStack(alignment: .top, spacing: 12) {
+                        LaagTegel(kleur: KaartLaag.stookwijzer.tegelKleur, symbool: "smoke.fill", size: 30)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L("Stookwijzer"))
+                            Text(L("Stookadvies voor je plaats: code oranje of rood.")).font(.footnote).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text(StookwijzerInstelling.shared.aan ? L("Aan") : L("Uit")).foregroundStyle(.secondary)
+                    }
+                }
             } header: {
                 Text(L("Pushmeldingen"))
             } footer: {

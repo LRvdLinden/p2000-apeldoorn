@@ -5,14 +5,14 @@ import CoreLocation
 enum KaartLaag: String, CaseIterable, Identifiable {
     case p2000, nlalert, burgernet, kind, vnog, knmi, knmiNL, verkeer, verkeerNL, flitsers, werkgebied, kazernes, ziekenhuizen, helikopters, buienradar, regio, regios
     /// 2.1.1: the posts apart (kazernes = fire stations), helicopter bases apart from hospitals, and new layers.
-    case ambulanceposten, politiebureaus, knrm, bruggen, helibases, natuurbrand, bliksem
+    case ambulanceposten, politiebureaus, knrm, bruggen, helibases, natuurbrand, bliksem, stookwijzer
 
     var id: String { rawValue }
 
     /// On by default: everything except the posts, the rain radar, lightning, wildfire risk and the speed cameras
     /// (they make the map busy). Helicopter bases are on, as they were with the hospitals.
     static let standaard: Set<String> = Set(allCases.filter { ![.kazernes, .buienradar, .flitsers, .regio, .regios, .verkeerNL, .knmiNL,
-                                                                 .ambulanceposten, .politiebureaus, .knrm, .bruggen, .natuurbrand, .bliksem].contains($0) }.map(\.rawValue))
+                                                                 .ambulanceposten, .politiebureaus, .knrm, .bruggen, .natuurbrand, .bliksem, .stookwijzer].contains($0) }.map(\.rawValue))
 
     /// The layers of Kaartlagen › Posten.
     static let posten: [KaartLaag] = [.kazernes, .ambulanceposten, .politiebureaus, .knrm, .helibases, .bruggen]
@@ -43,6 +43,7 @@ enum KaartLaag: String, CaseIterable, Identifiable {
         case .helibases: return L("Helikopterbases")
         case .natuurbrand: return L("Natuurbrandrisico")
         case .bliksem: return L("Bliksem")
+        case .stookwijzer: return L("Stookwijzer")
         case .regio: return L("Grens veiligheidsregio")
         case .regios: return L("Veiligheidsregio's")
         }
@@ -74,6 +75,7 @@ enum KaartLaag: String, CaseIterable, Identifiable {
         case .helibases: return "h.circle.fill"
         case .natuurbrand: return "flame.fill"
         case .bliksem: return "bolt.fill"
+        case .stookwijzer: return "smoke.fill"
         }
     }
 
@@ -93,6 +95,7 @@ enum KaartLaag: String, CaseIterable, Identifiable {
         case .knmi, .knmiNL: return Color(hex: 0xF2900F)
         case .buienradar: return Color(hex: 0x0A84FF)
         case .bliksem: return Color(hex: 0xF5C518)
+        case .stookwijzer: return Color(hex: 0xEF6C1A)
         case .ambulanceposten: return Color(hex: 0xE6B800)
         case .politiebureaus: return Color(hex: 0x1F3C88)
         case .knrm: return Color(hex: 0xFF6600)
@@ -124,7 +127,7 @@ enum KaartLaagGroep: String, CaseIterable, Identifiable {
         case .meldingen: return [.p2000, .nlalert, .burgernet, .kind, .vnog]
         case .verkeer: return [.helikopters, .verkeer, .flitsers]
         case .grenzen: return [.regios, .werkgebied] + KaartLaag.posten + [.natuurbrand, .ziekenhuizen]
-        case .weer: return [.knmi, .buienradar, .bliksem]
+        case .weer: return [.knmi, .buienradar, .bliksem, .stookwijzer]
         }
     }
 }

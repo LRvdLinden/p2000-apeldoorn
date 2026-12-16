@@ -75,6 +75,8 @@ struct NieuwsItem: Decodable, Identifiable, Hashable, Sendable {
     /// The photo in the Actueel list: for 112 Nieuws the original photo of the article when the server sends it,
     /// otherwise (and for every other kind) `afbeelding` as before.
     var lijstFoto: URL? { soort == .regionaal ? (bronFoto ?? afbeelding) : afbeelding }
+    /// Stookwijzer news (categorie "stookwijzer", 2.1.1): shown with its own banner.
+    var isStookwijzer: Bool { categorie == "stookwijzer" || bron == "stookwijzer" }
     /// Credit under that photo ("Foto: John Stevens"), only for the original 112 Nieuws photo.
     var lijstFotoCredit: String? { soort == .regionaal && bronFoto != nil ? bronFotoCredit : nil }
 

@@ -29,6 +29,8 @@ struct MapScreen: View {
     @State private var natuurbrand = NatuurbrandStore.shared
     @State private var bliksem = BliksemStore.shared
     @State private var gekozenNatuurbrand: NatuurbrandKeuze?
+    @State private var stook = StookwijzerKaartStore.shared
+    @State private var gekozenStook: StookAdvies?
     @State private var openedWaarschuwing: WaarschuwingRef?
     @State private var position: MapCameraPosition = .region(MapScreen.apeldoorn)
     @State private var visibleDiensten: Set<Dienst> = Set(Dienst.selectable)
@@ -291,6 +293,16 @@ struct MapScreen: View {
                     try? await Task.sleep(for: .seconds(300))
                 }
             }
+            .task(id: settings.laag(.stookwijzer)) {
+                while settings.laag(.stookwijzer), !Task.isCancelled {
+                    await stook.laad(force: true)
+                    try? await Task.sleep(for: .seconds(900))
+                }
+            }
+            .sheet(item: $gekozenStook) { a in
+                StookVel(advies: a) { gekozenStook = nil }
+                    .presentationDetents([.medium, .large])
+            }
             .sheet(item: $gekozenNatuurbrand) { k in
                 NatuurbrandVel(keuze: k) { gekozenNatuurbrand = nil }
                     .presentationDetents([.medium, .large])
@@ -502,6 +514,26 @@ struct MapScreen: View {
                     }
                     .annotationTitles(.hidden)
                 }
+            }
+        }
+        // Stookwijzer: postcode areas with code orange or red, light and see-through; a label to tap.
+        if settings.laag(.stookwijzer) {
+            ForEach(stook.vlakken) { v in
+                ForEach(Array(v.ringen.enumerated()), id: \.offset) { _, ring in
+                    MapPolygon(coordinates: ring).foregroundStyle(Stookwijzer.kleur(v.code).opacity(0.25))
+                        .stroke(Stookwijzer.kleur(v.code).opacity(0.7), lineWidth: 1)
+                }
+            }
+            ForEach(stook.vlakken) { v in
+                Annotation(v.pc4, coordinate: v.midden, anchor: .center) {
+                    Image(systemName: "smoke.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                        .frame(width: 22, height: 22).background(Stookwijzer.kleur(v.code), in: Circle())
+                        .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
+                        .onTapGesture { Task { gekozenStook = await Stookwijzer.laad(["pc4": v.pc4]) } }
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityLabel(Lf("Stookwijzer %@: %@", v.pc4, Stookwijzer.codeTekst(v.code)))
+                }
+                .annotationTitles(.hidden)
             }
         }
         if settings.laag(.bliksem), let b = bliksem.info, b.beschikbaar {

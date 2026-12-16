@@ -20502,6 +20502,278 @@
           }
         }
       }
+    },
+    "Stookwijzer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wood-burning advice"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stookwijzer"
+          }
+        }
+      }
+    },
+    "Stook geen hout. De rook geeft nu veel overlast en is slecht voor de gezondheid.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do not burn wood. The smoke now causes a lot of nuisance and is bad for health."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stook geen hout. De rook geeft nu veel overlast en is slecht voor de gezondheid."
+          }
+        }
+      }
+    },
+    "Liever niet stoken. De rook kan overlast geven voor mensen in de buurt.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Better not to burn wood. The smoke can bother people nearby."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liever niet stoken. De rook kan overlast geven voor mensen in de buurt."
+          }
+        }
+      }
+    },
+    "Je kunt stoken. Houd rekening met je buren en stook alleen droog hout.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can burn wood. Mind your neighbours and only burn dry wood."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je kunt stoken. Houd rekening met je buren en stook alleen droog hout."
+          }
+        }
+      }
+    },
+    "Verwachting per 6 uur": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forecast per 6 hours"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwachting per 6 uur"
+          }
+        }
+      }
+    },
+    "Bron: RIVM Stookwijzer.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source: RIVM Stookwijzer."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bron: RIVM Stookwijzer."
+          }
+        }
+      }
+    },
+    "Meer op atlasleefomgeving.nl/stookwijzer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More on atlasleefomgeving.nl/stookwijzer"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meer op atlasleefomgeving.nl/stookwijzer"
+          }
+        }
+      }
+    },
+    "Stookwijzer %@: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wood-burning advice %@: %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stookwijzer %@: %@"
+          }
+        }
+      }
+    },
+    "Nu voor %@: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now for %@: %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu voor %@: %@"
+          }
+        }
+      }
+    },
+    "De codes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The codes"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De codes"
+          }
+        }
+      }
+    },
+    "Gebieden met code oranje of rood kleuren op de kaart; tik op een gebied voor het advies en de verwachting per 6 uur. Geel staat niet op de kaart. Bron: RIVM Stookwijzer.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Areas with code orange or red are coloured on the map; tap an area for the advice and the forecast per 6 hours. Yellow is not on the map. Source: RIVM Stookwijzer."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebieden met code oranje of rood kleuren op de kaart; tik op een gebied voor het advies en de verwachting per 6 uur. Geel staat niet op de kaart. Bron: RIVM Stookwijzer."
+          }
+        }
+      }
+    },
+    "Een melding als het stookadvies voor je plaats code oranje of rood wordt. Bron: RIVM Stookwijzer.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A notification when the wood-burning advice for your place turns orange or red. Source: RIVM Stookwijzer."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een melding als het stookadvies voor je plaats code oranje of rood wordt. Bron: RIVM Stookwijzer."
+          }
+        }
+      }
+    },
+    "Zoek een plaats of postcode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search a place or postcode"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoek een plaats of postcode"
+          }
+        }
+      }
+    },
+    "Melding vanaf": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notify from"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Melding vanaf"
+          }
+        }
+      }
+    },
+    "Ook als het advies weer geel is": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also when the advice is yellow again"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ook als het advies weer geel is"
+          }
+        }
+      }
+    },
+    "Stookadvies voor je plaats: code oranje of rood.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wood-burning advice for your place: code orange or red."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stookadvies voor je plaats: code oranje of rood."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

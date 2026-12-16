@@ -241,6 +241,8 @@ enum PushManager {
         // Helicopter zones and large incidents (older servers ignore these).
         settings["heli"] = s.heliServerJSON
         settings["groot"] = s.grootServerJSON
+        // Stookwijzer (2.1.1): advice for a place, push from orange or red (older servers ignore this).
+        settings["stookwijzer"] = StookwijzerInstelling.shared.pushVeld
         let gebied = Landelijk.shared.pushVelden
         if gebied.isEmpty || gebied["gebied"] as? String == Gebied.regio.rawValue {
             if s.radiusEnabled, let c = s.radiusCenter {
