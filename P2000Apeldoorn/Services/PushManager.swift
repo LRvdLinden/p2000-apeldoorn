@@ -243,6 +243,19 @@ enum PushManager {
         settings["groot"] = s.grootServerJSON
         // Stookwijzer (2.1.1): advice for a place, push from orange or red (older servers ignore this).
         settings["stookwijzer"] = StookwijzerInstelling.shared.pushVeld
+        // Official sources (2.1.1, build 138): separate switches, off by default (older servers ignore these).
+        // Politienieuws and VNOG are the existing switches, under the names of the contract as well.
+        settings["push_stat_politie"] = s.pushStatPolitie
+        settings["push_stat_brandweer"] = s.pushStatBrandweer
+        settings["push_stat_ambulance"] = s.pushStatAmbulance
+        settings["push_politienieuws"] = s.pushNieuwsPolitie
+        settings["push_opsporing"] = s.pushOpsporing
+        settings["push_vermissing"] = s.pushVermissing
+        settings["push_getuigen"] = s.pushGetuigen
+        settings["push_persalarm"] = s.pushPersalarm
+        settings["push_vnog"] = s.pushVnog
+        settings["push_vr_incidenten"] = s.pushVrIncidenten
+        settings["push_incident_updates"] = s.pushIncidentUpdates
         let gebied = Landelijk.shared.pushVelden
         if gebied.isEmpty || gebied["gebied"] as? String == Gebied.regio.rawValue {
             if s.radiusEnabled, let c = s.radiusCenter {

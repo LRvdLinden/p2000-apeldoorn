@@ -167,6 +167,8 @@ final class StatistiekStore {
 
 /// "Laatste 28 dagen" in Statistieken: figures from the server (all alerts, not only what this device loaded).
 struct Laatste28DagenSectie: View {
+    /// 2.1.1: the helicopter figures moved to Statistieken › Helikopters (false on the P2000 page).
+    var metHelis = true
     @State private var store = StatistiekStore.shared
     private let columns = [GridItem(.adaptive(minimum: 320), spacing: 16)]
 
@@ -181,7 +183,7 @@ struct Laatste28DagenSectie: View {
             }
             .padding(.top, 8)
             if let s = store.stat {
-                StatistiekKaarten(stat: s, metPlaatsen: true)
+                StatistiekKaarten(stat: s, metPlaatsen: true, metHelis: metHelis)
             } else if let e = store.error {
                 Card(title: L("Laatste 28 dagen"), icon: "exclamationmark.triangle") {
                     Text(Lf("Cijfers konden niet worden geladen (%@).", e)).font(.callout).foregroundStyle(.secondary)
@@ -199,6 +201,7 @@ struct StatistiekKaarten: View {
     let stat: Statistiek
     var metPlaatsen = true
     var metEenheden = true
+    var metHelis = true
     private let columns = [GridItem(.adaptive(minimum: 320), spacing: 16)]
 
     var body: some View {
@@ -210,7 +213,7 @@ struct StatistiekKaarten: View {
             weekdagKaart
             if metPlaatsen, !stat.topPlaatsen.isEmpty { plaatsenKaart }
             if metEenheden, !stat.topEenheden.isEmpty { eenhedenKaart }
-            if let h = stat.helikopters, (h.inzetten ?? 0) > 0 || !h.perToestel.isEmpty { heliKaart(h) }
+            if metHelis, let h = stat.helikopters, (h.inzetten ?? 0) > 0 || !h.perToestel.isEmpty { TraumaheliStatKaart(helis: h) }
         }
     }
 
@@ -366,16 +369,6 @@ struct StatistiekKaarten: View {
         }
     }
 
-    private func heliKaart(_ h: Statistiek.Helis) -> some View {
-        Card(title: L("Traumahelikopters"), icon: "airplane") {
-            if let n = h.inzetten {
-                Text(Lf("%lld inzetten", n)).font(AppFont.heading(22))
-            }
-            let maxV = Double(max(h.perToestel.map(\.aantal).max() ?? 1, 1))
-            ForEach(h.perToestel, id: \.naam) { t in rij(t.naam, t.aantal, maxV, Dienst.traumaheli.color) }
-        }
-    }
-
     private func rij(_ titel: String, _ n: Int, _ maxV: Double, _ kleur: Color) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack {
@@ -395,6 +388,36 @@ struct StatistiekKaarten: View {
                 .overlay(alignment: .leading) { Capsule().fill(color).frame(width: max(geo.size.width * fraction, fraction > 0 ? 4 : 0)) }
         }
         .frame(height: 5)
+    }
+}
+
+/// Trauma helicopters in the last 28 days (moved in 2.1.1 from the P2000 figures to Statistieken › Helikopters).
+struct TraumaheliStatKaart: View {
+    let helis: Statistiek.Helis
+
+    var body: some View {
+        Card(title: L("Traumahelikopters"), icon: "airplane") {
+            if let n = helis.inzetten {
+                Text(Lf("%lld inzetten", n)).font(AppFont.heading(22))
+            }
+            let maxV = Double(max(helis.perToestel.map(\.aantal).max() ?? 1, 1))
+            ForEach(helis.perToestel, id: \.naam) { t in
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack {
+                        Text(t.naam).font(AppFont.body(15, .regular, relativeTo: .callout)).lineLimit(1)
+                        Spacer()
+                        Text("\(t.aantal)").font(AppFont.body(15, .semibold, relativeTo: .callout).monospacedDigit())
+                    }
+                    GeometryReader { geo in
+                        let f = Double(t.aantal) / maxV
+                        Capsule().fill(Dienst.traumaheli.color.opacity(0.15))
+                            .overlay(alignment: .leading) { Capsule().fill(Dienst.traumaheli.color).frame(width: max(geo.size.width * f, f > 0 ? 4 : 0)) }
+                    }
+                    .frame(height: 5)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
     }
 }
 

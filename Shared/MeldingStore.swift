@@ -18,8 +18,12 @@ final class MeldingStore {
     var metVerloop: [Melding] {
         incidentExtra.isEmpty ? meldingen : meldingen + incidentExtra.filter { e in !meldingen.contains { $0.guid == e.guid } }
     }
+    /// Extra things to fetch with the Verloop (the iPhone/iPad/Mac app: official messages of the incident, 2.1.1).
+    @ObservationIgnored var extraVerloop: ((Melding) async -> Void)?
+
     /// Asks the server for every alert of the incident of this alert.
     func laadVerloop(_ m: Melding) async {
+        if let extraVerloop { Task { await extraVerloop(m) } }
         guard m.incident != nil else { return }
         let alle = await P2000API.shared.verloop(guid: m.guid)
         let nieuw = alle.filter { a in !meldingen.contains { $0.guid == a.guid } && !incidentExtra.contains { $0.guid == a.guid } }
@@ -154,6 +158,8 @@ final class MeldingStore {
             // A followed capcode does not get past the radius of Mijn buurt.
             guard alles || ((settings.matchesList(m) || (settings.volgtCapcode(m) && settings.binnenStraal(m))) && !settings.isVerborgenSoort(m)) else { return false }
             if !alles && settings.hideRead && settings.isRead(m) { return false }
+            // 2.1.1: filter Persalarm (only press alerts of the police).
+            if !alles && settings.alleenPersalarm && m.persalarm != true { return false }
             guard !q.isEmpty else { return true }
             return ([m.title, m.stad ?? "", m.locatie ?? "", m.categorie ?? "", m.capcode ?? "", m.fullMelding ?? ""] + m.eenheden.flatMap { [$0.code ?? "", $0.naam ?? ""] })
                 .contains { $0.lowercased().contains(q) }

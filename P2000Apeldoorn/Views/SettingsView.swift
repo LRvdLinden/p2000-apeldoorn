@@ -450,6 +450,18 @@ struct FilterSettingsView: View {
                 Text(L("Geldt overal: in de lijst, op de kaart, in widgets, op Apple Watch, Apple TV en CarPlay, en voor je pushmeldingen. Ook bij capcodes die je volgt."))
             }
             WaarschuwingFilterSection()
+            // 2.1.1: only press alerts, once the server marks them in the P2000 stream.
+            if settings.alleenPersalarm || MeldingStore.shared.meldingen.contains(where: { $0.persalarm != nil }) {
+                Section {
+                    Toggle(isOn: $settings.alleenPersalarm) {
+                        SettingsRow(icon: "megaphone.fill", color: .blue, title: L("Alleen persalarm"))
+                    }
+                } header: {
+                    Text(L("Persalarm"))
+                } footer: {
+                    Text(L("Persalarm: P2000-berichten waarmee de politie de pers op de hoogte brengt van een incident. Met deze schakelaar zie je in de lijst alleen die meldingen."))
+                }
+            }
             if settings.listFilterActive {
                 Section {
                     Button(L("Wis alle filters"), role: .destructive) {
@@ -458,6 +470,7 @@ struct FilterSettingsView: View {
                         settings.prioriteiten = []
                         settings.radiusEnabled = false
                         settings.waarschuwingFilter = []
+                        settings.alleenPersalarm = false
                     }
                 }
             }
@@ -614,6 +627,8 @@ struct NotificationSettingsView: View {
                 } footer: {
                     Text(L("Liveblogs: een pushmelding als A-Alerts een bericht toevoegt aan een liveblog van een melding die je volgt. Politienieuws: nieuwe berichten van de politie over je plaatsen. 112 Nieuws: nieuwe artikelen van 112nieuws.net over je plaatsen."))
                 }
+
+                OfficieleBronnenPushSection()
 
                 Section {
                     NavigationLink {

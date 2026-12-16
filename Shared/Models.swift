@@ -131,6 +131,8 @@ struct Melding: Identifiable, Hashable, Codable {
     var hm: HmInfo?
     /// 2.1.1: "knrm" or "brug" for a KNRM or bridge alert (own round icon); nil otherwise or from an older server.
     var subdienst: String? = nil
+    /// 2.1.1 (build 138): press alert of the police, recognised by the server in the P2000 stream; nil from an older server.
+    var persalarm: Bool? = nil
 
     var id: String { guid }
     /// The own round icon of a KNRM or bridge alert ("rond_knrm", "rond_brug"), else nil.
@@ -212,7 +214,7 @@ struct Melding: Identifiable, Hashable, Codable {
     enum CodingKeys: String, CodingKey {
         case recordID = "id", guid, title, fullMelding = "full_melding", dienstRaw = "dienst", prioriteit
         case datum = "datum_tijd", locatie, lat, lon, link, stad, regio, provincie, capcode, categorie, grip, opschaling
-        case eenheden, voertuigen, views, weather, incident, hm, subdienst
+        case eenheden, voertuigen, views, weather, incident, hm, subdienst, persalarm
     }
 
     init(from decoder: Decoder) throws {
@@ -248,6 +250,7 @@ struct Melding: Identifiable, Hashable, Codable {
         incident = try? c.decodeIfPresent(String.self, forKey: .incident)
         hm = try? c.decodeIfPresent(HmInfo.self, forKey: .hm)
         subdienst = ((try? c.decodeIfPresent(String.self, forKey: .subdienst)) ?? nil).flatMap { $0.isEmpty ? nil : $0.lowercased() }
+        persalarm = (try? c.decodeIfPresent(Bool.self, forKey: .persalarm)) ?? ((try? c.decodeIfPresent(Int.self, forKey: .persalarm)) ?? nil).map { $0 != 0 }
     }
 
     func encode(to encoder: Encoder) throws {
@@ -277,6 +280,7 @@ struct Melding: Identifiable, Hashable, Codable {
         try c.encodeIfPresent(weather, forKey: .weather)
         try c.encodeIfPresent(incident, forKey: .incident)
         try c.encodeIfPresent(hm, forKey: .hm)
+        try c.encodeIfPresent(persalarm, forKey: .persalarm)
     }
 }
 

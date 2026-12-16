@@ -41,6 +41,18 @@ final class AppSettings {
     var pushNieuwsPolitie: Bool = false { didSet { save(.pushNieuwsPolitie, pushNieuwsPolitie); notificationsChanged() } }
     /// 112 Nieuws (112nieuws.net) about your places (off).
     var pushNieuwsRegio: Bool = false { didSet { save(.pushNieuwsRegio, pushNieuwsRegio); notificationsChanged() } }
+    /// 2.1.1 (build 138): official sources, each its own switch, off by default (contract deel 5 §6).
+    var pushStatPolitie: Bool = false { didSet { save(.pushStatPolitie, pushStatPolitie); notificationsChanged() } }
+    var pushStatBrandweer: Bool = false { didSet { save(.pushStatBrandweer, pushStatBrandweer); notificationsChanged() } }
+    var pushStatAmbulance: Bool = false { didSet { save(.pushStatAmbulance, pushStatAmbulance); notificationsChanged() } }
+    var pushOpsporing: Bool = false { didSet { save(.pushOpsporing, pushOpsporing); notificationsChanged() } }
+    var pushVermissing: Bool = false { didSet { save(.pushVermissing, pushVermissing); notificationsChanged() } }
+    var pushGetuigen: Bool = false { didSet { save(.pushGetuigen, pushGetuigen); notificationsChanged() } }
+    var pushPersalarm: Bool = false { didSet { save(.pushPersalarm, pushPersalarm); notificationsChanged() } }
+    var pushVrIncidenten: Bool = false { didSet { save(.pushVrIncidenten, pushVrIncidenten); notificationsChanged() } }
+    var pushIncidentUpdates: Bool = false { didSet { save(.pushIncidentUpdates, pushIncidentUpdates); notificationsChanged() } }
+    /// List filter: only press alerts of the police (2.1.1).
+    var alleenPersalarm: Bool = false { didSet { save(.alleenPersalarm, alleenPersalarm) } }
     /// KNMI codes that give a push: "yellow", "orange", "red".
     var pushKnmi: Set<String> = ["orange", "red"] { didSet { save(.pushKnmi, Array(pushKnmi).sorted()); notificationsChanged() } }
     /// KNMI: a push one hour before a code starts (when it was announced well before).
@@ -158,6 +170,7 @@ final class AppSettings {
         case heliVolg, heliVolgLanden, heliVolgTerug, heliVolgRoepnaam, heliMeerdere, heliZones, heliOpstijgen, heliLanden, heliBinnen, heliSoorten, heliPauzeTot, grootIncident, grootPlaatsen
         case spoorStandaard, heliKleurPerToestel, heliIcoon, eenheden, donkereKaart, kaartThema, gedemptKaart, kaart3D, kaartSamenvoegen, prestatieModus
         case verborgenRegios
+        case pushStatPolitie, pushStatBrandweer, pushStatAmbulance, pushOpsporing, pushVermissing, pushGetuigen, pushPersalarm, pushVrIncidenten, pushIncidentUpdates, alleenPersalarm
 
         var synced: Bool {
             switch self {
@@ -299,6 +312,16 @@ final class AppSettings {
         if let v = source(Key.pushNieuwsLiveblog.storageKey) as? Bool { pushNieuwsLiveblog = v }
         if let v = source(Key.pushNieuwsPolitie.storageKey) as? Bool { pushNieuwsPolitie = v }
         if let v = source(Key.pushNieuwsRegio.storageKey) as? Bool { pushNieuwsRegio = v }
+        if let v = source(Key.pushStatPolitie.storageKey) as? Bool { pushStatPolitie = v }
+        if let v = source(Key.pushStatBrandweer.storageKey) as? Bool { pushStatBrandweer = v }
+        if let v = source(Key.pushStatAmbulance.storageKey) as? Bool { pushStatAmbulance = v }
+        if let v = source(Key.pushOpsporing.storageKey) as? Bool { pushOpsporing = v }
+        if let v = source(Key.pushVermissing.storageKey) as? Bool { pushVermissing = v }
+        if let v = source(Key.pushGetuigen.storageKey) as? Bool { pushGetuigen = v }
+        if let v = source(Key.pushPersalarm.storageKey) as? Bool { pushPersalarm = v }
+        if let v = source(Key.pushVrIncidenten.storageKey) as? Bool { pushVrIncidenten = v }
+        if let v = source(Key.pushIncidentUpdates.storageKey) as? Bool { pushIncidentUpdates = v }
+        if let v = source(Key.alleenPersalarm.storageKey) as? Bool { alleenPersalarm = v }
         if let v = set(.pushKnmi) { pushKnmi = v }
         if let v = source(Key.volgCapcodes.storageKey) as? [String: String] { volgCapcodes = v }
         if let v = source(Key.pushKnmiVooraf.storageKey) as? Bool { pushKnmiVooraf = v }
@@ -383,6 +406,8 @@ final class AppSettings {
         quietMode = false; quietFrom = 23 * 60; quietTo = 7 * 60; criticalAlerts = true
         radiusEnabled = false; radiusKm = 5; radiusMode = "huidig"; fixedLat = 0; fixedLon = 0; fixedName = ""
         waarschuwingFilter = []; pushNLAlert = true; pushBurgernet = false; pushKnmi = ["orange", "red"]; pushAmber = true; pushVermistKind = true; pushVnog = true; pushNieuwsLiveblog = true; pushNieuwsPolitie = false; pushNieuwsRegio = false
+        pushStatPolitie = false; pushStatBrandweer = false; pushStatAmbulance = false; pushOpsporing = false; pushVermissing = false
+        pushGetuigen = false; pushPersalarm = false; pushVrIncidenten = false; pushIncidentUpdates = false; alleenPersalarm = false
         profielen = [MeldingProfiel(naam: L("Standaard"))]
         kaartLagen = KaartLaag.standaard
         luchtSoorten = LuchtSoort.standaard
@@ -418,7 +443,7 @@ final class AppSettings {
     // MARK: - Filtering
 
     var listFilterActive: Bool {
-        !diensten.isEmpty || !plaatsen.isEmpty || !prioriteiten.isEmpty || radiusActive || !waarschuwingFilter.isEmpty
+        !diensten.isEmpty || !plaatsen.isEmpty || !prioriteiten.isEmpty || radiusActive || !waarschuwingFilter.isEmpty || alleenPersalarm
     }
 
     /// Centre of the radius (current location or fixed point), if known.

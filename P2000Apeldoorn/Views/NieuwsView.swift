@@ -15,13 +15,23 @@ struct NieuwsView: View {
     @State private var toonStook: StookAdvies?
     @State private var pad: [String] = []
     @Environment(\.horizontalSizeClass) private var sizeClass
+    /// 2.1.1: official messages (police news, missing persons, wanted, witness appeals, safety region).
+    @State private var officieel = OfficieleBerichtenStore.shared
+    /// Filter button of one group of official messages (Vermissingen, Opsporing …).
+    @State private var berichtGroep: BerichtGroep?
 
     private var verkeer: [VerkeerItem] { ActueelVerkeer.filter(settings, verkeerItems) }
-    private var zichtbaar: [ActueelRegel] {
-        if alleenVerkeer { return ActueelRegel.lijst(nieuws: [], verkeer: verkeer) }
-        if filter != nil { return store.items.filter { $0.hoortBij(filter) }.map(ActueelRegel.nieuws) }
-        // "Alles": only news and liveblogs, as before; traffic only under the button Verkeer.
-        return store.items.map(ActueelRegel.nieuws)
+    /// Official messages that are not already in the news list.
+    private var berichten: [OfficieelBericht] { officieel.nieuw(naast: store.items) }
+    private var zichtbaar: [ActueelRij] {
+        if alleenVerkeer { return ActueelRegel.lijst(nieuws: [], verkeer: verkeer).map(ActueelRij.regel) }
+        if let g = berichtGroep { return berichten.filter { BerichtGroep.van($0) == g }.map(ActueelRij.bericht) }
+        if filter == .politie {
+            return ActueelRij.lijst(nieuws: store.items.filter { $0.hoortBij(.politie) }, berichten: berichten.filter { BerichtGroep.van($0) == .politie })
+        }
+        if filter != nil { return store.items.filter { $0.hoortBij(filter) }.map { .regel(.nieuws($0)) } }
+        // "Alles": news, liveblogs and the official messages; traffic only under the button Verkeer.
+        return ActueelRij.lijst(nieuws: store.items, berichten: berichten)
     }
 
     var body: some View {
@@ -49,6 +59,10 @@ struct NieuwsView: View {
                     }
                     Text(L("Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws, met hun eigen foto's. Verkeer: NDW."))
                         .font(AppFont.body(11)).foregroundStyle(.secondary).frame(maxWidth: .infinity).multilineTextAlignment(.center).padding(.top, 6)
+                    if !berichten.isEmpty {
+                        Text(L("Vermissingen, opsporing, getuigenoproepen en berichten van de veiligheidsregio: officiële bronnen, met de foto van de bron en een link naar het oorspronkelijke bericht."))
+                            .font(AppFont.body(11)).foregroundStyle(.secondary).frame(maxWidth: .infinity).multilineTextAlignment(.center)
+                    }
                 }
                 .padding()
                 .frame(maxWidth: 1100)
@@ -88,11 +102,23 @@ struct NieuwsView: View {
 
     private func laad(force: Bool) async {
         await store.load(force: force)
+        await officieel.laad(force: force)
         if stook.aan { await stook.vernieuw() }
         if let lijst = await VerkeerStore.shared.laadBuurt() { verkeerItems = lijst }
     }
 
-    /// An article opens its page (as before); traffic opens the traffic details, as on the map.
+    /// An article opens its page (as before); traffic opens the traffic details, as on the map; an official message its own page.
+    @ViewBuilder private func kaart(_ rij: ActueelRij, groot: Bool) -> some View {
+        switch rij {
+        case .regel(let regel): kaart(regel, groot: groot)
+        case .bericht(let b):
+            NavigationLink { BerichtDetailView(bericht: b) } label: {
+                if groot { BerichtHeroCard(bericht: b, hoogte: 230) } else { BerichtRij(bericht: b) }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
     @ViewBuilder private func kaart(_ regel: ActueelRegel, groot: Bool) -> some View {
         switch regel {
         case .nieuws(let item):
@@ -120,16 +146,20 @@ struct NieuwsView: View {
                 chip(L("Alles"), nil)
                 // Only the categories that have something now (2.1.1); "Alles" always.
                 if heeft(.liveblog) { chip(L("Liveblogs"), .liveblog) }
-                if heeft(.politie) { chip(L("Politie"), .politie) }
+                if heeft(.politie) || berichten.contains(where: { BerichtGroep.van($0) == .politie }) { chip(L("Politie"), .politie) }
+                ForEach([BerichtGroep.vermissing, .opsporing, .getuigen, .regio], id: \.self) { g in
+                    if berichten.contains(where: { BerichtGroep.van($0) == g }) { groepChip(g) }
+                }
                 if heeft(.regionaal) { chip(L("Regio"), .regionaal) }
                 if heeft(.weer) { chip(L("Weer"), .weer) }
                 if !verkeer.isEmpty { chip(L("Verkeer"), nil, verkeer: true) }
             }
         }
-        .onChange(of: store.items.map(\.id) + verkeer.map(\.id)) { _, _ in
+        .onChange(of: store.items.map(\.id) + verkeer.map(\.id) + berichten.map(\.id)) { _, _ in
             // The chosen category is empty now: back to Alles.
-            if let f = filter, !heeft(f) { filter = nil }
+            if let f = filter, !heeft(f), !(f == .politie && berichten.contains { BerichtGroep.van($0) == .politie }) { filter = nil }
             if alleenVerkeer, verkeer.isEmpty { alleenVerkeer = false }
+            if let g = berichtGroep, !berichten.contains(where: { BerichtGroep.van($0) == g }) { berichtGroep = nil }
         }
     }
 
@@ -137,9 +167,21 @@ struct NieuwsView: View {
         store.items.contains { $0.hoortBij(soort) }
     }
 
+    private func groepChip(_ g: BerichtGroep) -> some View {
+        let aan = berichtGroep == g
+        return Button { withAnimation(.snappy) { filter = nil; alleenVerkeer = false; berichtGroep = g } } label: {
+            Text(g.titel).font(AppFont.body(14, .semibold))
+                .padding(.horizontal, 14).padding(.vertical, 8)
+                .foregroundStyle(aan ? Color.white : Color.primary)
+                .background(aan ? Theme.red : Color.detailCard, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(aan ? .isSelected : [])
+    }
+
     private func chip(_ titel: String, _ soort: NieuwsItem.Soort?, verkeer: Bool = false) -> some View {
-        let aan = verkeer ? alleenVerkeer : (!alleenVerkeer && filter == soort)
-        return Button { withAnimation(.snappy) { filter = soort; alleenVerkeer = verkeer } } label: {
+        let aan = verkeer ? alleenVerkeer : (!alleenVerkeer && berichtGroep == nil && filter == soort)
+        return Button { withAnimation(.snappy) { filter = soort; alleenVerkeer = verkeer; berichtGroep = nil } } label: {
             Text(titel).font(AppFont.body(14, .semibold))
                 .padding(.horizontal, 14).padding(.vertical, 8)
                 .foregroundStyle(aan ? Color.white : Color.primary)
@@ -544,5 +586,32 @@ struct NieuwsDetailView: View {
             }
         }
         .padding(.top, 6)
+    }
+}
+
+/// A row in Actueel: an article or traffic (as before) or an official message (2.1.1).
+enum ActueelRij: Identifiable {
+    case regel(ActueelRegel)
+    case bericht(OfficieelBericht)
+
+    var id: String {
+        switch self {
+        case .regel(let r): return r.id
+        case .bericht(let b): return "o:\(b.id)"
+        }
+    }
+
+    var datum: Date {
+        switch self {
+        case .regel(let r): return r.datum
+        case .bericht(let b): return b.laatste
+        }
+    }
+
+    /// The news in server order with the official messages sorted in by time (without messages: exactly as before).
+    static func lijst(nieuws: [NieuwsItem], berichten: [OfficieelBericht]) -> [ActueelRij] {
+        let regels = nieuws.map { ActueelRij.regel(.nieuws($0)) }
+        guard !berichten.isEmpty else { return regels }
+        return (regels + berichten.map(ActueelRij.bericht)).sorted { $0.datum > $1.datum }
     }
 }

@@ -1,9 +1,9 @@
 import SwiftUI
 import Charts
 
-/// "P2000 Statistieken": today compared with yesterday. Only these two days are kept;
-/// everything is computed in the app from the alerts it already has.
-struct StatsView: View {
+/// The P2000 figures of today compared with yesterday (before 2.1.1 the whole tab Statistieken; now part of the
+/// category P2000 › Overzicht). Only these two days are kept; everything is computed in the app from the alerts it has.
+struct P2000VandaagSectie: View {
     @Environment(MeldingStore.self) private var store
 
     private let columns = [GridItem(.adaptive(minimum: 320), spacing: 16)]
@@ -11,32 +11,17 @@ struct StatsView: View {
     var body: some View {
         let today = store.statsVandaag
         let yesterday = store.statsGisteren
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    totalsCard(today, yesterday)
-                    LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
-                        dienstCard(today, yesterday)
-                        hourCard(today, yesterday)
-                        priorityCard(today, yesterday)
-                        categoryCard(today, yesterday)
-                        waarschuwingCard
-                    }
-                    Laatste28DagenSectie()
-                }
-                .padding()
-                .frame(maxWidth: 1100)
-                .frame(maxWidth: .infinity)
+        VStack(alignment: .leading, spacing: 16) {
+            totalsCard(today, yesterday)
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
+                dienstCard(today, yesterday)
+                hourCard(today, yesterday)
+                priorityCard(today, yesterday)
+                categoryCard(today, yesterday)
+                waarschuwingCard
             }
-            .background(Color.groupedBackground)
-            .navigationTitle(L("Statistieken"))
-            .refreshable {
-                await StatistiekStore.shared.laad(force: true)
-                await store.refresh()
-                await WaarschuwingStore.shared.refresh()
-            }
-            .task { if WaarschuwingStore.shared.lastUpdated == nil { await WaarschuwingStore.shared.refresh() } }
         }
+        .task { if WaarschuwingStore.shared.lastUpdated == nil { await WaarschuwingStore.shared.refresh() } }
     }
 
     private var todayLabel: String { L("Vandaag") }

@@ -396,7 +396,22 @@ struct VerloopKaart: View {
     let melding: Melding
     @Environment(MeldingStore.self) private var store
 
+    /// 2.1.1: official messages of police and safety region linked to this incident (loaded with the Verloop).
+    @State private var officieel = IncidentBerichtenStore.shared
+
     var body: some View {
+        let berichten = officieel.berichten(voor: melding)
+        if berichten.isEmpty {
+            p2000Verloop
+        } else {
+            VStack(alignment: .leading, spacing: 16) {
+                p2000Verloop
+                OfficieleBerichtenVerloop(berichten: berichten)
+            }
+        }
+    }
+
+    @ViewBuilder private var p2000Verloop: some View {
         let verbanden = Verband.gekoppeld(aan: melding, in: store.metVerloop, max: 8)
         if !verbanden.isEmpty {
             // The newest alert on top.

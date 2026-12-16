@@ -401,6 +401,13 @@ struct MeldingRow: View {
                     .font(AppFont.body(12, .regular, relativeTo: .caption))
                     .foregroundStyle(.secondary)
                     Spacer(minLength: 4)
+                    if melding.persalarm == true {
+                        // 2.1.1: press alert of the police, recognisable in the list.
+                        Text(L("Persalarm")).font(AppFont.body(10, .bold, relativeTo: .caption2))
+                            .foregroundStyle(Dienst.politie.textColor)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Dienst.politie.color.opacity(0.14), in: Capsule())
+                    }
                     if bewaard {
                         Image(systemName: "bookmark.fill").font(.caption2).foregroundStyle(.orange)
                     }
