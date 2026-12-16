@@ -60,6 +60,8 @@ data class Melding(
     val title: String = "",
     @SerialName("full_melding") val fullMelding: String? = null,
     val dienst: String? = null,
+    /** 2.1.1: "knrm" (lifeboat) or "brug" (bridge) for alerts of those, with their own round icon; null otherwise. */
+    val subdienst: String? = null,
     val prioriteit: String? = null,
     @SerialName("datum_tijd") val datumTijd: String? = null,
     val locatie: String? = null,
@@ -83,6 +85,10 @@ data class Melding(
     val datum: Instant get() = parseInstant(datumTijd) ?: Instant.EPOCH
     val millis: Long get() = datum.toEpochMilli()
     val soort: Dienst get() = Dienst.of(dienst)
+    /** Key of the round icon: the subservice (knrm, brug) when there is one, otherwise the service. */
+    val icoonKey: String get() = subdienst?.lowercase()?.takeIf { it == "knrm" || it == "brug" } ?: soort.key
+    /** Icon in the list and widgets; KNRM and bridge alerts their own round artwork. */
+    val lijstIcoon: Int? get() = when (icoonKey) { "knrm" -> R.drawable.rond_knrm; "brug" -> R.drawable.rond_brug; else -> soort.icon }
     /** Share link: a-alerts.nl/melding/<dienst>/<guid> shows the banner of the service in previews and opens the app when installed. */
     val shareUrl: String get() = "https://a-alerts.nl/melding/${soort.key}/$guid"
     val hasCoordinate: Boolean get() = lat != null && lon != null && lat != 0.0 && lon != 0.0
@@ -702,7 +708,11 @@ data class HeliZone(val id: String = java.util.UUID.randomUUID().toString(), val
 
 /** GET /v1/radar */
 @Serializable
-data class RadarInfo(val beschikbaar: Boolean = false, val tiles: String? = null)
+data class RadarInfo(
+    val beschikbaar: Boolean = false, val tiles: String? = null,
+    /** 2.1.1: time of the newest radar picture, and the frames of the last hour plus the forecast (old to new). */
+    val tijd: String? = null, val frames: List<RadarFrame> = emptyList(),
+)
 
 /** The sign along a motorway or provincial road: "A50 Re 211,2". */
 data class Hectometerpaal(val weg: String, val zijde: String, val km: String) {

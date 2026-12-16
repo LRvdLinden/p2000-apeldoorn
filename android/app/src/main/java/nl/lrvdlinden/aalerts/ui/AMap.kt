@@ -40,6 +40,7 @@ const val ROND = 38
 
 /** The round artwork of the app per service or source (the map pin as a circle). */
 fun rondIcoon(key: String): Int = when (key) {
+    "knrm" -> nl.lrvdlinden.aalerts.R.drawable.rond_knrm; "brug" -> nl.lrvdlinden.aalerts.R.drawable.rond_brug
     "brandweer" -> nl.lrvdlinden.aalerts.R.drawable.rond_brandweer; "ambulance" -> nl.lrvdlinden.aalerts.R.drawable.rond_ambulance; "politie" -> nl.lrvdlinden.aalerts.R.drawable.rond_politie
     "traumaheli" -> nl.lrvdlinden.aalerts.R.drawable.rond_traumaheli; "vnog" -> nl.lrvdlinden.aalerts.R.drawable.rond_vnog; "nlalert" -> nl.lrvdlinden.aalerts.R.drawable.rond_nlalert
     "burgernet" -> nl.lrvdlinden.aalerts.R.drawable.rond_burgernet; "amber" -> nl.lrvdlinden.aalerts.R.drawable.rond_amber; "vermistkind" -> nl.lrvdlinden.aalerts.R.drawable.rond_vermistkind
@@ -57,6 +58,13 @@ data class MapPoint(
     val ring: List<Pair<Long, Int>>? = null,
     /** Round marker in a fan-out: the artwork as a circle with a white edge; the line to it in this colour. */
     val spaak: Long? = null,
+    /** 2.1.1 Posten: the service icon in white on a rounded square of this colour. */
+    val tegel: Long? = null,
+    /** 2.1.1: a small red dot at the top right (an open bridge). */
+    val stip: Boolean = false,
+    /** 2.1.1 Natuurbrandrisico: a text label ("Fase 2") in a pill of [badgeKleur] instead of an image. */
+    val badge: String? = null,
+    val badgeKleur: Long = 0xFF2E9E44,
 )
 
 /** A fanned-out group: [items] in rings around the spot, with thin lines to it; the ring in the middle closes it (id "sluit:<id>"). */
@@ -258,7 +266,7 @@ fun AMap(
         }
         for (p in points) {
             val name = imgName(p)
-            if (s.getImage(name) == null) (if (p.spaak != null) rondBitmap(ctx, p.image, (p.widthDp * density).toInt()) else if (p.ring != null) ringBitmap((p.widthDp * density).toInt(), p.ring, if (p.id.startsWith("sluit:")) null else p.count) else if (p.count != null) countBitmap(ctx, p.image, (p.widthDp * density).toInt(), p.count) else if (p.kazerne != null) kazerneBitmap(ctx, p.image, (p.widthDp * density).toInt(), p.kazerne) else bitmap(ctx, p.image, (p.widthDp * density).toInt(), p.flip))?.let { s.addImage(name, it) }
+            if (s.getImage(name) == null) (if (p.badge != null) badgeBitmap(ctx, p.badge, p.badgeKleur, density) else if (p.tegel != null || p.stip) tegelBitmap(ctx, p.image, (p.widthDp * density).toInt(), p.tegel, p.stip) else if (p.spaak != null) rondBitmap(ctx, p.image, (p.widthDp * density).toInt()) else if (p.ring != null) ringBitmap((p.widthDp * density).toInt(), p.ring, if (p.id.startsWith("sluit:")) null else p.count) else if (p.count != null) countBitmap(ctx, p.image, (p.widthDp * density).toInt(), p.count) else if (p.kazerne != null) kazerneBitmap(ctx, p.image, (p.widthDp * density).toInt(), p.kazerne) else bitmap(ctx, p.image, (p.widthDp * density).toInt(), p.flip))?.let { s.addImage(name, it) }
         }
         s.getSourceAs<GeoJsonSource>("a-points")?.setGeoJson(FeatureCollection.fromFeatures(points.mapIndexed { i, p ->
             Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).apply {
@@ -329,7 +337,8 @@ fun AMap(
     AndroidView(factory = { mapView }, modifier = modifier)
 }
 
-private fun imgName(p: MapPoint) = "img-${p.image}-${p.widthDp}-${p.flip}" + (p.kazerne?.let { "-k$it" } ?: "") + (p.count?.let { "-c$it" } ?: "") +
+private fun imgName(p: MapPoint) = "img-${p.image}-${p.widthDp}-${p.flip}" + (p.tegel?.let { "-t$it" } ?: "") + (if (p.stip) "-stip" else "") +
+    (p.badge?.let { "-b$it-${p.badgeKleur}" } ?: "") + (p.kazerne?.let { "-k$it" } ?: "") + (p.count?.let { "-c$it" } ?: "") +
     (p.ring?.joinToString("") { "-r${it.first}x${it.second}" } ?: "") + (if (p.spaak != null) "-rond" else "")
 
 /** Round marker for a fan-out: the artwork (already round) with a white edge and a soft shadow. */
@@ -388,6 +397,62 @@ private fun ringBitmap(sizePx: Int, ring: List<Pair<Long, Int>>, count: Int?): B
 
 private val cache = mutableMapOf<String, Bitmap>()
 
+/** 2.1.1 Posten: white icon on a rounded square in [kleur] (null: the image is the whole tile or badge), red dot when [stip]. */
+private fun tegelBitmap(ctx: Context, res: Int, sizePx: Int, kleur: Long?, stip: Boolean): Bitmap? {
+    val key = "t-$res-$sizePx-$kleur-$stip"
+    cache[key]?.let { return it }
+    val pad = sizePx * 0.14f
+    val total = (sizePx + pad * 2).toInt()
+    val b = Bitmap.createBitmap(total, total, Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(b)
+    val rect = android.graphics.RectF(pad, pad, pad + sizePx, pad + sizePx)
+    if (kleur != null) {
+        val r = sizePx * 0.24f
+        val shadow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0x55000000; maskFilter = android.graphics.BlurMaskFilter(pad * 0.7f, android.graphics.BlurMaskFilter.Blur.NORMAL) }
+        c.drawRoundRect(android.graphics.RectF(rect.left, rect.top + pad * 0.3f, rect.right, rect.bottom + pad * 0.3f), r, r, shadow)
+        c.drawRoundRect(rect, r, r, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = (kleur and 0xFFFFFFFF).toInt() })
+        val icon = bitmap(ctx, res, (sizePx * 0.66f).toInt(), false)
+        if (icon != null) c.drawBitmap(icon, (total - icon.width) / 2f, (total - icon.height) / 2f,
+            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG).apply {
+                colorFilter = android.graphics.PorterDuffColorFilter(android.graphics.Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN) })
+    } else {
+        bitmap(ctx, res, sizePx, false)?.let { c.drawBitmap(it, pad, pad + (sizePx - it.height) / 2f, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)) }
+    }
+    if (stip) {
+        val rr = sizePx * 0.17f
+        c.drawCircle(rect.right - rr * 0.4f, rect.top + rr * 0.4f, rr + maxOf(1.5f, sizePx * 0.04f), android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
+        c.drawCircle(rect.right - rr * 0.4f, rect.top + rr * 0.4f, rr, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE5383B.toInt() })
+    }
+    cache[key] = b
+    return b
+}
+
+/** 2.1.1 Natuurbrandrisico: a flame and "Fase 2" in white on a pill of the phase colour, with a white edge and shadow. */
+private fun badgeBitmap(ctx: Context, tekst: String, kleur: Long, density: Float): Bitmap {
+    val key = "b-$tekst-$kleur-$density"
+    cache[key]?.let { return it }
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE; textSize = 12f * density; typeface = android.graphics.Typeface.DEFAULT_BOLD; textAlign = android.graphics.Paint.Align.CENTER
+    }
+    paint.textAlign = android.graphics.Paint.Align.LEFT
+    val vlam = 13f * density; val gat = 4f * density; val zij = 9f * density
+    val h = 24f * density; val w = zij + vlam + gat + paint.measureText(tekst) + zij; val rand = 2f * density; val sch = 3f * density
+    val b = Bitmap.createBitmap((w + rand * 2 + sch * 2).toInt(), (h + rand * 2 + sch * 2).toInt(), Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(b)
+    val buiten = android.graphics.RectF(sch, sch, sch + w + rand * 2, sch + h + rand * 2)
+    c.drawRoundRect(android.graphics.RectF(buiten.left, buiten.top + sch * 0.4f, buiten.right, buiten.bottom + sch * 0.4f), h, h,
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0x40000000; maskFilter = android.graphics.BlurMaskFilter(sch, android.graphics.BlurMaskFilter.Blur.NORMAL) })
+    c.drawRoundRect(buiten, h, h, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
+    c.drawRoundRect(android.graphics.RectF(buiten.left + rand, buiten.top + rand, buiten.right - rand, buiten.bottom - rand), h, h, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = (kleur and 0xFFFFFFFF).toInt() })
+    val midY = buiten.centerY()
+    androidx.core.content.ContextCompat.getDrawable(ctx, nl.lrvdlinden.aalerts.R.drawable.ic_vlam)?.let { d ->
+        val x = buiten.left + rand + zij; d.setBounds(x.toInt(), (midY - vlam / 2).toInt(), (x + vlam).toInt(), (midY + vlam / 2).toInt()); d.draw(c)
+    }
+    c.drawText(tekst, buiten.left + rand + zij + vlam + gat, midY - (paint.descent() + paint.ascent()) / 2, paint)
+    cache[key] = b
+    return b
+}
+
 /** Station marker: white rounded square, border in the service colour, service icon inside. */
 private fun kazerneBitmap(ctx: Context, res: Int, sizePx: Int, color: Long): Bitmap? {
     val key = "k-$res-$sizePx-$color"
@@ -437,7 +502,11 @@ private fun countBitmap(ctx: Context, res: Int, widthPx: Int, count: Int): Bitma
 private fun bitmap(ctx: Context, res: Int, widthPx: Int, flip: Boolean): Bitmap? {
     val key = "$res-$widthPx-$flip"
     cache[key]?.let { return it }
-    val src = BitmapFactory.decodeResource(ctx.resources, res) ?: return null
+    // PNG, or a VectorDrawable (the round road icons) drawn at this width.
+    val src = BitmapFactory.decodeResource(ctx.resources, res) ?: androidx.core.content.ContextCompat.getDrawable(ctx, res)?.let { d ->
+        val w = widthPx.coerceAtLeast(1); val h = (w * d.intrinsicHeight.toFloat() / d.intrinsicWidth.coerceAtLeast(1)).toInt().coerceAtLeast(1)
+        Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { b -> d.setBounds(0, 0, w, h); d.draw(android.graphics.Canvas(b)) }
+    } ?: return null
     val h = (src.height * widthPx.toFloat() / src.width).toInt().coerceAtLeast(1)
     var b = Bitmap.createScaledBitmap(src, widthPx.coerceAtLeast(1), h, true)
     if (flip) b = Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply { preScale(-1f, 1f) }, true)

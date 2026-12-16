@@ -46,7 +46,11 @@ fun WegInfoKaart(k: WegKeuze, modifier: Modifier = Modifier, onClose: () -> Unit
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 when (k) {
                     is WegKeuze.Tekst -> {
-                        Text(k.titel, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.padding(end = 24.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 24.dp)) {
+                            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(nl.lrvdlinden.aalerts.data.wegIcoon("matrix")), null, Modifier.size(28.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(k.titel, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        }
                         Column(Modifier.background(Color.Black, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 6.dp)) {
                             val plaatje = dripPlaatje(k.t)
                             if (plaatje != null) androidx.compose.foundation.Image(plaatje.asImageBitmap(), tr("Tekstbord", "Text sign"), Modifier.width(192.dp),
@@ -57,13 +61,18 @@ fun WegInfoKaart(k: WegKeuze, modifier: Modifier = Modifier, onClose: () -> Unit
                     }
                     is WegKeuze.File -> {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 24.dp)) {
-                            Box(Modifier.width(18.dp).height(5.dp).background(Color(k.f.kleur), RoundedCornerShape(3.dp)))
+                            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(nl.lrvdlinden.aalerts.data.wegIcoon("file")), null, Modifier.size(28.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(k.regels.first(), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                         }
                     }
                     else -> {
-                        Text(k.regels.first(), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.padding(end = 24.dp))
+                        // Matrix sign or hectometre post: the round road icon in front (2.1.1).
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 24.dp)) {
+                            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(nl.lrvdlinden.aalerts.data.wegIcoon(if (k is WegKeuze.Matrix) "matrix" else "hectometer")), null, Modifier.size(28.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(k.regels.first(), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        }
                         k.regels.drop(1).forEach { Text(it, fontSize = 13.sp, color = Muted) }
                     }
                 }

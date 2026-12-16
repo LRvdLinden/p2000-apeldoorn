@@ -320,7 +320,7 @@ fun ToestelIdRow() {
         cm?.setPrimaryClip(android.content.ClipData.newPlainText(tr("Toestel-ID", "Device ID"), code))
         gekopieerd = true
     }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Outlined.Tag, null, tint = Muted)
+        Icon(Icons.Outlined.Fingerprint, null, tint = Muted)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(tr("Toestel-ID", "Device ID"))

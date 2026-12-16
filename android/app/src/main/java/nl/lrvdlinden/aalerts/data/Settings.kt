@@ -75,6 +75,7 @@ object Settings {
             prefs.edit().putBoolean("lucht.buitenland.v1", true).apply()
         }
         migreerKaartlagen211()
+        migreerPosten211()
     }
 
     /**
@@ -99,6 +100,20 @@ object Settings {
         if ("knmiNL" in l && "knmi" !in l) l = l + "knmi"
         kaartLagen = l
         prefs.edit().putBoolean("lagen.v211", true).apply()
+    }
+
+    /**
+     * 2.1.1 (deel 3): "Kazernes en posten" is now Posten with a choice per kind; when it was on, fire, ambulance and
+     * police stay on. The helicopter bases were part of "Ziekenhuizen en vliegbases": when that was on, they stay on.
+     */
+    private fun migreerPosten211() {
+        if (prefs.getBoolean("posten.v211", false)) return
+        var p = postSoorten
+        if ("kazernes" in kaartLagen) p = p + setOf("brandweer", "ambulance", "politie")
+        if ("ziekenhuizen" in kaartLagen) p = p + "helikopter"
+        postSoorten = p
+        kaartLagen = kaartLagen - "kazernes"
+        prefs.edit().putBoolean("posten.v211", true).apply()
     }
 
     /** After the migration above: only Noord- en Oost-Gelderland ticked, by name (as iOS controleerEigenRegio). */
@@ -182,6 +197,14 @@ object Settings {
     /** Layer Veiligheidsregio's: the numbers of the regions switched off ("Regio-indeling"); empty = all of them. */
     var regiosUit by set("regiosUit", emptySet())
     var kaartLagen by set("kaartLagen", setOf("meldingen", "waarschuwingen", "knmi", "verkeer", "helikopters", "werkgebied", "ziekenhuizen"))
+    /** 2.1.1 layer Posten: the kinds of stations shown (brandweer, ambulance, politie, knrm, helikopter, bruggen); empty = off. */
+    var postSoorten by set("postSoorten", emptySet())
+    /** 2.1.1 layer Waarschuwingen: the sources switched off on the map (nlalert, burgernet, amber = AMBER and Vermist Kind, vnog). */
+    var kaartBronnenUit by set("kaartBronnenUit", emptySet())
+    /** 2.1.1 layer Wegen: the kinds switched off (ongeval, pech, afsluiting, file, werk, omleiding). */
+    var wegSoortenUit by set("wegSoortenUit", emptySet())
+    /** 2.1.1 layer Wegen, Snelwegbeeld: "matrix" (signs and text) and "hectometer" (posts) switched off. */
+    var wegBeeldUit by set("wegBeeldUit", emptySet())
     /** The map opens on the last 6 hours. */
     var kaartPeriode by int("kaartPeriode", 6)
 
@@ -364,7 +387,7 @@ object Settings {
         if (volgtCapcode(m)) return true
         // All of the Netherlands or a radius (access per device): the server picked the area, the place filter is skipped.
         val landelijk = Landelijk.actief
-        if (diensten.isNotEmpty() && m.soort.key !in diensten) return false
+        if (diensten.isNotEmpty() && m.soort.key !in diensten && (m.subdienst ?: "") !in diensten) return false
         if (!landelijk && !Werkgebied.matches(m, plaatsen)) return false
         if (landelijk && !Landelijk.inRegios(m.lat, m.lon)) return false
         if (prioriteiten.isNotEmpty() && (m.prioriteit ?: "").uppercase() !in prioriteiten) return false

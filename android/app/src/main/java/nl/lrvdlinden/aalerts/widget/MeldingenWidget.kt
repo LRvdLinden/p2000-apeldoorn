@@ -65,7 +65,7 @@ class MeldingenWidget : GlanceAppWidget() {
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = GlanceModifier.fillMaxWidth().padding(vertical = 4.dp).clickable(actionStartActivity(open)),
                 ) {
-                    m.soort.icon?.let { Image(ImageProvider(it), contentDescription = null, modifier = GlanceModifier.size(26.dp)) }
+                    m.lijstIcoon?.let { Image(ImageProvider(it), contentDescription = null, modifier = GlanceModifier.size(26.dp)) }
                     Spacer(GlanceModifier.width(8.dp))
                     Column(GlanceModifier.defaultWeight()) {
                         Text(m.title, maxLines = 1, style = TextStyle(color = fg, fontWeight = FontWeight.Medium, fontSize = 13.sp))

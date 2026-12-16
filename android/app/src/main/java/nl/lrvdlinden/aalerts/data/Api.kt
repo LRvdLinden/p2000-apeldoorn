@@ -205,6 +205,12 @@ object Api {
     suspend fun content(name: String): ContentPage? = runCatching { AppJson.decodeFromString<ContentPage>(getText("${base}v1/content/$name")) }.getOrNull()
     suspend fun changelog(): List<ChangelogEntry> = runCatching { AppJson.decodeFromString<List<ChangelogEntry>>(getText("${base}v1/changelog")) }.getOrDefault(emptyList())
 
+    /** 2.1.1 layer Posten: stations and bridges in all of the Netherlands; null when the endpoint is not there (yet). */
+    suspend fun posten(): PostenAntwoord? = runCatching { AppJson.decodeFromString<PostenAntwoord>(getText("${base}v1/posten")) }.getOrNull()
+    /** 2.1.1 layer Natuurbrandrisico: the phase per safety region. */
+    suspend fun natuurbrand(): Natuurbrand? = runCatching { AppJson.decodeFromString<Natuurbrand>(getText("${base}v1/natuurbrand")) }.getOrNull()
+    /** 2.1.1 layer Bliksem: discharges of the last half hour in cells of about 2 km. */
+    suspend fun bliksem(): Bliksem? = runCatching { AppJson.decodeFromString<Bliksem>(getText("${base}v1/bliksem")) }.getOrNull()
     suspend fun radar(): RadarInfo? = runCatching { AppJson.decodeFromString<RadarInfo>(getText("${base}v1/radar")) }.getOrNull()
     /** "Klopt deze melding niet?" – null when sent, otherwise the error text. */
     suspend fun meldingFeedback(guid: String, body: Map<String, Any?>): String? =

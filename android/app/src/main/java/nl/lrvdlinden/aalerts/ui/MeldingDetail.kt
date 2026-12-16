@@ -120,7 +120,7 @@ private fun MeldingContent(m: Melding, weer: AlertWeather?, weerKlaar: Boolean, 
                     val la = m.lat!!; val lo = m.lon!!
                     val pts = mutableListOf<MapPoint>()
                     routes.forEach { r -> pts += MapPoint("k:${r.kazerne.id}", r.kazerne.lat, r.kazerne.lon, r.kazerne.dienst.icon ?: R.drawable.icon_brandweer, 26, r.kazerne.naam.substringAfter(" ").take(18), anchorBottom = false, kazerne = r.kazerne.dienst.color.toArgb().toLong()) }
-                    pts += MapPoint(m.guid, la, lo, rondIcoon(m.soort.key), ROND + 6, anchorBottom = false, spaak = m.soort.color.toArgb().toLong())
+                    pts += MapPoint(m.guid, la, lo, rondIcoon(m.icoonKey), ROND + 6, anchorBottom = false, spaak = m.soort.color.toArgb().toLong())
                     // Estimated vehicle on its way (an estimate from the times, not a real position).
                     routes.forEach { r -> r.geschattePositie(now, la to lo)?.let { (pla, plo) ->
                         pts += MapPoint("v:${r.kazerne.id}", pla, plo, r.kazerne.dienst.icon ?: R.drawable.icon_brandweer, 22, tr("schatting", "estimate"), anchorBottom = false, kazerne = r.kazerne.dienst.color.toArgb().toLong())
@@ -146,14 +146,14 @@ private fun MeldingContent(m: Melding, weer: AlertWeather?, weerKlaar: Boolean, 
                     )
                     wegKeuze?.takeIf { wegBeeld != null }?.let { k -> WegInfoKaart(k, Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 32.dp)) { wegKeuze = null } }
                 } else {
-                    Box(Modifier.fillMaxWidth().height(200.dp).background(m.soort.color.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) { DienstIcon(m.soort, 72.dp) }
+                    Box(Modifier.fillMaxWidth().height(200.dp).background(m.soort.color.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) { MeldingIcoon(m, 72.dp) }
                 }
             }
             Column(Modifier.padding(horizontal = 14.dp).offset(y = (-24).dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // Main card
                 SectionCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        DienstIcon(m.soort, 44.dp)
+                        MeldingIcoon(m, 44.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -189,7 +189,7 @@ fun VerkeerRij(v: VerkeerItem, onClick: () -> Unit) {
     Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(128.dp, 72.dp).clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(v.kleur, v.kleur.copy(alpha = 0.6f)))), contentAlignment = Alignment.Center) {
-                Image(painterResource(v.icon), null, Modifier.size(36.dp, if (v.isMarker) 45.dp else 36.dp))
+                Image(painterResource(v.icon), null, Modifier.size(44.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -210,7 +210,7 @@ fun verkeerMeta(v: VerkeerItem): String =
 fun VerkeerHero(v: VerkeerItem, onClick: () -> Unit) {
     Box(Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(22.dp)).clickable(onClick = onClick)
         .background(Brush.linearGradient(listOf(v.kleur, v.kleur.copy(alpha = 0.6f))))) {
-        Image(painterResource(v.icon), null, Modifier.align(Alignment.Center).offset(y = (-30).dp).size(64.dp, if (v.isMarker) 80.dp else 64.dp))
+        Image(painterResource(v.icon), null, Modifier.align(Alignment.Center).offset(y = (-30).dp).size(72.dp))
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
         Column(Modifier.align(Alignment.BottomStart).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.background(Color.White, RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {

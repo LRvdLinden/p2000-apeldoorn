@@ -186,6 +186,8 @@ fun FilterInhoud() {
     SectionCard(tr("Disciplines", "Services")) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Dienst.selectable.forEach { d -> SelectChip(d.label, d.key in Settings.diensten) { Settings.diensten = Settings.diensten.toggle(d.key) } }
+            // 2.1.1: KNRM and bridge alerts (field subdienst) have their own choice, as iOS.
+            listOf("knrm" to "KNRM", "brug" to tr("Bruggen", "Bridges")).forEach { (k, naam) -> SelectChip(naam, k in Settings.diensten) { Settings.diensten = Settings.diensten.toggle(k) } }
         }
         Text(tr("Niets aan = alle disciplines.", "None on = all services."), color = Muted, fontSize = 12.sp)
     }

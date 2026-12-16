@@ -44,16 +44,14 @@ data class VerkeerItem(
     val kleur: Color get() = when (soort) {
         "ongeval" -> Color(0xFFE3001B); "afsluiting" -> Color(0xFFC4001A); "file" -> Color(0xFFB0002E); "pech" -> Color(0xFFF08C00); else -> Color(0xFFF5B400)
     }
-    val icon: Int get() = when (soort) {
-        "ongeval" -> R.drawable.verkeer_ongeval; "afsluiting" -> R.drawable.verkeer_afsluiting; "file" -> R.drawable.verkeer_file
-        "pech" -> R.drawable.verkeer_pech; else -> R.drawable.verkeer_werk
-    }
+    /** Round road icon (2.1.1, same on the map, in Actueel and in the details as iOS). */
+    val icon: Int get() = wegIcoon(soort)
     val soortLabel: String get() = when (soort) {
         "ongeval" -> tr("Ongeval", "Accident"); "afsluiting" -> tr("Afsluiting", "Closure"); "file" -> tr("File", "Traffic jam")
         "pech" -> tr("Pech of obstakel", "Breakdown or obstacle"); else -> tr("Werkzaamheden", "Roadworks")
     }
-    /** Accident and breakdown are a spot: a pin. */
-    val isMarker: Boolean get() = soort == "ongeval" || soort == "pech"
+    /** 2.1.1: every kind is a round badge on its spot (no pins any more). */
+    val isMarker: Boolean get() = false
     val titelLokaal: String get() = tr(titel, TITELS_EN[titel] ?: titel)
     val waar: String? get() = listOfNotNull(weg?.takeIf { it.isNotBlank() }, plaats?.takeIf { it.isNotBlank() }).joinToString(", ").ifBlank { null }
     val fileTekst: String? get() = listOfNotNull(
@@ -76,6 +74,14 @@ data class VerkeerItem(
             "Afrit dicht" to "Exit closed", "Oprit dicht" to "Entry closed", "Verbindingsweg dicht" to "Link road closed",
         )
     }
+}
+
+/** Kind → round road icon (wegen-iconen): pech red, file orange. */
+fun wegIcoon(soort: String): Int = when (soort) {
+    "ongeval" -> R.drawable.weg_ongeval; "afsluiting" -> R.drawable.weg_afsluiting; "file" -> R.drawable.weg_file
+    "pech", "obstakel" -> R.drawable.weg_pech; "omleiding" -> R.drawable.weg_omleiding; "matrix", "matrixbord" -> R.drawable.weg_matrix
+    "hectometer", "hectometerpaal" -> R.drawable.weg_hectometer; "flitser", "trajectcontrole" -> R.drawable.weg_flitser
+    else -> R.drawable.weg_werk
 }
 
 @Serializable
