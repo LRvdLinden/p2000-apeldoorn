@@ -336,6 +336,9 @@ fun MapScreen(nav: Nav) {
         heliFit != null -> heliFit!!
         focusHeli != null -> MapCamera(focusHeli.lat, focusHeli.lon, 12.5, key = "${focusHeli.id}${focusHeli.gezien}")
         focusMelding?.hasCoordinate == true -> MapCamera(focusMelding.lat!!, focusMelding.lon!!, 15.0, key = focus)
+        // Traffic from Actueel: on the spot (the route in view when there is one).
+        focus?.startsWith("v:") == true && nav.verkeerFocus?.id == focus.removePrefix("v:") -> nav.verkeerFocus!!.let { v ->
+            MapCamera(v.lat, v.lon, 14.0, fit = v.route.takeIf { it.size >= 2 } ?: emptyList(), key = focus) }
         else -> APELDOORN
     }
 
@@ -347,7 +350,7 @@ fun MapScreen(nav: Nav) {
                     id.startsWith("a:") -> { openGroep = id.removePrefix("a:"); selected = null }
                     else -> { selected = id; wegKeuze = null }
                 }
-            }, onMapClick = { selected = null; wegKeuze = null; heliFit = null; if (nav.kaartFocus?.startsWith("h:") == true) nav.kaartFocus = null },
+            }, onMapClick = { selected = null; wegKeuze = null; heliFit = null; if (nav.kaartFocus?.startsWith("h:") == true || nav.kaartFocus?.startsWith("v:") == true) nav.kaartFocus = null },
             onLongPress = { la, lo -> langGedrukt = la to lo },
             weg = wegBeeld, onWegClick = { selected = null; wegKeuze = it },
             onViewport = { z, w, so, e, n -> kijkvak = listOf(z, w, so, e, n) },
@@ -487,7 +490,7 @@ fun MapScreen(nav: Nav) {
                             onSpeel = { if (afspeel == null || afspeel!! >= 1f) afspeel = 0f; speelt = true }, onPauze = { speelt = false },
                             onZoek = { speelt = false; afspeel = it }, onSnelheid = { snelheid = it }, onStop = { speelt = false; afspeel = null })) { selected = null }
                 }
-                sel.startsWith("v:") -> Store.verkeer?.items?.firstOrNull { it.id == sel.removePrefix("v:") }?.let { v ->
+                sel.startsWith("v:") -> (Store.verkeer?.items?.firstOrNull { it.id == sel.removePrefix("v:") } ?: nav.verkeerFocus?.takeIf { it.id == sel.removePrefix("v:") })?.let { v ->
                     PreviewCard(onClose = { selected = null }) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {

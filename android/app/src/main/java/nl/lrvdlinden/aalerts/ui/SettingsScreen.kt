@@ -222,6 +222,8 @@ fun NotificatiesScreen(nav: Nav) {
                 }
             }
             Voet(tr("Je krijgt een pushmelding zodra er een nieuwe melding is die bij je keuzes past.", "You get a push notification as soon as there is a new alert that matches your choices."))
+            // As iOS: with push off only the switch; profiles, extra notifications, news, Mijn buurt, quiet mode and the test are hidden.
+            if (Push.available && Settings.notificationsEnabled) {
             MeldingenUitBanner()
 
             Kop(tr("Profielen", "Profiles"))
@@ -239,7 +241,7 @@ fun NotificatiesScreen(nav: Nav) {
 
             ExtraMeldingenCard(nav)
 
-            if (Push.available) {
+            run {
                 Kop(tr("Nieuws", "News"))
                 SectionCard {
                     SwitchRow(tr("Liveblogs", "Live blogs"), tr("Een pushmelding als A-Alerts een bericht toevoegt aan een liveblog van een melding die je volgt", "A notification when A-Alerts adds a message to a live blog of an alert you follow"), Settings.pushNieuwsLiveblog) { Settings.pushNieuwsLiveblog = it }
@@ -271,11 +273,12 @@ fun NotificatiesScreen(nav: Nav) {
             Voet(tr("Zet de stille modus aan om in het ingestelde tijdsblok geen pushmeldingen te krijgen. Met 'Kritieke meldingen' komen spoedmeldingen ook in de stille modus door.",
                 "Turn on quiet mode to get no push notifications during the set time. With 'Critical alerts', urgent alerts still come through in quiet mode."))
 
-            if (Push.available && Settings.notificationsEnabled) SectionCard {
+            SectionCard {
                 Button(onClick = { scope.launch { testResult = Push.sendTest() ?: tr("Verstuurd. Zie je niets binnen een halve minuut? Kijk bij Instellingen › Apps › A-Alerts › Meldingen en zet batterijbesparing voor A-Alerts uit.", "Sent. Nothing within half a minute? Check Settings › Apps › A-Alerts › Notifications and turn off battery optimisation for A-Alerts.") } }, modifier = Modifier.fillMaxWidth()) {
                     Text(tr("Stuur een testmelding", "Send a test notification"))
                 }
                 testResult?.let { Text(it, color = Muted, fontSize = 13.sp) }
+            }
             }
         }
     }

@@ -202,11 +202,11 @@ fun ContentScreen(name: String, nav: Nav) {
             val p = page
             // Help: search in the questions (every <h2> with the text under it is one question).
             var zoek by remember(name) { mutableStateOf("") }
-            if (name == "hulp" && p?.content != null) {
+            if (name == "hulp" && p?.contentLokaal != null) {
                 OutlinedTextField(zoek, { zoek = it }, singleLine = true, placeholder = { Text(tr("Zoek in de vragen", "Search the questions")) },
                     modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp), shape = RoundedCornerShape(12.dp))
             }
-            val inhoud = p?.content?.let { html ->
+            val inhoud = p?.contentLokaal?.let { html ->
                 val q = zoek.trim().lowercase()
                 if (name != "hulp" || q.isEmpty()) html else {
                     val vragen = html.split("<h2").drop(1).filter { it.replace(Regex("<[^>]+>"), " ").lowercase().contains(q) }
@@ -214,7 +214,7 @@ fun ContentScreen(name: String, nav: Nav) {
                 }
             }
             when {
-                p?.content != null && inhoud != null -> SectionCard { p.version?.let { Text(tr("Laatst bijgewerkt: ", "Last updated: ") + it, color = Muted, fontSize = 12.sp) }; Html(inhoud) }
+                p?.contentLokaal != null && inhoud != null -> SectionCard { p.version?.let { Text(tr("Laatst bijgewerkt: ", "Last updated: ") + it, color = Muted, fontSize = 12.sp) }; Html(inhoud) }
                 !loaded -> Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 else -> EmptyState(tr("Niet beschikbaar", "Not available"), tr("De tekst kon niet worden geladen.", "The text could not be loaded."))
             }
@@ -338,7 +338,7 @@ fun Onboarding(onDone: () -> Unit) {
                     Schakelaar("AMBER Alert", tr("Kind vermist en in levensgevaar, heel Nederland", "Child missing and in danger, all of the Netherlands"), Settings.pushAmber) { Settings.pushAmber = it }
                     Schakelaar(tr("Vermist Kind Alert", "Missing Child Alert"), tr("Vermist kind in het werkgebied (alle plaatsen en buurtschappen)", "Missing child in the working area (all places and hamlets)"), Settings.pushVermistKind) { Settings.pushVermistKind = it }
                     Schakelaar(tr("VNOG-incidenten", "VNOG incidents"), tr("Grote incidenten met updates van de veiligheidsregio", "Major incidents with updates from the safety region"), Settings.pushVnog) { Settings.pushVnog = it }
-                    Schakelaar(tr("Liveblogs", "Live blogs"), tr("Aanvullingen van A-Alerts op een liveblog (tab Nieuws)", "Updates from A-Alerts in a live blog (News tab)"), Settings.pushNieuwsLiveblog) { Settings.pushNieuwsLiveblog = it }
+                    Schakelaar(tr("Liveblogs", "Live blogs"), tr("Aanvullingen van A-Alerts op een liveblog (tab Actueel)", "Updates from A-Alerts in a live blog (Latest tab)"), Settings.pushNieuwsLiveblog) { Settings.pushNieuwsLiveblog = it }
                     Text(tr("KNMI-weercodes", "KNMI weather codes"), color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth())
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         listOf("yellow", "orange", "red").forEach { c -> Chip(Waarschuwing.codeLabel(c), c in p.knmi) { save(p.copy(knmi = p.knmi.toggle(c))) } }

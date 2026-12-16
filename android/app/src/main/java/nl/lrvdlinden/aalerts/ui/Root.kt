@@ -40,7 +40,7 @@ import java.net.URLEncoder
 fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
 fun dec(s: String): String = URLDecoder.decode(s, "UTF-8")
 
-enum class Tab { PAGER, KAART, NIEUWS, STATISTIEKEN, INSTELLINGEN }
+enum class Tab { PAGER, KAART, ACTUEEL, STATISTIEKEN, INSTELLINGEN }
 
 /** Shared navigation for all screens. */
 class Nav(val nav: NavHostController) {
@@ -48,7 +48,7 @@ class Nav(val nav: NavHostController) {
     var kaartFocus by mutableStateOf<String?>(null)
     fun melding(guid: String) = nav.navigate("melding/${enc(guid)}")
     fun waarschuwing(id: String) = nav.navigate("waarschuwing/${enc(id)}")
-    fun nieuws(id: String) { tab = Tab.NIEUWS; nav.navigate("nieuws/${enc(id)}") }
+    fun nieuws(id: String) { tab = Tab.ACTUEEL; nav.navigate("nieuws/${enc(id)}") }
     fun open(route: String) = nav.navigate(route)
     /** Regional news opens the source's own article in the app (web view), everything else the A-Alerts article. */
     fun openNieuws(x: NieuwsItem) {
@@ -61,6 +61,12 @@ class Nav(val nav: NavHostController) {
     fun toonOpKaart(guid: String) { kaartFocus = guid; tab = Tab.KAART; nav.popBackStack("main", false) }
     /** Map tab, following a helicopter ("h:<id>"). */
     fun toonHeli(id: String) { kaartFocus = "h:$id"; tab = Tab.KAART; nav.popBackStack("main", false) }
+    /** Traffic from Actueel: the map tab with the traffic layer on and this item selected (the existing traffic card). */
+    var verkeerFocus by mutableStateOf<nl.lrvdlinden.aalerts.data.VerkeerItem?>(null)
+    fun toonVerkeer(v: nl.lrvdlinden.aalerts.data.VerkeerItem) {
+        if (KaartLaag.VERKEER.key !in Settings.kaartLagen) Settings.kaartLagen = Settings.kaartLagen + KaartLaag.VERKEER.key
+        verkeerFocus = v; kaartFocus = "v:${v.id}"; tab = Tab.KAART; nav.popBackStack("main", false)
+    }
 }
 
 @Composable
@@ -70,7 +76,7 @@ fun AAlertsRoot(activity: MainActivity) {
         val nav = remember { Nav(navController) }
         var onboarding by rememberSaveable { mutableStateOf(!Settings.onboardingDone) }
         LaunchedEffect(activity.startTab) {
-            when (activity.startTab) { "kaart" -> nav.tab = Tab.KAART; "statistieken" -> nav.tab = Tab.STATISTIEKEN; "instellingen" -> nav.tab = Tab.INSTELLINGEN; "pager" -> nav.tab = Tab.PAGER; "nieuws" -> nav.tab = Tab.NIEUWS }
+            when (activity.startTab) { "kaart" -> nav.tab = Tab.KAART; "statistieken" -> nav.tab = Tab.STATISTIEKEN; "instellingen" -> nav.tab = Tab.INSTELLINGEN; "pager" -> nav.tab = Tab.PAGER; "nieuws", "actueel" -> nav.tab = Tab.ACTUEEL }
             if (activity.startTab == "waarschuwingen") nav.open("waarschuwingen")
         }
 
@@ -184,7 +190,7 @@ private fun MainTabs(nav: Nav) {
                 val items = listOf(
                     Triple(Tab.PAGER, tr("Pager", "Pager"), Icons.AutoMirrored.Filled.ViewList),
                     Triple(Tab.KAART, tr("Kaart", "Map"), Icons.Outlined.Map),
-                    Triple(Tab.NIEUWS, tr("Nieuws", "News"), Icons.Outlined.Newspaper),
+                    Triple(Tab.ACTUEEL, tr("Actueel", "Latest"), Icons.Outlined.Bolt),
                     Triple(Tab.STATISTIEKEN, tr("Statistieken", "Statistics"), Icons.Outlined.BarChart),
                     Triple(Tab.INSTELLINGEN, tr("Instellingen", "Settings"), Icons.Outlined.Settings),
                 )
@@ -200,7 +206,7 @@ private fun MainTabs(nav: Nav) {
             when (nav.tab) {
                 Tab.PAGER -> PagerScreen(nav)
                 Tab.KAART -> MapScreen(nav)
-                Tab.NIEUWS -> NieuwsScreen(nav)
+                Tab.ACTUEEL -> ActueelScreen(nav)
                 Tab.STATISTIEKEN -> StatsScreen(nav)
                 Tab.INSTELLINGEN -> SettingsScreen(nav)
             }

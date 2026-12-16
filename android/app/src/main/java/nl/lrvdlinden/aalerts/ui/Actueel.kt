@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
@@ -32,6 +33,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -99,27 +102,99 @@ fun NieuwsLabel(x: NieuwsItem) {
     }
 }
 
+/** One card in the timeline under "Nu actief": a news item or traffic (same as iOS ActueelItem). */
+sealed class ActueelItem {
+    abstract val key: String
+    abstract val datum: Instant
+    abstract val soort: String
+    /** Newest first: a liveblog by its last message, an article by its time. */
+    data class N(val x: NieuwsItem) : ActueelItem() { override val key get() = "n:${x.id}"; override val datum: Instant get() = if (x.isLiveblog) x.laatste else x.atInstant; override val soort get() = "nieuws" }
+    /** Traffic by its start (without a start: at the bottom). */
+    data class V(val v: VerkeerItem) : ActueelItem() { override val key get() = "v:${v.id}"; override val datum: Instant get() = v.startAt ?: Instant.EPOCH; override val soort get() = "verkeer" }
+}
+
+/** Tab Actueel (2.1.1): the same rules as iOS (Shared/Actueel.swift). */
+object Actueel {
+    /** News stays 30 days (the server delivers that; older items are left out). */
+    const val NIEUWS_DAGEN = 30L
+
+    /**
+     * Active warnings for this user, newest first: the same filter as the pager and the Waarschuwingen list
+     * (warning filter, places, Mijn buurt, nationwide per device). AMBER Alert always, for everyone.
+     */
+    fun nuActief(items: List<Waarschuwing>): List<Waarschuwing> =
+        items.filter { it.isActief && (it.bron == "amber" || Settings.matchesList(it)) }.sortedByDescending { it.startAt }
+
+    /** Liveblogs, 112 Nieuws and police news (no separate weather articles: the KNMI warning is under "Nu actief"). */
+    fun nieuws(items: List<NieuwsItem>, nu: Instant = Instant.now()): List<NieuwsItem> {
+        val grens = nu.minusSeconds(NIEUWS_DAGEN * 86400)
+        return items.filter { n -> (n.isLiveblog || n.soort == "politie" || n.soort == "regionaal") && !(if (n.isLiveblog) n.laatste else n.atInstant).isBefore(grens) }
+    }
+
+    /**
+     * Accidents, closures, jams and breakdowns. No planned roadworks (also no closure for roadworks, nothing that
+     * starts later) and no speed cameras. Mijn buurt on: only what lies within the radius; otherwise the region the server gives.
+     */
+    fun verkeer(items: List<VerkeerItem>, nu: Instant = Instant.now()): List<VerkeerItem> = items.filter { v ->
+        v.soort != "werk" &&
+            !(v.soort == "afsluiting" && v.titel.lowercase().contains("werkzaamheden")) &&
+            v.startAt?.isAfter(nu.plusSeconds(60)) != true &&
+            binnenStraal(v)
+    }
+
+    /** Same rule as alerts (withinRadius): without Mijn buurt or without a centre everything passes. */
+    fun binnenStraal(v: VerkeerItem): Boolean {
+        if (!Settings.radiusEnabled) return true
+        val c = Settings.radiusCenter ?: return true
+        val km = Settings.radiusKm
+        if (Geo.distanceKm(c.first, c.second, v.lat, v.lon) <= km) return true
+        // A jam or closure along a stretch: any point of the stretch within the radius counts.
+        return v.route.any { (la, lo) -> Geo.distanceKm(c.first, c.second, la, lo) <= km }
+    }
+
+    /** The timeline under "Nu actief", newest first. */
+    fun tijdlijn(nieuws: List<NieuwsItem>, verkeer: List<VerkeerItem>): List<ActueelItem> =
+        (nieuws.map { ActueelItem.N(it) } + verkeer.map { ActueelItem.V(it) }).sortedByDescending { it.datum }
+}
+
+/**
+ * Tab Actueel (2.1.1, was Nieuws; same as iOS): what plays near you now, newest first. Pinned on top under "Nu actief"
+ * the active warnings, below the timeline with liveblogs, 112 Nieuws, police news (30 days) and traffic near you
+ * (accidents, closures, jams, breakdowns; the same /v1/verkeer data as the map layer).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NieuwsScreen(nav: Nav) {
+fun ActueelScreen(nav: Nav) {
     val scope = rememberCoroutineScope()
     var filter by remember { mutableStateOf<String?>(null) }
     var refreshing by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        NieuwsStore.load()
-        while (true) { delay(120_000); NieuwsStore.load(force = true) }
+    suspend fun laadAlles(force: Boolean) {
+        NieuwsStore.load(force)
+        Store.refreshVerkeerBuurt(force)
     }
-    val lijst = NieuwsStore.items.filter { it.hoortBij(filter) }
-    // A chosen category that became empty after a refresh: back to Alles.
-    LaunchedEffect(NieuwsStore.items) { if (filter != null && NieuwsStore.items.isNotEmpty() && NieuwsStore.items.none { it.hoortBij(filter) }) filter = null }
-    PullToRefreshBox(isRefreshing = refreshing, onRefresh = { scope.launch { refreshing = true; NieuwsStore.load(force = true); refreshing = false } }) {
-        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
-            item { Text(tr("Nieuws", "News"), fontSize = 30.sp, fontWeight = FontWeight.Bold) }
+    LaunchedEffect(Unit) {
+        laadAlles(false)
+        // Refresh while the tab is open (liveblogs move up with each new message).
+        while (true) { delay(120_000); laadAlles(true) }
+    }
+    val nuActief = Actueel.nuActief(Store.waarschuwingen)
+    val nieuws = Actueel.nieuws(NieuwsStore.items)
+    val verkeer = Actueel.verkeer(Store.verkeerBuurt?.items.orEmpty())
+    val tijdlijn = Actueel.tijdlijn(if (filter == null || filter == "nieuws") nieuws else emptyList(), if (filter == null || filter == "verkeer") verkeer else emptyList())
+    val toonActief = (filter == null || filter == "waarschuwingen") && nuActief.isNotEmpty()
+    val isLeeg = nuActief.isEmpty() && nieuws.isEmpty() && verkeer.isEmpty()
+    // The buttons with something in them ("Alles" is always there).
+    val beschikbaar = listOfNotNull("waarschuwingen".takeIf { nuActief.isNotEmpty() }, "nieuws".takeIf { nieuws.isNotEmpty() }, "verkeer".takeIf { verkeer.isNotEmpty() })
+    // The chosen button has nothing any more: back to Alles.
+    LaunchedEffect(beschikbaar) { if (filter != null && filter !in beschikbaar) filter = null }
+    PullToRefreshBox(isRefreshing = refreshing, onRefresh = { scope.launch { refreshing = true; Store.refresh(); laadAlles(true); refreshing = false } }) {
+        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize()) {
+            item { Text(tr("Actueel", "Latest"), fontSize = 30.sp, fontWeight = FontWeight.Bold) }
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // 2.1.1: only the categories that have something now ("Alles" always).
-                    val knoppen = listOf(null to tr("Alles", "All"), "liveblog" to tr("Liveblogs", "Live blogs"), "politie" to tr("Politie", "Police"), "regionaal" to tr("Regio", "Region"), "weer" to tr("Weer", "Weather"))
-                        .filter { (k, _) -> k == null || k == filter || NieuwsStore.items.any { it.hoortBij(k) } }
+                    val knoppen = listOf<Pair<String?, String>>(null to tr("Alles", "All")) + beschikbaar.map { k ->
+                        k to when (k) { "waarschuwingen" -> tr("Waarschuwingen", "Warnings"); "nieuws" -> tr("Nieuws", "News"); else -> tr("Verkeer", "Traffic") }
+                    }
                     items(knoppen) { (k, t) ->
                         FilterChip(selected = filter == k, onClick = { filter = k }, label = { Text(t) },
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = RED, selectedLabelColor = Color.White))
@@ -127,19 +202,91 @@ fun NieuwsScreen(nav: Nav) {
                 }
             }
             when {
-                NieuwsStore.loading && NieuwsStore.items.isEmpty() -> item { Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
-                NieuwsStore.fout != null && NieuwsStore.items.isEmpty() -> item { EmptyState(tr("Nieuws laden mislukt", "Could not load the news"), NieuwsStore.fout ?: "") }
-                lijst.isEmpty() -> item { EmptyState(tr("Geen nieuws", "No news"), tr("Er is nu geen nieuws in deze categorie.", "There is no news in this category right now.")) }
-                else -> itemsIndexed(lijst, key = { _, x -> x.id }) { i, x ->
-                    val open = { nav.openNieuws(x) }
-                    if (i == 0) NieuwsHero(x, open) else NieuwsRij(x, open)
+                NieuwsStore.loading && NieuwsStore.items.isEmpty() && nuActief.isEmpty() && Store.verkeerBuurt == null ->
+                    item { Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+                isLeeg -> item {
+                    Column(Modifier.fillMaxWidth().padding(top = 48.dp, bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(Icons.Outlined.VerifiedUser, null, tint = Muted, modifier = Modifier.size(44.dp))
+                        Text(tr("Op dit moment speelt er niets in je buurt.", "Nothing is going on near you right now."), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    }
+                }
+                else -> {
+                    if (toonActief) {
+                        item(key = "kop-actief") { ActueelKop(tr("Nu actief", "Active now")) }
+                        items(nuActief, key = { "w:${it.id}" }) { w -> ActueelWaarschuwingKaart(w) { nav.waarschuwing(w.id) } }
+                    }
+                    if (tijdlijn.isNotEmpty()) {
+                        if (toonActief) item(key = "kop-tijdlijn") { ActueelKop(tr("Tijdlijn", "Timeline"), Modifier.padding(top = 6.dp)) }
+                        items(tijdlijn, key = { it.key }) { item ->
+                            when (item) {
+                                is ActueelItem.N -> ActueelNieuwsKaart(item.x) { nav.openNieuws(item.x) }
+                                is ActueelItem.V -> ActueelVerkeerKaart(item.v) { nav.toonVerkeer(item.v) }
+                            }
+                        }
+                    }
                 }
             }
             item {
-                Text(tr("Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws, met hun eigen foto's.", "Police news: source politie.nl, images are stock photos. Regional news: 112 Nieuws, with their own photos."),
-                    color = Muted, fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                Text(tr("Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws, met hun eigen foto's. Verkeer: NDW.",
+                    "Police news: source politie.nl, images are stock photos. Regional news: 112 Nieuws, with their own photos. Traffic: NDW."),
+                    color = Muted, fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun ActueelKop(tekst: String, modifier: Modifier = Modifier) {
+    Text(tekst, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = modifier.semantics { heading() })
+}
+
+/** The shape of every card in Actueel: kind icon, title, a line with source or place, and the time (as iOS ActueelKaartVorm). */
+@Composable
+fun ActueelKaartVorm(label: String, labelKleur: Color, titel: String, regel: String?, tijd: String, live: Boolean = false, onClick: () -> Unit, icoon: @Composable () -> Unit) {
+    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick)) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
+            Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { icoon() }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, color = labelKleur, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (live) { Spacer(Modifier.width(6.dp)); Box(Modifier.size(7.dp).background(Color.Red, CircleShape)) }
+                    Spacer(Modifier.weight(1f).widthIn(min = 4.dp))
+                    Text(tijd, color = Muted, fontSize = 12.sp, maxLines = 1)
+                }
+                Text(titel, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 19.sp)
+                if (!regel.isNullOrEmpty()) Text(regel, color = Muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+fun ActueelWaarschuwingKaart(w: Waarschuwing, onClick: () -> Unit) {
+    ActueelKaartVorm(label = w.kop.uppercase(), labelKleur = if (w.bron == "nlalert") Color(0xFFFF9500) else w.color, titel = w.titel,
+        regel = listOfNotNull(w.plaats, w.statusLabel).joinToString(" · "), tijd = nieuwsWanneer(w.startAt), live = true, onClick = onClick) {
+        WaarschuwingIcon(w, 40.dp)
+    }
+}
+
+@Composable
+fun ActueelNieuwsKaart(x: NieuwsItem, onClick: () -> Unit) {
+    val regel = if (x.isLiveblog) listOfNotNull(tr("${x.aantal ?: 0} berichten", "${x.aantal ?: 0} messages"), x.plaats, if (x.isAfgerond) tr("afgerond", "ended") else null).joinToString(" · ")
+        else listOfNotNull(x.plaats, x.ookBij).joinToString(" · ")
+    ActueelKaartVorm(label = (if (x.isLiveblog) tr("Liveblog", "Live blog") + " · " + x.bronNaam else x.bronNaam).uppercase(),
+        labelKleur = if (x.bron == "vermistkind") MaterialTheme.colorScheme.primary else x.kleur, titel = x.titel, regel = regel,
+        tijd = nieuwsWanneer(if (x.isLiveblog) x.laatste else x.atInstant), live = x.isLive, onClick = onClick) {
+        Image(painterResource(x.icon), null, Modifier.size(40.dp))
+    }
+}
+
+@Composable
+fun ActueelVerkeerKaart(v: VerkeerItem, onClick: () -> Unit) {
+    ActueelKaartVorm(label = (tr("Verkeer", "Traffic") + " · " + v.soortLabel).uppercase(), labelKleur = v.kleur, titel = v.titelLokaal,
+        regel = listOfNotNull(v.kop ?: v.weg, v.plaats, v.fileTekst).filter { it.isNotEmpty() }.joinToString(" · "),
+        tijd = v.startAt?.let { nieuwsWanneer(it) } ?: "", onClick = onClick) {
+        Image(painterResource(v.icon), null, Modifier.size(30.dp, if (v.isMarker) 37.dp else 30.dp))
     }
 }
 

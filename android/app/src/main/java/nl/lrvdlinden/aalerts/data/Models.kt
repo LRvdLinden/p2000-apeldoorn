@@ -560,7 +560,16 @@ data class AlertWeather(
 )
 
 @Serializable
-data class ContentPage(val title: String? = null, val content: String? = null, val version: String? = null)
+data class ContentPage(
+    val title: String? = null, val content: String? = null, val version: String? = null,
+    /** Help in English (2.1.1): extra fields in the same object; missing or empty = Dutch only. */
+    @SerialName("title_en") val titleEn: String? = null, @SerialName("content_en") val contentEn: String? = null,
+) {
+    /** The English text when the app runs in English and there is one, otherwise Dutch. */
+    val heeftEngels: Boolean get() = !contentEn.isNullOrBlank()
+    val titleLokaal: String? get() = if (!isDutch && heeftEngels) titleEn?.takeIf { it.isNotBlank() } ?: title else title
+    val contentLokaal: String? get() = if (!isDutch && heeftEngels) contentEn else content
+}
 
 @Serializable
 data class ChangelogEntry(
