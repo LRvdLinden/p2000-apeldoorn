@@ -197,15 +197,31 @@ data class WegBeeld(
     /** "20:01" */
     val tijd: String get() = bijgewerkt?.let { runCatching { nl.lrvdlinden.aalerts.Fmt.time(Instant.parse(it)) }.getOrNull() } ?: ""
 
-    /** Every matrix sign at the nearest post of the same road and side (within 350 m); the rest stands on its own. */
+    /**
+     * Every matrix portal under the post of the same road and carriageway it belongs to: the nearest hectometre (within
+     * 0,3 km; by place when a portal has no hectometre), each post at most one portal, the closest pairs first. A portal
+     * without a post nearby stands on its own. Every portal keeps all its lanes as the source sends them.
+     */
     fun koppel(): Pair<Map<Int, WegMatrix>, List<WegMatrix>> {
         val bij = mutableMapOf<Int, WegMatrix>()
-        val los = mutableListOf<WegMatrix>()
-        matrix.filter { it.zichtbaar }.forEach { m ->
-            val i = palen.indices.filter { palen[it].isLinks == m.isLinks && (m.weg.isBlank() || palen[it].weg.equals(m.weg, true)) && it !in bij }
-                .minByOrNull { Geo.distanceKm(palen[it].lat, palen[it].lon, m.lat, m.lon) }
-            if (i != null && Geo.distanceKm(palen[i].lat, palen[i].lon, m.lat, m.lon) < 0.35) bij[i] = m else los += m
+        val gebruikt = mutableSetOf<String>()
+        val portalen = matrix.filter { it.zichtbaar }
+        fun afstand(i: Int, m: WegMatrix): Double {
+            val p = palen[i]
+            val km = if (m.km > 0 && p.km > 0) kotlin.math.abs(p.km - m.km) else Double.MAX_VALUE
+            val plek = Geo.distanceKm(p.lat, p.lon, m.lat, m.lon)
+            return if (km != Double.MAX_VALUE && plek < 1.0) km else plek
         }
+        val paren = portalen.flatMapIndexed { mi, m ->
+            palen.indices.filter { palen[it].isLinks == m.isLinks && (m.weg.isBlank() || palen[it].weg.equals(m.weg, true)) }
+                .map { Triple(it, mi, afstand(it, m)) }.filter { it.third < 0.3 }
+        }.sortedBy { it.third }
+        for ((pi, mi, _) in paren) {
+            val m = portalen[mi]; val sleutel = "$mi"
+            if (pi in bij || sleutel in gebruikt) continue
+            bij[pi] = m; gebruikt += sleutel
+        }
+        val los = portalen.filterIndexed { mi, _ -> "$mi" !in gebruikt }
         return bij to los
     }
 

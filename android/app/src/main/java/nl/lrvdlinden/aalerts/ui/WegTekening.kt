@@ -150,6 +150,42 @@ fun paalBitmap(p: WegPaal?, m: WegMatrix?, links: Boolean, d: Float): Bitmap {
     return b
 }
 
+/**
+ * 2.1.1 Snelwegbeeld (approved proposal): the hectometre sign upright and readable (red road number and Li/Re on top,
+ * the kilometre below) and the matrix sign of the same carriageway directly under it, with exactly the lanes of the
+ * portal (lane 1 on the left). Not turned with the road; the map places it beside the road.
+ */
+fun bordBitmap(p: WegPaal?, m: WegMatrix?, d: Float): Bitmap {
+    val key = "bord-${p?.weg}-${p?.km}-${p?.zijde}-${m?.rijstroken?.sortedBy { it.nr }?.joinToString { "${it.nr}${it.beeld}${it.waarde}${it.rood}${it.pijl}" }}-$d"
+    wegCache[key]?.let { return it }
+    val hw = if (p != null) 58f * d else 0f; val hh = if (p != null) 40f * d else 0f
+    val (mw, mh) = m?.let { matrixMaat(it.rijstroken.size, d) } ?: (0f to 0f)
+    val gap = if (p != null && m != null) 3f * d else 0f
+    val w = maxOf(hw, mw, 1f); val h = hh + gap + mh
+    val b = Bitmap.createBitmap(w.toInt().coerceAtLeast(1), h.toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+    val c = Canvas(b)
+    if (p != null) {
+        val x = (w - hw) / 2f
+        // White outline (also readable on a dark or aerial map), green sign, thin white inner border.
+        c.drawRoundRect(RectF(x, 0f, x + hw, hh), 6f * d, 6f * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
+        c.drawRoundRect(RectF(x + 1.5f * d, 1.5f * d, x + hw - 1.5f * d, hh - 1.5f * d), 5f * d, 5f * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1F6E3B.toInt() })
+        val rood = RectF(x + 5f * d, 5f * d, x + 27f * d, 15.5f * d)
+        c.drawRoundRect(rood, 2.5f * d, 2.5f * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFC8102E.toInt() })
+        fun tekst(t: String, cx: Float, base: Float, grootte: Float, max: Float) {
+            val pt = tekstPaint(0xFFFFFFFF.toInt(), grootte)
+            if (pt.measureText(t) > max) pt.textSize *= max / pt.measureText(t)
+            c.drawText(t, cx, base, pt)
+        }
+        tekst(p.weg, rood.centerX(), rood.bottom - 2.6f * d, 8.5f * d, rood.width() - 3f * d)
+        tekst(if (p.isLinks) "Li" else "Re", x + hw - 14f * d, 14f * d, 8.5f * d, 20f * d)
+        tekst(p.kmTekst, x + hw / 2f, hh - 7f * d, 16f * d, hw - 10f * d)
+    }
+    if (m != null) c.matrixBord((w - mw) / 2f, hh + gap, d, m)
+    if (wegCache.size > 300) wegCache.clear()
+    wegCache[key] = b
+    return b
+}
+
 private val dripPlaatjes = java.util.concurrent.ConcurrentHashMap<String, Bitmap>()
 /** The loaded picture of a text sign without lines (null when it has lines, none, or is not loaded yet). */
 fun dripPlaatje(t: WegTekstbord): Bitmap? = if (t.regels.isEmpty()) t.afbeelding?.let { dripPlaatjes[it] } else null
