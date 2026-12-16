@@ -142,7 +142,9 @@ struct NieuwsView: View {
     private func openBerichtUitRouter() async {
         guard let id = router.berichtOpen else { return }
         router.berichtOpen = nil
-        if let b = officieel.items.first(where: { $0.id == id }) ?? (await P2000API.shared.officieelBericht(id: id)) {
+        var gevonden = officieel.items.first(where: { $0.id == id })
+        if gevonden == nil { gevonden = await P2000API.shared.officieelBericht(id: id) }
+        if let b = gevonden {
             pad = []
             pushBericht = b
         }

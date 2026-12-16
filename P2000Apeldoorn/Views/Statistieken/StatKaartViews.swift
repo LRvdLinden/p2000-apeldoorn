@@ -265,7 +265,7 @@ struct LocatieDetail: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.naam).font(AppFont.body(16, .semibold))
                 if let t = item.type { Text(t).font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
-                let adres = [item.adres, [item.postcode, item.plaats].compactMap { $0 }.joined(separator: " ")].filter { !$0.isEmpty }.joined(separator: ", ")
+                let adres = [item.adres ?? "", [item.postcode, item.plaats].compactMap { $0 }.joined(separator: " ")].filter { !$0.isEmpty }.joined(separator: ", ")
                 if !adres.isEmpty { Text(adres).font(.callout) }
                 let gebied = [item.gemeente.map { Lf("Gemeente %@", $0) }, item.veiligheidsregio].compactMap { $0 }.joined(separator: " · ")
                 if !gebied.isEmpty { Text(gebied).font(.caption).foregroundStyle(.secondary) }

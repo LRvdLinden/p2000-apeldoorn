@@ -1302,7 +1302,8 @@ final class OfficieleBerichtenStore {
         async let nieuws = haal("v1/police/news", gebied)
         async let vermist = haal("v1/police/missing-persons", gebied)
         async let gezocht = haal("v1/police/wanted", gebied)
-        async let regio = haal("v1/safety-regions/incidents", vr)
+        let vrQuery = vr
+        async let regio = haal("v1/safety-regions/incidents", vrQuery)
         var alles = await nieuws + vermist + gezocht + regio
         if gekozen.count > 1 {
             let codes = Set(gekozen.map { String(format: "VR%02d", $0) })

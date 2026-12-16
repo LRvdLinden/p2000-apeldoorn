@@ -58,7 +58,7 @@ struct BerichtLabel: View {
             Image(bericht.icoon).resizable().scaledToFit().frame(width: 16, height: 16)
             Text(bericht.label.uppercased()).font(AppFont.body(11, .bold)).lineLimit(1)
             if bericht.isOpgelost {
-                Text(L("Opgelost").uppercased()).font(AppFont.body(10, .heavy)).foregroundStyle(.green)
+                Text(L("Opgelost").uppercased()).font(AppFont.body(10, .bold)).foregroundStyle(.green)
             }
         }
         .foregroundStyle(Color.black)
