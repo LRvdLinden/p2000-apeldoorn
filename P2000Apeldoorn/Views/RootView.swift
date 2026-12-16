@@ -183,7 +183,7 @@ struct MainTabs: View {
             Tab(L("Pager"), image: "tab_pager", value: Router.Destination.pager) {
                 PagerView()
             }
-            Tab(L("Kaart"), systemImage: "map", value: Router.Destination.kaart) {
+            Tab(L("Kaart"), image: "tab_kaart", value: Router.Destination.kaart) {
                 MapScreen()
             }
             Tab(L("Actueel"), image: "tab_actueel", value: Router.Destination.nieuws) {
