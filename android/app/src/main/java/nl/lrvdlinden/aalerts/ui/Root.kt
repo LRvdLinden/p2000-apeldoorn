@@ -197,7 +197,7 @@ private fun MainTabs(nav: Nav) {
                     Triple(Tab.INSTELLINGEN, tr("Instellingen", "Settings"), painterResource(R.drawable.tab_instellingen)),
                 )
                 items.forEach { (t, label, icon) ->
-                    NavigationBarItem(selected = nav.tab == t, onClick = { nav.tab = t }, icon = { Icon(icon, null) }, label = { Text(label, fontSize = 11.sp) },
+                    NavigationBarItem(selected = nav.tab == t, onClick = { nav.tab = t }, icon = { Icon(icon, label, Modifier.size(28.dp)) }, label = null, alwaysShowLabel = false,
                         colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.primary, selectedTextColor = MaterialTheme.colorScheme.primary,
                             indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)))
                 }

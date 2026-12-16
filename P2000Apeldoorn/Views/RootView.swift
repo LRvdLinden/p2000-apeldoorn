@@ -180,23 +180,36 @@ struct MainTabs: View {
     var body: some View {
         @Bindable var router = router
         TabView(selection: $router.tab) {
-            Tab(L("Pager"), image: "tab_pager", value: Router.Destination.pager) {
+            Tab(value: Router.Destination.pager) {
                 PagerView()
-            }
-            Tab(L("Kaart"), image: "tab_kaart", value: Router.Destination.kaart) {
+            } label: { tabLabel(L("Pager"), "tab_pager") }
+            Tab(value: Router.Destination.kaart) {
                 MapScreen()
-            }
-            Tab(L("Actueel"), image: "tab_actueel", value: Router.Destination.nieuws) {
+            } label: { tabLabel(L("Kaart"), "tab_kaart") }
+            Tab(value: Router.Destination.nieuws) {
                 NieuwsView()
-            }
-            Tab(L("Statistieken"), image: "tab_statistieken", value: Router.Destination.statistieken) {
+            } label: { tabLabel(L("Actueel"), "tab_actueel") }
+            Tab(value: Router.Destination.statistieken) {
                 StatsView()
-            }
-            Tab(L("Instellingen"), image: "tab_instellingen", value: Router.Destination.instellingen) {
+            } label: { tabLabel(L("Statistieken"), "tab_statistieken") }
+            Tab(value: Router.Destination.instellingen) {
                 NavigationStack { SettingsView() }
-            }
+            } label: { tabLabel(L("Instellingen"), "tab_instellingen") }
         }
         .tabViewStyle(.sidebarAdaptable)
+    }
+
+    /// iPhone: alleen het icoon in de menubalk (geen tekst eronder); iPad en Mac houden de naam voor de zijbalk.
+    @ViewBuilder private func tabLabel(_ title: String, _ image: String) -> some View {
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            Image(image).accessibilityLabel(title)
+        } else {
+            Label(title, image: image)
+        }
+        #else
+        Label(title, image: image)
+        #endif
     }
 }
 
