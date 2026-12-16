@@ -15,7 +15,9 @@ struct KaartLagenView: View {
         NavigationStack {
             Form {
                 Section(L("Meldingen en alerts")) {
-                    rij(.p2000) { EenLaagView(laag: .p2000, uitleg: L("Meldingen van brandweer, ambulance, politie en de traumahelikopter, met je filters.")) }
+                    rij(titel: KaartLaag.p2000.titel, sub: nil, tegel: TegelAfbeelding(naam: "tegel_p2000"), waarde: aanUit(.p2000)) {
+                        EenLaagView(laag: .p2000, uitleg: L("Meldingen van brandweer, ambulance, politie en de traumahelikopter, met je filters."))
+                    }
                     rij(titel: L("Waarschuwingen"), sub: "NL-Alert · Burgernet · AMBER · VNOG", tegel: LaagTegel(kleur: KaartLaag.nlalert.tegelKleur, symbool: "exclamationmark.triangle.fill"),
                         waarde: telling(KaartLaag.waarschuwingen)) { WaarschuwingenLagenView() }
                 }
@@ -28,7 +30,9 @@ struct KaartLagenView: View {
                     }
                 }
                 Section(L("Grenzen en informatie")) {
-                    rij(.regios) { VeiligheidsregiosLaagView() }
+                    rij(titel: KaartLaag.regios.titel, sub: nil, tegel: TegelAfbeelding(naam: "tegel_veiligheidsregios"), waarde: aanUit(.regios)) {
+                        VeiligheidsregiosLaagView()
+                    }
                     rij(.werkgebied) { EenLaagView(laag: .werkgebied, uitleg: L("De grens van de gemeente Apeldoorn en Teuge, het werkgebied van A-Alerts.")) }
                     rij(titel: L("Posten"), sub: L("Brandweer · ambulance · politie · KNRM"), tegel: LaagTegel(kleur: KaartLaag.kazernes.tegelKleur, symbool: "house.fill"),
                         waarde: telling(KaartLaag.posten)) { PostenLaagView() }
@@ -74,7 +78,7 @@ struct KaartLagenView: View {
     }
 
     private func rij<Doel: View>(_ l: KaartLaag, @ViewBuilder doel: @escaping () -> Doel) -> some View {
-        rij(titel: l.titel, sub: nil, tegel: LaagTegel(kleur: l.tegelKleur, symbool: l.systemImage), waarde: aanUit(l), doel: doel)
+        rij(titel: l.titel, sub: nil, tegel: LaagTegelVoor(laag: l), waarde: aanUit(l), doel: doel)
     }
 
     private func rij<Tegel: View, Doel: View>(titel: String, sub: String?, tegel: Tegel, waarde: String, @ViewBuilder doel: @escaping () -> Doel) -> some View {
@@ -109,13 +113,23 @@ struct LaagTegel: View {
     }
 }
 
-/// Luchtvaart: the Lifeliner drawing on a light tile.
-private struct LuchtTegel: View {
+/// Luchtvaart: the Lifeliner drawing on a light tile (#eef3f8).
+struct LuchtTegel: View {
+    var size: CGFloat = 30
     var body: some View {
-        Image("heli_lifeliner").resizable().scaledToFit().padding(2)
-            .frame(width: 30, height: 30)
-            .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        Image("heli_lifeliner_ec135").resizable().scaledToFit().padding(size * 0.08)
+            .frame(width: size, height: size)
+            .background(Color(hex: 0xEEF3F8), in: RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
             .accessibilityHidden(true)
+    }
+}
+
+/// A ready-made tile from the asset catalog (P2000 shield, safety regions).
+struct TegelAfbeelding: View {
+    let naam: String
+    var size: CGFloat = 30
+    var body: some View {
+        Image(naam).resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
     }
 }
 
@@ -129,7 +143,7 @@ struct EenLaagView: View {
         Form {
             Section {
                 Toggle(isOn: Binding(get: { settings.laag(laag) }, set: { settings.setLaag(laag, $0) })) {
-                    Label { Text(laag.titel) } icon: { LaagTegel(kleur: laag.tegelKleur, symbool: laag.systemImage, size: 28) }
+                    Label { Text(laag.titel) } icon: { LaagTegelVoor(laag: laag, size: 28) }
                 }
             } footer: {
                 Text(uitleg)
@@ -798,6 +812,20 @@ struct KaartOptiesVel: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button(L("Klaar")) { dismiss() } }
             }
+        }
+    }
+}
+
+/// The tile of a layer: the own artwork where there is one (P2000, safety regions, aviation), else a coloured SF Symbol tile.
+struct LaagTegelVoor: View {
+    let laag: KaartLaag
+    var size: CGFloat = 30
+    var body: some View {
+        switch laag {
+        case .p2000: TegelAfbeelding(naam: "tegel_p2000", size: size)
+        case .regios, .regio: TegelAfbeelding(naam: "tegel_veiligheidsregios", size: size)
+        case .helikopters: LuchtTegel(size: size)
+        default: LaagTegel(kleur: laag.tegelKleur, symbool: laag.systemImage, size: size)
         }
     }
 }

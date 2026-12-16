@@ -13,7 +13,8 @@ struct TVNieuwsView: View {
     private var zichtbaar: [ActueelRegel] {
         if alleenVerkeer { return ActueelRegel.lijst(nieuws: [], verkeer: verkeer) }
         if filter != nil { return store.items.filter { $0.hoortBij(filter) }.map(ActueelRegel.nieuws) }
-        return ActueelRegel.lijst(nieuws: store.items, verkeer: verkeer)
+        // "Alles": only news and liveblogs, as before; traffic only under the button Verkeer.
+        return store.items.map(ActueelRegel.nieuws)
     }
     private let kolommen = [GridItem(.adaptive(minimum: 540), spacing: 48)]
 
@@ -92,10 +93,7 @@ struct TVVerkeerKaart: View {
     var body: some View {
         Color.clear
             .frame(maxWidth: .infinity).frame(height: 320)
-            .overlay {
-                LinearGradient(colors: [item.soort.kleur, item.soort.kleur.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    .overlay { VerkeerIcon(soort: item.soort, size: 90).offset(y: -50) }
-            }
+            .overlay { VerkeerBeeld(item: item, iconGrootte: 90, iconOffset: -50) }
             .overlay { LinearGradient(colors: [.clear, .black.opacity(0.88)], startPoint: .center, endPoint: .bottom) }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 10) {

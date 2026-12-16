@@ -18,7 +18,8 @@ struct NieuwsView: View {
     private var zichtbaar: [ActueelRegel] {
         if alleenVerkeer { return ActueelRegel.lijst(nieuws: [], verkeer: verkeer) }
         if filter != nil { return store.items.filter { $0.hoortBij(filter) }.map(ActueelRegel.nieuws) }
-        return ActueelRegel.lijst(nieuws: store.items, verkeer: verkeer)
+        // "Alles": only news and liveblogs, as before; traffic only under the button Verkeer.
+        return store.items.map(ActueelRegel.nieuws)
     }
 
     var body: some View {
@@ -227,15 +228,12 @@ struct NieuwsRij: View {
     }
 }
 
-/// Traffic has no photo: a block in the colour of its kind with the map icon, in the 16:9 place of the photo.
+/// Traffic in Actueel: the banner of its kind (VerkeerBeeld), or a block in its colour with the map icon.
 struct VerkeerAfbeelding: View {
     let item: VerkeerItem
     var iconGrootte: CGFloat = 34
-    var body: some View {
-        LinearGradient(colors: [item.soort.kleur, item.soort.kleur.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing)
-            .overlay { VerkeerIcon(soort: item.soort, size: iconGrootte) }
-            .accessibilityHidden(true)
-    }
+    var iconOffset: CGFloat = 0
+    var body: some View { VerkeerBeeld(item: item, iconGrootte: iconGrootte, iconOffset: iconOffset) }
 }
 
 /// Small pill on the block: "Verkeer · Ongeval".
@@ -264,7 +262,7 @@ struct VerkeerHeroCard: View {
     var body: some View {
         Color.clear
             .frame(maxWidth: .infinity).frame(height: hoogte)
-            .overlay { VerkeerAfbeelding(item: item, iconGrootte: 64).offset(y: -30) }
+            .overlay { VerkeerAfbeelding(item: item, iconGrootte: 64, iconOffset: -30) }
             .overlay { LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .center, endPoint: .bottom) }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -288,6 +286,7 @@ struct VerkeerRij: View {
         HStack(spacing: 12) {
             Color.clear.frame(width: 128, height: 72)
                 .overlay { VerkeerAfbeelding(item: item) }
+                .clipped()
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: "\(L("Verkeer")) · \(item.soort.label)").font(AppFont.body(11, .bold)).foregroundStyle(item.soort.kleur).lineLimit(1)

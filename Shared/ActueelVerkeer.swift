@@ -1,4 +1,10 @@
 import Foundation
+import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 /// Tab Actueel (2.1.1, was Nieuws): the news list as before, with traffic near you between the articles.
 /// One row of the list: an article or a traffic item.
@@ -62,5 +68,41 @@ extension VerkeerStore {
     func laadBuurt() async -> [VerkeerItem]? {
         guard let r = try? await P2000API.shared.getJSON("/v1/verkeer", query: Landelijk.query(.verkeer), as: VerkeerResponse.self) else { return nil }
         return r.items
+    }
+}
+
+extension VerkeerItem.Soort {
+    /// The banner of this kind in Actueel ("banner_verkeer_ongeval" …), else the general traffic banner, else nil
+    /// (then the coloured block with the icon). The files can be replaced without code changes.
+    var banner: String? {
+        for naam in ["banner_verkeer_\(rawValue)", "banner_verkeer_verkeer"] where Self.bestaat(naam) { return naam }
+        return nil
+    }
+    private static func bestaat(_ naam: String) -> Bool {
+        #if canImport(UIKit)
+        return UIImage(named: naam) != nil
+        #elseif canImport(AppKit)
+        return NSImage(named: naam) != nil
+        #else
+        return false
+        #endif
+    }
+}
+
+/// Traffic image in Actueel: the banner of its kind, or the coloured block with the round icon.
+struct VerkeerBeeld: View {
+    let item: VerkeerItem
+    var iconGrootte: CGFloat = 34
+    var iconOffset: CGFloat = 0
+    var body: some View {
+        Group {
+            if let b = item.soort.banner {
+                Image(b).resizable().scaledToFill()
+            } else {
+                LinearGradient(colors: [item.soort.kleur, item.soort.kleur.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .overlay { VerkeerIcon(soort: item.soort, size: iconGrootte).offset(y: iconOffset) }
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
