@@ -187,12 +187,13 @@ private fun MainTabs(nav: Nav) {
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                // 2.1.1: Material Symbols (Apache 2.0) closest to the new iOS icons, and the new pager icon.
                 val items = listOf(
-                    Triple(Tab.PAGER, tr("Pager", "Pager"), Icons.AutoMirrored.Filled.ViewList),
-                    Triple(Tab.KAART, tr("Kaart", "Map"), Icons.Outlined.Map),
-                    Triple(Tab.ACTUEEL, tr("Actueel", "Latest"), Icons.Outlined.Bolt),
-                    Triple(Tab.STATISTIEKEN, tr("Statistieken", "Statistics"), Icons.Outlined.BarChart),
-                    Triple(Tab.INSTELLINGEN, tr("Instellingen", "Settings"), Icons.Outlined.Settings),
+                    Triple(Tab.PAGER, tr("Pager", "Pager"), painterResource(R.drawable.tab_pager)),
+                    Triple(Tab.KAART, tr("Kaart", "Map"), painterResource(R.drawable.tab_kaart)),
+                    Triple(Tab.ACTUEEL, tr("Actueel", "Latest"), painterResource(R.drawable.tab_actueel)),
+                    Triple(Tab.STATISTIEKEN, tr("Statistieken", "Statistics"), painterResource(R.drawable.tab_statistieken)),
+                    Triple(Tab.INSTELLINGEN, tr("Instellingen", "Settings"), painterResource(R.drawable.tab_instellingen)),
                 )
                 items.forEach { (t, label, icon) ->
                     NavigationBarItem(selected = nav.tab == t, onClick = { nav.tab = t }, icon = { Icon(icon, null) }, label = { Text(label, fontSize = 11.sp) },
