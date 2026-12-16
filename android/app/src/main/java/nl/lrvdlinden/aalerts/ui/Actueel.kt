@@ -171,7 +171,7 @@ fun ActueelScreen(nav: Nav) {
                 else -> itemsIndexed(lijst, key = { _, r -> r.key }) { i, r ->
                     when (r) {
                         is ActueelRij.N -> { val open = { nav.openNieuws(r.x) }; if (i == 0) NieuwsHero(r.x, open) else NieuwsRij(r.x, open) }
-                        is ActueelRij.V -> VerkeerRij(r.v) { nav.toonVerkeer(r.v) }
+                        is ActueelRij.V -> { val open = { nav.toonVerkeer(r.v) }; if (i == 0) VerkeerHero(r.v, open) else VerkeerRij(r.v, open) }
                     }
                 }
             }
@@ -195,10 +195,29 @@ fun VerkeerRij(v: VerkeerItem, onClick: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(tr("Verkeer", "Traffic") + " · " + v.soortLabel, color = v.kleur, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(v.titelLokaal, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 19.sp)
-                val wat = listOfNotNull(v.kop ?: v.weg, v.plaats, v.fileTekst).filter { it.isNotEmpty() }.joinToString(" · ")
-                if (wat.isNotEmpty()) Text(wat, color = Muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 17.sp)
-                Text(listOfNotNull(v.startAt?.let { nieuwsWanneer(it) }, v.hinderTekst).joinToString(" · "), color = Muted, fontSize = 12.sp)
+                Text(verkeerMeta(v), color = Muted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
+        }
+    }
+}
+
+/** "A1 richting Amersfoort · Apeldoorn · 3 km · 12:04" (same as iOS VerkeerMeta). */
+fun verkeerMeta(v: VerkeerItem): String =
+    listOfNotNull(v.kop ?: v.weg, v.plaats, v.fileTekst, v.startAt?.let { nieuwsWanneer(it) }).filter { it.isNotEmpty() }.joinToString(" · ")
+
+/** Traffic as the first, large card (as NieuwsHero): its colour with the kind icon, label, title and line. */
+@Composable
+fun VerkeerHero(v: VerkeerItem, onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(22.dp)).clickable(onClick = onClick)
+        .background(Brush.linearGradient(listOf(v.kleur, v.kleur.copy(alpha = 0.6f))))) {
+        Image(painterResource(v.icon), null, Modifier.align(Alignment.Center).offset(y = (-30).dp).size(64.dp, if (v.isMarker) 80.dp else 64.dp))
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
+        Column(Modifier.align(Alignment.BottomStart).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.background(Color.White, RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text((tr("Verkeer", "Traffic") + " · " + v.soortLabel).uppercase(), color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+            Text(v.titelLokaal, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 24.sp)
+            Text(verkeerMeta(v), color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp, maxLines = 2)
         }
     }
 }
@@ -207,8 +226,8 @@ fun VerkeerRij(v: VerkeerItem, onClick: () -> Unit) {
 @Composable
 private fun BoxScope.FotoCredit(x: NieuwsItem) {
     val c = x.actueelFotoCredit ?: return
-    Text(tr("Foto: ", "Photo: ") + c, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.align(Alignment.BottomEnd).padding(5.dp).background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(50)).padding(horizontal = 6.dp, vertical = 2.dp))
+    Text(tr("Foto: ", "Photo: ") + c, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(50)).padding(horizontal = 6.dp, vertical = 2.dp))
 }
 
 @Composable
@@ -216,7 +235,7 @@ fun NieuwsHero(x: NieuwsItem, onClick: () -> Unit) {
     Box(Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(22.dp)).clickable(onClick = onClick)) {
         NetImage(x.actueelFoto, x.kleur, Modifier.matchParentSize())
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
-        if (x.actueelFotoCredit != null) Box(Modifier.matchParentSize().padding(top = 4.dp)) { Box(Modifier.align(Alignment.TopEnd)) { FotoCredit(x) } }
+        FotoCredit(x)
         Column(Modifier.align(Alignment.BottomStart).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             NieuwsLabel(x)
             Text(x.titel, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 24.sp)
@@ -231,7 +250,6 @@ fun NieuwsRij(x: NieuwsItem, onClick: () -> Unit) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(128.dp, 72.dp).clip(RoundedCornerShape(12.dp))) {
                 NetImage(x.actueelFoto, x.kleur, Modifier.matchParentSize())
-                FotoCredit(x)
             }
             Spacer(Modifier.width(12.dp))
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -240,6 +258,7 @@ fun NieuwsRij(x: NieuwsItem, onClick: () -> Unit) {
                 if ((x.soort == "regionaal" || x.soort == "politie") && !x.intro.isNullOrBlank())
                     Text(x.intro, color = Muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 17.sp)
                 Text(nieuwsMeta(x), color = Muted, fontSize = 12.sp)
+                x.actueelFotoCredit?.let { Text(tr("Foto: ", "Photo: ") + it, color = Muted, fontSize = 10.sp, maxLines = 1) }
             }
         }
     }
