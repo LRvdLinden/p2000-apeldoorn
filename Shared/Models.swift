@@ -129,8 +129,19 @@ struct Melding: Identifiable, Hashable, Codable {
     var incident: String?
     /// The hectometre post the server found and placed on the map ("A50 Re hm 123,4"), also from the full text.
     var hm: HmInfo?
+    /// 2.1.1: "knrm" or "brug" for a KNRM or bridge alert (own round icon); nil otherwise or from an older server.
+    var subdienst: String? = nil
 
     var id: String { guid }
+    /// The own round icon of a KNRM or bridge alert ("rond_knrm", "rond_brug"), else nil.
+    var subdienstIcoon: String? { Melding.subdienstIcoon(subdienst) }
+    static func subdienstIcoon(_ sub: String?) -> String? {
+        switch sub?.lowercased() {
+        case "knrm": return "rond_knrm"
+        case "brug": return "rond_brug"
+        default: return nil
+        }
+    }
     var dienst: Dienst { Dienst(raw: dienstRaw) }
 
     var hasCoordinate: Bool {
@@ -201,7 +212,7 @@ struct Melding: Identifiable, Hashable, Codable {
     enum CodingKeys: String, CodingKey {
         case recordID = "id", guid, title, fullMelding = "full_melding", dienstRaw = "dienst", prioriteit
         case datum = "datum_tijd", locatie, lat, lon, link, stad, regio, provincie, capcode, categorie, grip, opschaling
-        case eenheden, voertuigen, views, weather, incident, hm
+        case eenheden, voertuigen, views, weather, incident, hm, subdienst
     }
 
     init(from decoder: Decoder) throws {
@@ -236,10 +247,12 @@ struct Melding: Identifiable, Hashable, Codable {
         weather = try? c.decodeIfPresent(Weer.self, forKey: .weather)
         incident = try? c.decodeIfPresent(String.self, forKey: .incident)
         hm = try? c.decodeIfPresent(HmInfo.self, forKey: .hm)
+        subdienst = ((try? c.decodeIfPresent(String.self, forKey: .subdienst)) ?? nil).flatMap { $0.isEmpty ? nil : $0.lowercased() }
     }
 
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encodeIfPresent(subdienst, forKey: .subdienst)
         try c.encode(recordID, forKey: .recordID)
         try c.encode(guid, forKey: .guid)
         try c.encode(title, forKey: .title)

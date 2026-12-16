@@ -406,6 +406,14 @@ struct FilterSettingsView: View {
                         HStack(spacing: 10) { DienstIcon(dienst: d, size: 24); Text(d.label) }
                     }
                 }
+                // 2.1.1: KNRM and bridge alerts (field subdienst), under Kustwacht/Overig.
+                ForEach([("knrm", "KNRM"), ("brug", L("Bruggen"))], id: \.0) { sub, titel in
+                    Toggle(isOn: Binding(get: { settings.diensten.contains(sub) }, set: { on in
+                        if on { settings.diensten.insert(sub) } else { settings.diensten.remove(sub) }
+                    })) {
+                        HStack(spacing: 10) { DienstIcon(dienst: .onbekend, subdienst: sub, size: 24); Text(titel) }
+                    }
+                }
             } header: {
                 Text(L("Disciplines"))
             } footer: {

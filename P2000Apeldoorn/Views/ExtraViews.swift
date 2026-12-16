@@ -498,7 +498,7 @@ struct ToestelIDRow: View {
             Task { try? await Task.sleep(for: .seconds(2)); gekopieerd = false }
         } label: {
             HStack {
-                SettingsRow(icon: "number", color: .gray, title: L("Toestel-ID"))
+                SettingsRow(icon: "touchid", color: .gray, title: L("Toestel-ID"))
                 Spacer()
                 Text(gekopieerd ? L("Gekopieerd") : InstallPing.toestelID)
                     .font(.body.monospaced())

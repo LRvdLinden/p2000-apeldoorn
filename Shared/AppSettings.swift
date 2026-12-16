@@ -315,6 +315,7 @@ final class AppSettings {
             if !UserDefaults.standard.bool(forKey: "laag.verkeer.v1") { lagen.insert("verkeer") }
             // New layer "vnog" (build 100, incidents of the safety region): on once for everyone.
             if !UserDefaults.standard.bool(forKey: "laag.vnog.v1") { lagen.insert("vnog") }
+            lagen = Self.migreerPosten211(lagen)
             kaartLagen = lagen
             UserDefaults.standard.set(true, forKey: "laag.verkeer.v1")
             UserDefaults.standard.set(true, forKey: "laag.ziekenhuizen.v1")
@@ -455,7 +456,8 @@ final class AppSettings {
         // Mijn buurt on: nothing from outside the radius (also not from an older, cached list); no spot = left out.
         if !withinRadius(m) { return false }
         if gebiedVanServer, !Landelijk.shared.inGekozenRegio(lat: m.hasCoordinate ? m.lat : nil, lon: m.lon) { return false }
-        if !diensten.isEmpty, !diensten.contains(m.dienst.rawValue) { return false }
+        // KNRM and bridge alerts (2.1.1) also pass on their own choice "KNRM" / "Bruggen" under Disciplines.
+        if !diensten.isEmpty, !diensten.contains(m.dienst.rawValue), !(m.subdienst.map { diensten.contains($0) } ?? false) { return false }
         if !gebiedVanServer, !Werkgebied.shared.matches(m, selected: plaatsen) { return false }
         if !prioriteiten.isEmpty, !prioriteiten.contains((m.prioriteit ?? "").uppercased()) { return false }
         return true

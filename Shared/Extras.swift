@@ -68,12 +68,25 @@ extension Melding {
 
 // MARK: - Rain radar
 
-/// GET /v1/radar: the KNMI radar image of the Netherlands (refreshed every 5 minutes).
+/// GET /v1/radar: the KNMI radar image of the Netherlands (refreshed every 5 minutes). 2.1.1: `tijd` (newest image) and
+/// `frames` for the time bar (the last hour and the forecast for the next hour, old to new); without frames no time bar.
 struct RadarInfo: Decodable, Sendable {
     struct BBox: Decodable, Sendable { let west, east, south, north: Double }
     let beschikbaar: Bool
     let bbox: BBox?
     let url: String?
+    let tijd: Date?
+    let frames: [RadarFrame]
+
+    enum CodingKeys: String, CodingKey { case beschikbaar, bbox, url, tijd, frames }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        beschikbaar = ((try? c.decodeIfPresent(Bool.self, forKey: .beschikbaar)) ?? nil) ?? false
+        bbox = (try? c.decodeIfPresent(BBox.self, forKey: .bbox)) ?? nil
+        url = (try? c.decodeIfPresent(String.self, forKey: .url)) ?? nil
+        tijd = ((try? c.decodeIfPresent(String.self, forKey: .tijd)) ?? nil).flatMap(Fmt.parseISO)
+        frames = ((try? c.decodeIfPresent([RadarFrame].self, forKey: .frames)) ?? nil) ?? []
+    }
 }
 
 @MainActor
@@ -81,9 +94,18 @@ struct RadarInfo: Decodable, Sendable {
 final class RadarStore {
     static let shared = RadarStore()
     private(set) var info: RadarInfo?
+    /// The image on the map: the newest radar image, or the frame chosen on the time bar.
     private(set) var afbeelding: Image?
     private(set) var geladen: Date?
+    /// Index in `info.frames` chosen on the time bar; nil = the newest image (live).
+    private(set) var gekozen: Int?
     @ObservationIgnored private var bezig = false
+    @ObservationIgnored private var nieuwste: Image?
+    @ObservationIgnored private var cache: [String: Image] = [:]
+
+    var frames: [RadarFrame] { info?.frames ?? [] }
+    /// The frame that is the newest measured image (the last one that is not a forecast).
+    var liveIndex: Int? { frames.lastIndex { !$0.verwachting } }
 
     /// Loads the newest image when the last one is older than 5 minutes.
     func vernieuw() async {
@@ -92,13 +114,34 @@ final class RadarStore {
         defer { bezig = false }
         guard let info = try? await P2000API.shared.getJSON("/v1/radar", as: RadarInfo.self) else { return }
         self.info = info
-        guard info.beschikbaar, let s = info.url, let url = URL(string: s),
-              let (data, response) = try? await URLSession.shared.data(from: url),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return }
+        if let g = gekozen, g >= info.frames.count { gekozen = nil }
+        cache = cache.filter { k, _ in info.frames.contains { $0.url == k } }
+        guard info.beschikbaar, let s = info.url, let img = await Self.laadBeeld(s) else { return }
+        nieuwste = img
+        geladen = .now
+        if gekozen == nil { afbeelding = img }
+    }
+
+    /// Choose a frame on the time bar (nil = live). The image is fetched once and kept while the frame exists.
+    func kies(_ index: Int?) async {
+        gekozen = index
+        guard let index, frames.indices.contains(index) else { afbeelding = nieuwste; return }
+        let f = frames[index]
+        if let img = cache[f.url] { afbeelding = img; return }
+        guard let img = await Self.laadBeeld(f.url) else { return }
+        cache[f.url] = img
+        if gekozen == index { afbeelding = img }
+    }
+
+    private static func laadBeeld(_ s: String) async -> Image? {
+        guard let url = URL(string: s), let (data, response) = try? await URLSession.shared.data(from: url),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         #if canImport(UIKit)
-        if let ui = UIImage(data: data) { afbeelding = Image(uiImage: ui); geladen = .now }
+        return UIImage(data: data).map { Image(uiImage: $0) }
         #elseif canImport(AppKit)
-        if let ns = NSImage(data: data) { afbeelding = Image(nsImage: ns); geladen = .now }
+        return NSImage(data: data).map { Image(nsImage: $0) }
+        #else
+        return nil
         #endif
     }
 }

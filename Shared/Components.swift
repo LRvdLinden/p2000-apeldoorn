@@ -60,11 +60,15 @@ struct AppMark: View {
 /// The discipline artwork from the website, with an SF Symbol fallback.
 struct DienstIcon: View {
     let dienst: Dienst
+    /// KNRM or bridge alert (2.1.1): its own round icon.
+    var subdienst: String? = nil
     var size: CGFloat = 40
 
     var body: some View {
         Group {
-            if let name = dienst.iconImage {
+            if let rond = Melding.subdienstIcoon(subdienst) {
+                Image(rond).resizable().scaledToFit()
+            } else if let name = dienst.iconImage {
                 Image(name).resizable().scaledToFit()
             } else {
                 Image(systemName: dienst.systemImage)
@@ -81,11 +85,12 @@ struct DienstIcon: View {
 /// The same marker in the map, the fan-out, the card on the map and the map on the detail page.
 struct DienstMarker: View {
     let dienst: Dienst
+    var subdienst: String? = nil
     var size: CGFloat = KaartMaat.pin
     var selected = false
 
     var body: some View {
-        RondIcoon(afbeelding: [.brandweer, .ambulance, .politie, .traumaheli].contains(dienst) ? "rond_\(dienst.rawValue)" : nil,
+        RondIcoon(afbeelding: Melding.subdienstIcoon(subdienst) ?? ([.brandweer, .ambulance, .politie, .traumaheli].contains(dienst) ? "rond_\(dienst.rawValue)" : nil),
                   kleur: dienst.color, symbool: dienst.systemImage, size: size * 0.82)
             .frame(width: size, height: size)
             .scaleEffect(selected ? 1.25 : 1)
@@ -178,7 +183,7 @@ struct RondMarker: View {
 
     private var afbeelding: String? {
         switch item {
-        case .melding(let m): return [.brandweer, .ambulance, .politie, .traumaheli].contains(m.dienst) ? "rond_\(m.dienst.rawValue)" : nil
+        case .melding(let m): return m.subdienstIcoon ?? ([.brandweer, .ambulance, .politie, .traumaheli].contains(m.dienst) ? "rond_\(m.dienst.rawValue)" : nil)
         case .waarschuwing(let w): return w.bron == .knmi ? nil : "rond_\(w.bron.rawValue)"
         }
     }

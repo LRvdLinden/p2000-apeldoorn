@@ -378,7 +378,7 @@ struct MeldingRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Group {
-                if rond { DienstMarker(dienst: melding.dienst, size: 46) } else { DienstIcon(dienst: melding.dienst, size: 38) }
+                if rond { DienstMarker(dienst: melding.dienst, subdienst: melding.subdienst, size: 46) } else { DienstIcon(dienst: melding.dienst, subdienst: melding.subdienst, size: 38) }
             }
                 .padding(.top, 2)
             VStack(alignment: .leading, spacing: 3) {

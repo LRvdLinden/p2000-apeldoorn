@@ -28,6 +28,12 @@ struct MapScreen: View {
     @State private var openGroep: String?
     @State private var selectedHeli: Helikopter.ID?
     @State private var selectedKazerne: Kazerne?
+    /// A post without figures from the server (KNRM, bridge, a post without a post page).
+    @State private var selectedPost: Post?
+    @State private var posten = PostenStore.shared
+    @State private var natuurbrand = NatuurbrandStore.shared
+    @State private var bliksem = BliksemStore.shared
+    @State private var gekozenNatuurbrand: NatuurbrandKeuze?
     @State private var openedWaarschuwing: WaarschuwingRef?
     @State private var position: MapCameraPosition = .region(MapScreen.apeldoorn)
     @State private var visibleDiensten: Set<Dienst> = Set(Dienst.selectable)
@@ -111,7 +117,7 @@ struct MapScreen: View {
         guard let id = Router.shared.volgHeli else { return }
         Router.shared.volgHeli = nil
         if !settings.laag(.helikopters) { settings.setLaag(.helikopters, true) }
-        selected = nil; selectedKazerne = nil
+        selected = nil; selectedKazerne = nil; selectedPost = nil
         selectedHeli = id
         volgen = true
         if let h = helis.items.first(where: { $0.id == id }) {
@@ -133,6 +139,7 @@ struct MapScreen: View {
                 regiosLaag
                 weerNLLaag
                 gebiedenLaag(ws)
+                nieuweLagen
                 kazernesLaag
                 verkeerLaag
                 snelwegLaag
@@ -236,6 +243,37 @@ struct MapScreen: View {
                 }
                 .padding(20).frame(maxWidth: .infinity, alignment: .leading)
                 .presentationDetents([.height(200)])
+            }
+            // Posts (daily), bridges (every 3 minutes), wildfire risk (hourly) and lightning (every 5 minutes) while on.
+            .task(id: KaartLaag.posten.filter { settings.laag($0) }.map(\.rawValue).joined()) {
+                guard KaartLaag.posten.contains(where: { $0 != .helibases && settings.laag($0) }) else { return }
+                await posten.laad()
+                while settings.laag(.bruggen), !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(180))
+                    await posten.vernieuwBruggen()
+                }
+            }
+            .task(id: settings.laag(.natuurbrand)) {
+                guard settings.laag(.natuurbrand) else { return }
+                await VeiligheidsregioStore.shared.laad()
+                while settings.laag(.natuurbrand), !Task.isCancelled {
+                    await natuurbrand.laad()
+                    try? await Task.sleep(for: .seconds(1800))
+                }
+            }
+            .task(id: settings.laag(.bliksem)) {
+                while settings.laag(.bliksem), !Task.isCancelled {
+                    await bliksem.laad(force: true)
+                    try? await Task.sleep(for: .seconds(300))
+                }
+            }
+            .alert(gekozenNatuurbrand.map { Lf("%@: fase %lld", $0.regio, $0.fase) } ?? "",
+                   isPresented: Binding(get: { gekozenNatuurbrand != nil }, set: { if !$0 { gekozenNatuurbrand = nil } })) {
+                Button(L("OK"), role: .cancel) { gekozenNatuurbrand = nil }
+            } message: {
+                if let k = gekozenNatuurbrand {
+                    Text([NatuurbrandInfo.titel(k.fase), k.advies ?? NatuurbrandInfo.uitleg(k.fase)].joined(separator: ". "))
+                }
             }
             .task(id: settings.laag(.buienradar)) {
                 while settings.laag(.buienradar), !Task.isCancelled {
@@ -377,16 +415,73 @@ struct MapScreen: View {
         }
     }
 
+    /// Posts (2.1.1): fire stations, ambulance posts, police stations, KNRM and bridges of all of the Netherlands
+    /// (/v1/posten) when zoomed in far enough; without the server the stations of the region. Helicopter bases: always.
     @MapContentBuilder private var kazernesLaag: some MapContent {
-        if settings.laag(.kazernes) {
-            ForEach(Kazernes.all) { k in
-                Annotation(k.naam, coordinate: k.coordinate, anchor: .center) {
-                    KazerneIcon(soort: k.soort, size: selectedKazerne?.id == k.id ? 30 : 24)
-                        .onTapGesture { withAnimation { selectedKazerne = k; selected = nil; selectedHeli = nil; selectedLocatie = nil } }
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityLabel("\(k.soortLabel) \(k.naam)")
+        ForEach(zichtbarePosten) { p in
+            Annotation(p.naam, coordinate: p.coordinate, anchor: .center) {
+                PostIcon(soort: p.soort, size: (selectedKazerne?.id == p.id || selectedPost?.id == p.id) ? 36 : 28, open: p.open)
+                    .onTapGesture { withAnimation { kiesPost(p) } }
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityLabel([p.soortLabel, p.naam, p.brugStatus].compactMap { $0 }.joined(separator: " "))
+            }
+            .annotationTitles(.hidden)
+        }
+    }
+
+    /// The posts of the switched-on kinds in view (at most 300; none when zoomed out far).
+    private var zichtbarePosten: [Post] {
+        let soorten = Post.Soort.allCases.filter { $0 != .helikopter && settings.laag($0.laag) }
+        guard !soorten.isEmpty else { return [] }
+        var lijst: [Post] = []
+        for s in soorten {
+            let vanServer = posten.items(s)
+            if !vanServer.isEmpty { lijst += vanServer; continue }
+            // Without the server: the stations of the region (bundled).
+            let k: Kazerne.Soort? = s == .brandweer ? .brandweer : s == .ambulance ? .ambulance : s == .politie ? .politie : nil
+            if let k { lijst += Kazernes.all.filter { $0.soort == k }.map { Post.lokaal($0) } }
+        }
+        guard let z = zicht else { return Array(lijst.prefix(300)) }
+        guard z.span.latitudeDelta < 0.8 else { return [] }
+        let la = z.span.latitudeDelta / 2 * 1.2, lo = z.span.longitudeDelta / 2 * 1.2
+        return Array(lijst.filter { abs($0.lat - z.center.latitude) <= la && abs($0.lon - z.center.longitude) <= lo }.prefix(300))
+    }
+
+    private func kiesPost(_ p: Post) {
+        selected = nil; selectedHeli = nil; selectedLocatie = nil
+        if let k = p.kazerne, p.stats || Kazernes.all.contains(where: { $0.id == p.id }) {
+            selectedKazerne = k; selectedPost = nil
+        } else {
+            selectedPost = p; selectedKazerne = nil
+        }
+    }
+
+    /// Wildfire risk (a phase label per safety region, regions in phase 2 and 3 coloured) and lightning (2 x 2 km squares).
+    @MapContentBuilder private var nieuweLagen: some MapContent {
+        if settings.laag(.natuurbrand), natuurbrand.beschikbaar {
+            ForEach(VeiligheidsregioStore.shared.regios.filter { (natuurbrand.regio($0.nr)?.fase ?? 1) >= 2 }) { r in
+                let fase = natuurbrand.regio(r.nr)?.fase ?? 1
+                ForEach(Array(r.vlakken.enumerated()), id: \.offset) { _, ring in
+                    MapPolygon(coordinates: ring).foregroundStyle(NatuurbrandInfo.kleur(fase).opacity(0.22))
+                        .stroke(NatuurbrandInfo.kleur(fase).opacity(0.8), lineWidth: 1.5)
                 }
-                .annotationTitles(.hidden)
+            }
+            ForEach(VeiligheidsregioStore.shared.regios) { r in
+                if let n = natuurbrand.regio(r.nr) {
+                    Annotation(r.naam, coordinate: r.labelPunt, anchor: .center) {
+                        FaseBadge(fase: n.fase)
+                            .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
+                            .onTapGesture { gekozenNatuurbrand = NatuurbrandKeuze(regio: r.naam, fase: n.fase, advies: n.advies) }
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityLabel(Lf("%@: natuurbrandrisico fase %lld", r.naam, n.fase))
+                    }
+                    .annotationTitles(.hidden)
+                }
+            }
+        }
+        if settings.laag(.bliksem), let b = bliksem.info, b.beschikbaar {
+            ForEach(b.cellen) { c in
+                MapPolygon(coordinates: b.vierkant(c)).foregroundStyle(BliksemInfo.kleur(minuten: c.min).opacity(0.8))
             }
         }
     }
@@ -411,8 +506,8 @@ struct MapScreen: View {
         }
         ForEach(groups.pins) { pin in
             Annotation(pin.melding.title, coordinate: pin.coordinate, anchor: .center) {
-                DienstMarker(dienst: pin.melding.dienst, selected: selected?.guid == pin.melding.guid)
-                    .onTapGesture { withAnimation { selected = pin.melding; selectedHeli = nil; selectedKazerne = nil } }
+                DienstMarker(dienst: pin.melding.dienst, subdienst: pin.melding.subdienst, selected: selected?.guid == pin.melding.guid)
+                    .onTapGesture { withAnimation { selected = pin.melding; selectedHeli = nil; selectedKazerne = nil; selectedPost = nil } }
                     .accessibilityAddTraits(.isButton)
             }
             .annotationTitles(.hidden)
@@ -428,7 +523,7 @@ struct MapScreen: View {
 
     private func kiesItem(_ item: KaartItem) {
         switch item {
-        case .melding(let m): withAnimation { selected = m; selectedHeli = nil; selectedKazerne = nil; selectedLocatie = nil }
+        case .melding(let m): withAnimation { selected = m; selectedHeli = nil; selectedKazerne = nil; selectedPost = nil; selectedLocatie = nil }
         case .waarschuwing(let w): openedWaarschuwing = WaarschuwingRef(id: w.id)
         }
     }
@@ -455,9 +550,10 @@ struct MapScreen: View {
 
     /// With "Verkeer in heel Nederland" (hundreds of items) only the icons in view are drawn, at most 250.
     private var zichtbaarVerkeer: [VerkeerItem] {
-        guard settings.laag(.verkeerNL), verkeer.items.count > 150, let z = zicht else { return verkeer.items }
+        let items = verkeer.items.filter { settings.wegSoortAan($0.soort) }
+        guard settings.laag(.verkeerNL), items.count > 150, let z = zicht else { return items }
         let la = z.span.latitudeDelta / 2 * 1.2, lo = z.span.longitudeDelta / 2 * 1.2
-        return Array(verkeer.items.filter { abs($0.lat - z.center.latitude) <= la && abs($0.lon - z.center.longitude) <= lo }.prefix(250))
+        return Array(items.filter { abs($0.lat - z.center.latitude) <= la && abs($0.lon - z.center.longitude) <= lo }.prefix(250))
     }
 
     /// KNMI codes in all of the Netherlands: the areas in their code colour with a label "Code oranje · Wind".
@@ -490,8 +586,8 @@ struct MapScreen: View {
     /// Hectometre signs, matrix signs, text signs and jams on the motorway (contract: only when zoomed in far).
     @MapContentBuilder private var snelwegLaag: some MapContent {
         if wegBBox != nil {
-            SnelwegLaag(beeld: wegBeeld.beeld, heading: kaartHeading) { s in
-                withAnimation { selected = nil; selectedHeli = nil; selectedKazerne = nil; selectedLocatie = nil }
+            SnelwegLaag(beeld: wegBeeld.beeld, heading: kaartHeading, toonMatrix: settings.wegBeeldAan(.matrix), toonPalen: settings.wegBeeldAan(.hectometer)) { s in
+                withAnimation { selected = nil; selectedHeli = nil; selectedKazerne = nil; selectedPost = nil; selectedLocatie = nil }
                 selectedWeg = s
             }
         }
@@ -500,14 +596,14 @@ struct MapScreen: View {
     /// Traffic from the NDW: the route of closures, roadworks and jams as a line, every item as an icon; fixed speed cameras.
     @MapContentBuilder private var verkeerLaag: some MapContent {
         if settings.laag(.verkeer) {
-            ForEach(verkeer.items.filter { $0.route.count >= 2 }) { v in
+            ForEach(verkeer.items.filter { $0.route.count >= 2 && settings.wegSoortAan($0.soort) }) { v in
                 MapPolyline(coordinates: v.route)
                     .stroke(v.soort.kleur, style: StrokeStyle(lineWidth: v.soort == .file ? 6 : 4, lineCap: .round, lineJoin: .round,
                                                                dash: v.soort == .afsluiting ? [6, 5] : []))
             }
             ForEach(zichtbaarVerkeer) { v in
-                Annotation(v.kopTekst, coordinate: v.coordinate, anchor: v.soort.isMarker ? .bottom : .center) {
-                    VerkeerIcon(soort: v.soort, size: selectedVerkeer?.id == v.id ? 32 : 26)
+                Annotation(v.kopTekst, coordinate: v.coordinate, anchor: .center) {
+                    VerkeerIcon(soort: v.soort, size: selectedVerkeer?.id == v.id ? 38 : 30)
                         .onTapGesture { selectedVerkeer = v }
                         .accessibilityAddTraits(.isButton)
                         .accessibilityLabel([v.soort.label, v.kopTekst, v.watTekst, v.detailTekst].compactMap { $0 }.joined(separator: ", "))
@@ -517,8 +613,8 @@ struct MapScreen: View {
         }
         if settings.laag(.flitsers) {
             ForEach(verkeer.flitsers) { f in
-                Annotation(f.isTraject ? L("Trajectcontrole") : L("Flitser"), coordinate: f.coordinate, anchor: .bottom) {
-                    FlitserIcon(flitser: f, size: selectedFlitser?.id == f.id ? 30 : 24)
+                Annotation(f.isTraject ? L("Trajectcontrole") : L("Flitser"), coordinate: f.coordinate, anchor: .center) {
+                    FlitserIcon(flitser: f, size: selectedFlitser?.id == f.id ? 36 : 28)
                         .onTapGesture { selectedFlitser = f }
                         .accessibilityAddTraits(.isButton)
                 }
@@ -528,11 +624,11 @@ struct MapScreen: View {
     }
 
     @MapContentBuilder private var ziekenhuizenLaag: some MapContent {
-        if settings.laag(.ziekenhuizen) {
-            ForEach(locaties.items) { l in
+        if settings.laag(.ziekenhuizen) || settings.laag(.helibases) {
+            ForEach(locaties.items.filter { settings.laag($0.isBasis ? .helibases : .ziekenhuizen) }) { l in
                 Annotation(l.naam, coordinate: l.coordinate, anchor: .center) {
-                    LocatieIcon(locatie: l, size: selectedLocatie?.id == l.id ? 30 : 22)
-                        .onTapGesture { withAnimation { selectedLocatie = l; selected = nil; selectedHeli = nil; selectedKazerne = nil } }
+                    LocatieIcon(locatie: l, size: l.isBasis ? (selectedLocatie?.id == l.id ? 32 : 26) : (selectedLocatie?.id == l.id ? 30 : 22))
+                        .onTapGesture { withAnimation { selectedLocatie = l; selected = nil; selectedHeli = nil; selectedKazerne = nil; selectedPost = nil } }
                         .accessibilityAddTraits(.isButton)
                         .accessibilityLabel("\(l.soortLabel) \(l.naam)")
                 }
@@ -572,7 +668,7 @@ struct MapScreen: View {
             ForEach(heliLijst) { h in
                 Annotation(h.naam, coordinate: h.geschat(op: nu), anchor: .center) {
                     HeliMarker(heli: h, size: settings.heliIcoonGrootte, selected: selectedHeli == h.id, toonNaam: selectedHeli == h.id)
-                        .onTapGesture { withAnimation { selectedHeli = h.id; selected = nil; selectedKazerne = nil; selectedLocatie = nil } }
+                        .onTapGesture { withAnimation { selectedHeli = h.id; selected = nil; selectedKazerne = nil; selectedPost = nil; selectedLocatie = nil } }
                         .accessibilityAddTraits(.isButton)
                 }
                 .annotationTitles(.hidden)
@@ -586,7 +682,7 @@ struct MapScreen: View {
             ForEach(luchtLijst) { h in
                 Annotation(h.naam, coordinate: h.geschat(op: nu), anchor: .center) {
                     HeliMarker(heli: h, size: settings.heliIcoonGrootte, selected: selectedHeli == h.id, toonNaam: selectedHeli == h.id)
-                        .onTapGesture { withAnimation { selectedHeli = h.id; selected = nil; selectedKazerne = nil; selectedLocatie = nil } }
+                        .onTapGesture { withAnimation { selectedHeli = h.id; selected = nil; selectedKazerne = nil; selectedPost = nil; selectedLocatie = nil } }
                         .accessibilityAddTraits(.isButton)
                 }
                 .annotationTitles(.hidden)
@@ -596,6 +692,9 @@ struct MapScreen: View {
 
     private var onderkaart: some View {
         VStack(alignment: .trailing, spacing: 8) {
+            if settings.laag(.buienradar), radar.frames.count > 1 {
+                RadarTijdbalk()
+            }
             if let r = huidigeRegio {
                 RegioPil(regio: r)
                     .transition(.opacity)
@@ -609,6 +708,8 @@ struct MapScreen: View {
                         .id(heli.id)
                 } else if let k = selectedKazerne {
                     KazerneKaart(kazerne: k) { selectedKazerne = nil }
+                } else if let p = selectedPost {
+                    PostKaart(post: p) { selectedPost = nil }
                 } else if let l = selectedLocatie {
                     LocatieKaart(locatie: l, helis: helis.items.filter { $0.voorspelling?.id == l.id }) { selectedLocatie = nil }
                 } else if settings.laag(.verkeer), !verkeer.reistijden.isEmpty {
@@ -774,7 +875,7 @@ struct MapScreen: View {
     /// One helicopter: select and follow it. More: show all of them on the map.
     private func naarHelis(_ items: [Helikopter]) {
         if !settings.laag(.helikopters) { settings.setLaag(.helikopters, true) }
-        selected = nil; selectedKazerne = nil; selectedLocatie = nil
+        selected = nil; selectedKazerne = nil; selectedPost = nil; selectedLocatie = nil
         if items.count == 1, let h = items.first {
             selectedHeli = h.id
             position = .region(MKCoordinateRegion(center: h.geschat(op: nu), latitudinalMeters: 20000, longitudinalMeters: 20000))
@@ -792,126 +893,6 @@ struct MapScreen: View {
         // The same alerts as on the map: within the period and through the same filter (places, radius, priority,
         // hidden types), so the number on the pill is what you can find on the map.
         return store.meldingen.filter { $0.dienst == d && $0.hasCoordinate && $0.datum >= cutoff && settings.matchesList($0) }.count
-    }
-}
-
-/// "Kaartlagen": switch each layer on or off (synced between devices).
-struct KaartLagenView: View {
-    @Environment(AppSettings.self) private var settings
-    @Environment(\.dismiss) private var dismiss
-    @State private var helis = HeliStore.shared
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                ForEach(KaartLaagGroep.allCases) { groep in
-                    Section(groep.titel) {
-                        ForEach(groep.lagen) { laag in
-                            Toggle(isOn: Binding(get: { settings.laagSchakelaar(laag) }, set: { settings.setLaagSchakelaar(laag, $0) })) {
-                                Label(laag.titel, systemImage: laag.systemImage)
-                            }
-                            // Verkeer and KNMI-weer: one switch with the choice "Mijn regio / Heel Nederland".
-                            if AppSettings.landelijkeVariant(van: laag) != nil, settings.laagSchakelaar(laag) {
-                                Picker(selection: Binding(get: { settings.laagHeelNL(laag) }, set: { settings.setLaagHeelNL(laag, $0) })) {
-                                    Text(L("Mijn regio")).tag(false)
-                                    Text(L("Heel Nederland")).tag(true)
-                                } label: {
-                                    EmptyView()
-                                }
-                                .pickerStyle(.segmented)
-                                .labelsHidden()
-                                .accessibilityLabel(Lf("%@: gebied", laag.titel))
-                            }
-                        }
-                    }
-                }
-                Section {
-                } footer: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(L("Helikopterposities komen van open ADS-B-bronnen (adsb.lol, adsb.fi, OpenSky Network). Een helikopter die laag vliegt of op de grond staat, is soms niet te zien. Kazernes en posten (brandweer, ambulance en politie) komen uit OpenStreetMap."))
-                        if settings.laag(.buienradar) {
-                            if RadarStore.shared.info?.beschikbaar == false {
-                                Text(L("De buienradar is nog niet beschikbaar.")).foregroundStyle(.orange)
-                            } else {
-                                Text(L("Buienradar: KNMI, elke 5 minuten nieuw."))
-                            }
-                        }
-                    }
-                }
-                if settings.laag(.regios) {
-                    Section {
-                        NavigationLink {
-                            RegioIndelingView()
-                        } label: {
-                            LabeledContent {
-                                Text(regioTelling)
-                            } label: {
-                                Label(L("Regio-indeling"), systemImage: "checklist")
-                            }
-                        }
-                    } footer: {
-                        Text(L("Regio's — elke regio een eigen kleur"))
-                    }
-                }
-                Section {
-                    NavigationLink {
-                        KaartWeergaveView()
-                    } label: {
-                        Label(L("Kaart en helikopters"), systemImage: "slider.horizontal.3")
-                    }
-                }
-                if settings.laag(.helikopters) {
-                    Section {
-                        NavigationLink {
-                            LuchtKeuzeView()
-                        } label: {
-                            LabeledContent {
-                                Text("\(settings.luchtSoorten.count)")
-                            } label: {
-                                Label(L("Toestellen op de kaart"), systemImage: "checklist")
-                            }
-                        }
-                    } footer: {
-                        Text(L("Kies welke helikopters en vliegtuigen je ziet: Lifeliner, Zulu, buitenlandse traumaheli's, Defensie, Kustwacht, Marechaussee en het regeringsvliegtuig."))
-                    }
-                }
-                if settings.laag(.helikopters) {
-                    Section {
-                        if helis.items.isEmpty {
-                            Text(helis.failed ? L("Helikopterposities zijn nu niet beschikbaar.") : L("Er is nu geen trauma- of politiehelikopter in de lucht."))
-                                .foregroundStyle(.secondary)
-                        }
-                        ForEach(helis.items) { h in
-                            HStack {
-                                Image(systemName: "airplane").foregroundStyle(h.color)
-                                Text(h.naam)
-                                Spacer()
-                                Text(h.hoogteTekst).foregroundStyle(.secondary)
-                            }
-                        }
-                    } header: {
-                        Text(L("Nu in de lucht"))
-                    }
-                }
-            }
-            .formStyle(.grouped)
-            .navigationTitle(L("Kaartlagen"))
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button(L("Klaar")) { dismiss() } }
-            }
-        }
-    }
-}
-
-extension KaartLagenView {
-    /// "Alle" or "12 van 25".
-    fileprivate var regioTelling: String {
-        let alle = VeiligheidsregioStore.shared.regios
-        let aan = alle.filter { settings.regioZichtbaar($0.nr) }.count
-        return aan == alle.count ? L("Alle") : Lf("%lld van %lld", aan, alle.count)
     }
 }
 
@@ -1007,7 +988,7 @@ struct KazerneKaart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
         HStack(spacing: 12) {
-            KazerneIcon(soort: kazerne.soort, size: 40)
+            PostIcon(soort: kazerne.soort == .brandweer ? .brandweer : kazerne.soort == .ambulance ? .ambulance : .politie, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(kazerne.naam).font(AppFont.heading(20))
                 Text("\(kazerne.soortLabel) · \(kazerne.plaats)").font(AppFont.body(12, .regular, relativeTo: .caption)).foregroundStyle(.secondary)

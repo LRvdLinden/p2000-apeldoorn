@@ -117,7 +117,7 @@ struct TVWaarschuwingDetail: View {
                 }
                 ForEach(meldingen.filter(\.hasCoordinate)) { m in
                     Annotation(m.title, coordinate: CLLocationCoordinate2D(latitude: m.lat ?? 0, longitude: m.lon ?? 0), anchor: .center) {
-                        DienstMarker(dienst: m.dienst)
+                        DienstMarker(dienst: m.dienst, subdienst: m.subdienst)
                     }
                     .annotationTitles(.hidden)
                 }
@@ -237,7 +237,7 @@ struct TVInzetBlok: View {
                 ForEach(lijst) { m in
                     HStack(spacing: 16) {
                         Text(Fmt.time(m.datum)).font(AppFont.body(18, .semibold).monospacedDigit()).frame(width: 80, alignment: .leading)
-                        DienstIcon(dienst: m.dienst, size: 28)
+                        DienstIcon(dienst: m.dienst, subdienst: m.subdienst, size: 28)
                         Text(m.guid == melding.guid ? L("Deze melding") : m.title).font(AppFont.body(18, m.guid == melding.guid ? .bold : .regular)).lineLimit(1)
                     }
                 }

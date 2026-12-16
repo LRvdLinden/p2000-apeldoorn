@@ -4,11 +4,20 @@ import CoreLocation
 /// Map layers that can each be switched on or off (phase 5).
 enum KaartLaag: String, CaseIterable, Identifiable {
     case p2000, nlalert, burgernet, kind, vnog, knmi, knmiNL, verkeer, verkeerNL, flitsers, werkgebied, kazernes, ziekenhuizen, helikopters, buienradar, regio, regios
+    /// 2.1.1: the posts apart (kazernes = fire stations), helicopter bases apart from hospitals, and new layers.
+    case ambulanceposten, politiebureaus, knrm, bruggen, helibases, natuurbrand, bliksem
 
     var id: String { rawValue }
 
-    /// On by default: everything except the stations, the rain radar and the speed cameras (they make the map busy).
-    static let standaard: Set<String> = Set(allCases.filter { ![.kazernes, .buienradar, .flitsers, .regio, .regios, .verkeerNL, .knmiNL].contains($0) }.map(\.rawValue))
+    /// On by default: everything except the posts, the rain radar, lightning, wildfire risk and the speed cameras
+    /// (they make the map busy). Helicopter bases are on, as they were with the hospitals.
+    static let standaard: Set<String> = Set(allCases.filter { ![.kazernes, .buienradar, .flitsers, .regio, .regios, .verkeerNL, .knmiNL,
+                                                                 .ambulanceposten, .politiebureaus, .knrm, .bruggen, .natuurbrand, .bliksem].contains($0) }.map(\.rawValue))
+
+    /// The layers of Kaartlagen › Posten.
+    static let posten: [KaartLaag] = [.kazernes, .ambulanceposten, .politiebureaus, .knrm, .helibases, .bruggen]
+    /// The layers of Kaartlagen › Waarschuwingen.
+    static let waarschuwingen: [KaartLaag] = [.nlalert, .burgernet, .kind, .vnog]
 
     var titel: String {
         switch self {
@@ -23,10 +32,17 @@ enum KaartLaag: String, CaseIterable, Identifiable {
         case .verkeerNL: return L("Verkeer in heel Nederland")
         case .flitsers: return L("Flitsers (vast)")
         case .werkgebied: return L("Grens werkgebied")
-        case .kazernes: return L("Kazernes en posten")
-        case .ziekenhuizen: return L("Ziekenhuizen en vliegbases")
-        case .helikopters: return L("Luchtvaart (live)")
-        case .buienradar: return L("Buienradar (KNMI)")
+        case .kazernes: return L("Brandweerkazernes")
+        case .ziekenhuizen: return L("Ziekenhuizen")
+        case .helikopters: return L("Luchtvaart")
+        case .buienradar: return L("Neerslagradar")
+        case .ambulanceposten: return L("Ambulanceposten")
+        case .politiebureaus: return L("Politiebureaus")
+        case .knrm: return L("KNRM-reddingstations")
+        case .bruggen: return L("Bruggen")
+        case .helibases: return L("Helikopterbases")
+        case .natuurbrand: return L("Natuurbrandrisico")
+        case .bliksem: return L("Bliksem")
         case .regio: return L("Grens veiligheidsregio")
         case .regios: return L("Veiligheidsregio's")
         }
@@ -51,22 +67,52 @@ enum KaartLaag: String, CaseIterable, Identifiable {
         case .buienradar: return "cloud.rain.fill"
         case .regio: return "map"
         case .regios: return "square.on.square.dashed"
+        case .ambulanceposten: return "staroflife.fill"
+        case .politiebureaus: return "shield.fill"
+        case .knrm: return "lifepreserver.fill"
+        case .bruggen: return "water.waves"
+        case .helibases: return "h.circle.fill"
+        case .natuurbrand: return "flame.fill"
+        case .bliksem: return "bolt.fill"
+        }
+    }
+
+    /// Colour of the tile in the layer list (2.1.1).
+    var tegelKleur: Color {
+        switch self {
+        case .p2000: return Color(hex: 0xC50A1D)
+        case .nlalert, .burgernet, .kind, .vnog: return Color(hex: 0xE0302A)
+        case .helikopters: return Color(hex: 0x0A84FF)
+        case .verkeer, .verkeerNL: return Color(hex: 0xEF3B3B)
+        case .flitsers: return Color(hex: 0x3A3A3C)
+        case .regio, .regios: return Color(hex: 0xF28B1E)
+        case .werkgebied: return Color(hex: 0x5856D6)
+        case .kazernes: return Color(hex: 0x9B1B16)
+        case .ziekenhuizen: return Color(hex: 0x34C759)
+        case .natuurbrand: return Color(hex: 0xF08A24)
+        case .knmi, .knmiNL: return Color(hex: 0xF2900F)
+        case .buienradar: return Color(hex: 0x0A84FF)
+        case .bliksem: return Color(hex: 0xF5C518)
+        case .ambulanceposten: return Color(hex: 0xE6B800)
+        case .politiebureaus: return Color(hex: 0x1F3C88)
+        case .knrm: return Color(hex: 0xFF6600)
+        case .bruggen: return Color(hex: 0x3E9E78)
+        case .helibases: return Color(hex: 0xF5C518)
         }
     }
 }
 
 /// The layers per category, as they are listed under "Kaartlagen".
 enum KaartLaagGroep: String, CaseIterable, Identifiable {
-    case meldingen, lucht, verkeer, posten, kaart
+    case meldingen, verkeer, grenzen, weer
 
     var id: String { rawValue }
     var titel: String {
         switch self {
         case .meldingen: return L("Meldingen en alerts")
-        case .lucht: return L("Lucht")
         case .verkeer: return L("Verkeer")
-        case .posten: return L("Posten en ziekenhuizen")
-        case .kaart: return L("Kaart")
+        case .grenzen: return L("Grenzen en informatie")
+        case .weer: return L("Weer")
         }
     }
     var lagen: [KaartLaag] {
@@ -74,11 +120,11 @@ enum KaartLaagGroep: String, CaseIterable, Identifiable {
         // 2.1.1: one switch per subject. "Weercodes in heel Nederland" and "Verkeer in heel Nederland" are the
         // choice "Mijn regio / Heel Nederland" under KNMI-weer and Verkeer; "Grens veiligheidsregio" is gone
         // (Veiligheidsregio's with Regio-indeling does the same).
-        case .meldingen: return [.p2000, .nlalert, .burgernet, .kind, .vnog, .knmi]
-        case .lucht: return [.helikopters]
-        case .verkeer: return [.verkeer, .flitsers]
-        case .posten: return [.kazernes, .ziekenhuizen]
-        case .kaart: return [.werkgebied, .regios, .buienradar]
+        // 2.1.1 layout (Kaartlagen): Meldingen en alerts, Verkeer, Grenzen en informatie, Weer.
+        case .meldingen: return [.p2000, .nlalert, .burgernet, .kind, .vnog]
+        case .verkeer: return [.helikopters, .verkeer, .flitsers]
+        case .grenzen: return [.regios, .werkgebied] + KaartLaag.posten + [.natuurbrand, .ziekenhuizen]
+        case .weer: return [.knmi, .buienradar, .bliksem]
         }
     }
 }
@@ -100,6 +146,34 @@ extension AppSettings {
         default: if on { v.insert(l.rawValue) } else { v.remove(l.rawValue) }
         }
         kaartLagen = v
+    }
+
+    // MARK: Wegen (2.1.1): a switch per kind and for the motorway view; stored as "off" keys, so new kinds start on.
+
+    func wegSoortAan(_ s: VerkeerItem.Soort) -> Bool { !kaartLagen.contains("wegen.uit.\(s.rawValue)") }
+    func setWegSoort(_ s: VerkeerItem.Soort, _ aan: Bool) {
+        if aan { kaartLagen.remove("wegen.uit.\(s.rawValue)") } else { kaartLagen.insert("wegen.uit.\(s.rawValue)") }
+    }
+    enum WegBeeldDeel: String { case matrix, hectometer }
+    func wegBeeldAan(_ d: WegBeeldDeel) -> Bool { !kaartLagen.contains("wegbeeld.uit.\(d.rawValue)") }
+    func setWegBeeld(_ d: WegBeeldDeel, _ aan: Bool) {
+        if aan { kaartLagen.remove("wegbeeld.uit.\(d.rawValue)") } else { kaartLagen.insert("wegbeeld.uit.\(d.rawValue)") }
+    }
+
+    /// 2.1.1: "Kazernes en posten" (fire, ambulance and police together) is now three switches, and the helicopter
+    /// bases have their own switch next to the hospitals. Whoever had them on keeps seeing them.
+    static func migreerPosten211(_ v: Set<String>) -> Set<String> {
+        var lagen = v
+        let d = UserDefaults.standard
+        if !d.bool(forKey: "laag.posten.211") {
+            if lagen.contains(KaartLaag.kazernes.rawValue) {
+                lagen.insert(KaartLaag.ambulanceposten.rawValue)
+                lagen.insert(KaartLaag.politiebureaus.rawValue)
+            }
+            if lagen.contains(KaartLaag.ziekenhuizen.rawValue) { lagen.insert(KaartLaag.helibases.rawValue) }
+            d.set(true, forKey: "laag.posten.211")
+        }
+        return lagen
     }
 
     /// Layers with a choice "Mijn regio / Heel Nederland" and the layer that stands for Heel Nederland.

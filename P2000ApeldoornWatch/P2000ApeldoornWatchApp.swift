@@ -102,7 +102,7 @@ struct WatchRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            DienstIcon(dienst: melding.dienst, size: 24)
+            DienstIcon(dienst: melding.dienst, subdienst: melding.subdienst, size: 24)
             VStack(alignment: .leading, spacing: 2) {
                 TimelineView(.periodic(from: .now, by: 60)) { ctx in
                     Text("\(Fmt.time(melding.datum)) · \(Fmt.agoShort(melding.datum, now: ctx.date))")
@@ -130,7 +130,7 @@ struct WatchDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    DienstIcon(dienst: melding.dienst, size: 30)
+                    DienstIcon(dienst: melding.dienst, subdienst: melding.subdienst, size: 30)
                     VStack(alignment: .leading) {
                         Text(melding.dienst.label).font(AppFont.heading(18, relativeTo: .headline))
                         PrioBadge(melding: melding)
@@ -146,7 +146,7 @@ struct WatchDetailView: View {
                     let coord = CLLocationCoordinate2D(latitude: lat, longitude: lon)
                     Map(initialPosition: .region(MKCoordinateRegion(center: coord, latitudinalMeters: 1500, longitudinalMeters: 1500))) {
                         Annotation("", coordinate: coord, anchor: .center) {
-                            DienstMarker(dienst: melding.dienst, size: 30)
+                            DienstMarker(dienst: melding.dienst, subdienst: melding.subdienst, size: 30)
                         }
                     }
                     .kaartThema()

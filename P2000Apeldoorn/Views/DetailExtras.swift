@@ -348,7 +348,7 @@ struct DeelSheet: View {
                 SheetKop(symbol: "square.and.arrow.up", kleur: Theme.red, titel: L("Melding delen"),
                          subtitel: L("De ontvanger opent de melding op a-alerts.nl, ook zonder de app."))
                 HStack(alignment: .top, spacing: 12) {
-                    DienstIcon(dienst: melding.dienst, size: 40)
+                    DienstIcon(dienst: melding.dienst, subdienst: melding.subdienst, size: 40)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(melding.title).font(.subheadline.weight(.semibold)).lineLimit(3)
                         Text("\(melding.plaatsText) · \(Fmt.dayTime(melding.datum))").font(.footnote).foregroundStyle(.secondary).lineLimit(1)
@@ -446,7 +446,7 @@ struct VerloopKaart: View {
             VStack(spacing: 0) {
                 ZStack {
                     Circle().fill(m.dienst.color.opacity(isHuidig ? 0.18 : 0)).frame(width: 46, height: 46)
-                    DienstIcon(dienst: m.dienst, size: 30)
+                    DienstIcon(dienst: m.dienst, subdienst: m.subdienst, size: 30)
                 }
                 .overlay(Circle().strokeBorder(isHuidig ? m.dienst.color : .clear, lineWidth: 3))
                 if !isLaatste {

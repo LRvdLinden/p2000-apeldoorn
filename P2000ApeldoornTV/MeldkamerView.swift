@@ -71,7 +71,7 @@ struct MeldkamerView: View {
     /// Hectometre signs, matrix signs, text signs and jams around the alert in focus, only while zoomed in on it.
     @MapContentBuilder private var snelwegLaag: some MapContent {
         if focusGuid != nil && dichtbij {
-            SnelwegLaag(beeld: weg.beeld, schaal: 1.4)
+            SnelwegLaag(beeld: weg.beeld, schaal: 1.4, toonMatrix: settings.wegBeeldAan(.matrix), toonPalen: settings.wegBeeldAan(.hectometer))
         }
     }
 
@@ -126,32 +126,34 @@ struct MeldkamerView: View {
                     }
                 }
                 // Fire, ambulance and police stations.
-                if settings.laag(.kazernes) {
-                    ForEach(Kazernes.all) { k in
-                        Annotation(k.naam, coordinate: k.coordinate, anchor: .center) { KazerneIcon(soort: k.soort, size: 30) }
-                            .annotationTitles(.hidden)
+                ForEach(Kazernes.all.filter { k in
+                    settings.laag(k.soort == .brandweer ? .kazernes : k.soort == .ambulance ? .ambulanceposten : .politiebureaus)
+                }) { k in
+                    Annotation(k.naam, coordinate: k.coordinate, anchor: .center) {
+                        PostIcon(soort: k.soort == .brandweer ? .brandweer : k.soort == .ambulance ? .ambulance : .politie, size: 30)
                     }
+                    .annotationTitles(.hidden)
                 }
                 // Traffic from the NDW (closures, roadworks, accidents, breakdowns, jams).
                 if settings.laag(.verkeer) {
-                    ForEach(VerkeerStore.shared.items.filter { $0.route.count >= 2 }) { v in
+                    ForEach(VerkeerStore.shared.items.filter { $0.route.count >= 2 && settings.wegSoortAan($0.soort) }) { v in
                         MapPolyline(coordinates: v.route).stroke(v.soort.kleur, style: StrokeStyle(lineWidth: 5, lineCap: .round, dash: v.soort == .afsluiting ? [8, 6] : []))
                     }
-                    ForEach(VerkeerStore.shared.items) { v in
-                        Annotation(v.titelLokaal, coordinate: v.coordinate, anchor: v.soort.isMarker ? .bottom : .center) { VerkeerIcon(soort: v.soort, size: 32) }
+                    ForEach(VerkeerStore.shared.items.filter { settings.wegSoortAan($0.soort) }) { v in
+                        Annotation(v.titelLokaal, coordinate: v.coordinate, anchor: .center) { VerkeerIcon(soort: v.soort, size: 34) }
                             .annotationTitles(.hidden)
                     }
                 }
                 if settings.laag(.flitsers) {
                     ForEach(VerkeerStore.shared.flitsers) { f in
-                        Annotation("", coordinate: f.coordinate, anchor: .bottom) { FlitserIcon(flitser: f, size: 28) }
+                        Annotation("", coordinate: f.coordinate, anchor: .center) { FlitserIcon(flitser: f, size: 32) }
                             .annotationTitles(.hidden)
                     }
                 }
                 snelwegLaag
                 // Hospitals and helicopter bases.
-                if settings.laag(.ziekenhuizen) {
-                    ForEach(LocatieStore.shared.items) { l in
+                if settings.laag(.ziekenhuizen) || settings.laag(.helibases) {
+                    ForEach(LocatieStore.shared.items.filter { settings.laag($0.isBasis ? .helibases : .ziekenhuizen) }) { l in
                         Annotation(l.naam, coordinate: l.coordinate, anchor: .center) { LocatieIcon(locatie: l, size: 28) }
                             .annotationTitles(.hidden)
                     }
@@ -353,7 +355,7 @@ struct MeldkamerView: View {
 
     private func latestCard(_ m: Melding) -> some View {
         HStack(spacing: 22) {
-            DienstIcon(dienst: m.dienst, size: 56)
+            DienstIcon(dienst: m.dienst, subdienst: m.subdienst, size: 56)
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 12) {
                     if m.isRecent { LivePill() }
@@ -485,7 +487,7 @@ struct TVMarker: View {
                     .animation(.easeOut(duration: 1.6).repeatForever(autoreverses: false), value: pulse)
                     .onAppear { pulse = true }
             }
-            DienstMarker(dienst: melding.dienst, size: highlighted ? 86 : 58)
+            DienstMarker(dienst: melding.dienst, subdienst: melding.subdienst, size: highlighted ? 86 : 58)
                 .shadow(color: .black.opacity(0.4), radius: 6, y: 4)
                 .animation(.spring(duration: 0.5), value: highlighted)
         }
@@ -532,7 +534,7 @@ struct TVRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 18) {
-            DienstIcon(dienst: melding.dienst, size: 36)
+            DienstIcon(dienst: melding.dienst, subdienst: melding.subdienst, size: 36)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 10) {
                     if melding.isRecent { LivePill() }
