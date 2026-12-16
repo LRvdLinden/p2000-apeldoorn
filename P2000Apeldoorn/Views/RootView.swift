@@ -199,11 +199,11 @@ struct MainTabs: View {
         .tabViewStyle(.sidebarAdaptable)
     }
 
-    /// iPhone: alleen het icoon in de menubalk (geen tekst eronder); iPad en Mac houden de naam voor de zijbalk.
+    /// iPhone: alleen het icoon in de menubalk (geen tekst eronder), in de grote 32pt-variant; iPad en Mac houden de naam voor de zijbalk.
     @ViewBuilder private func tabLabel(_ title: String, _ image: String) -> some View {
         #if os(iOS)
         if UIDevice.current.userInterfaceIdiom == .phone {
-            Image(image).accessibilityLabel(title)
+            Image(image + "_groot").accessibilityLabel(title)
         } else {
             Label(title, image: image)
         }
