@@ -6,14 +6,14 @@ import SwiftUI
 
 /// The group of a message for the filter buttons in Actueel.
 enum BerichtGroep: String, CaseIterable {
-    case politie, vermissing, opsporing, getuigen, regio
+    case politie, vermissing, opsporing, getuigen
 
     static func van(_ b: OfficieelBericht) -> BerichtGroep {
         switch b.soort {
         case "vermissing": return .vermissing
         case "opsporing": return .opsporing
         case "getuigenoproep": return .getuigen
-        default: return b.isVeiligheidsregio ? .regio : .politie
+        default: return .politie
         }
     }
 
@@ -23,7 +23,6 @@ enum BerichtGroep: String, CaseIterable {
         case .vermissing: return L("Vermissingen")
         case .opsporing: return L("Opsporing")
         case .getuigen: return L("Getuigenoproepen")
-        case .regio: return L("Veiligheidsregio")
         }
     }
 }
@@ -276,7 +275,7 @@ struct OfficieleBerichtenVerloop: View {
                 NavigationLink { BerichtDetailView(bericht: b, toonMelding: false) } label: { BerichtRij(bericht: b) }
                     .buttonStyle(.plain)
             }
-            Text(L("Berichten van politie en veiligheidsregio die bij deze melding horen, met link naar de bron."))
+            Text(L("Berichten van de politie die bij deze melding horen, met link naar de bron."))
                 .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
         }
     }
@@ -305,28 +304,18 @@ struct OfficieleBronnenPushSection: View {
                     Toggle(isOn: $settings.pushPersalarm) {
                         SettingsRow(icon: "megaphone.fill", color: .blue, title: L("Persalarm politie"))
                     }
-                    Toggle(isOn: $settings.pushVrIncidenten) {
-                        SettingsRow(icon: "building.columns.fill", color: .red, title: L("Veiligheidsregio-incidenten"))
-                    }
                     Toggle(isOn: $settings.pushIncidentUpdates) {
                         SettingsRow(icon: "text.bubble.fill", color: .teal, title: L("Officiële incidentupdates"))
                     }
                 } header: {
                     Text(L("Officiële bronnen"))
                 } footer: {
-                    Text(L("Berichten van politie en veiligheidsregio voor je gebied. Over hetzelfde incident krijg je één pushmelding, ook als meer bronnen erover berichten. Politienieuws en VNOG staan bij Nieuws en Waarschuwingen."))
+                    Text(L("Berichten van de politie voor je gebied. Over hetzelfde incident krijg je één pushmelding, ook als meer bronnen erover berichten. Politienieuws en VNOG staan bij Nieuws en Waarschuwingen."))
                 }
-                let stat: [(StatCategorie, String, Binding<Bool>)] = [
-                    (.politie, L("Nieuwe politiestatistieken"), $settings.pushStatPolitie),
-                    (.brandweer, L("Nieuwe brandweerstatistieken"), $settings.pushStatBrandweer),
-                    (.ambulance, L("Nieuwe ambulancestatistieken"), $settings.pushStatAmbulance),
-                ].filter { bronnen.zichtbaar($0.0, overzicht: nil) }
-                if !stat.isEmpty {
+                if bronnen.zichtbaar(.politie, overzicht: nil) {
                     Section {
-                        ForEach(stat, id: \.0) { item in
-                            Toggle(isOn: item.2) {
-                                Label { Text(item.1) } icon: { StatCategorieIcoon(categorie: item.0, size: 28) }
-                            }
+                        Toggle(isOn: $settings.pushStatPolitie) {
+                            Label { Text(L("Nieuwe politiestatistieken")) } icon: { StatCategorieIcoon(categorie: .politie, size: 28) }
                         }
                     } header: {
                         Text(L("Statistieken"))

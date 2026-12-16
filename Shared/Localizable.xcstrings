@@ -23664,6 +23664,57 @@
           }
         }
       }
+    },
+    "Berichten van de politie die bij deze melding horen, met link naar de bron.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Police messages about this alert, with a link to the source."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Berichten van de politie die bij deze melding horen, met link naar de bron."
+          }
+        }
+      }
+    },
+    "Berichten van de politie voor je gebied. Over hetzelfde incident krijg je één pushmelding, ook als meer bronnen erover berichten. Politienieuws en VNOG staan bij Nieuws en Waarschuwingen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Police messages for your area. You get one notification per incident, even when several sources report it. Police news and VNOG are under News and Warnings."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Berichten van de politie voor je gebied. Over hetzelfde incident krijg je één pushmelding, ook als meer bronnen erover berichten. Politienieuws en VNOG staan bij Nieuws en Waarschuwingen."
+          }
+        }
+      }
+    },
+    "Vermissingen, opsporing en getuigenoproepen: bron politie.nl, met de foto van de bron en een link naar het oorspronkelijke bericht.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing persons, wanted notices and witness appeals: source politie.nl, with the photo of the source and a link to the original message."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vermissingen, opsporing en getuigenoproepen: bron politie.nl, met de foto van de bron en een link naar het oorspronkelijke bericht."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

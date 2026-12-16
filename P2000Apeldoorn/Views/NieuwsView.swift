@@ -62,7 +62,7 @@ struct NieuwsView: View {
                     Text(L("Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws, met hun eigen foto's. Verkeer: NDW."))
                         .font(AppFont.body(11)).foregroundStyle(.secondary).frame(maxWidth: .infinity).multilineTextAlignment(.center).padding(.top, 6)
                     if !berichten.isEmpty {
-                        Text(L("Vermissingen, opsporing, getuigenoproepen en berichten van de veiligheidsregio: officiële bronnen, met de foto van de bron en een link naar het oorspronkelijke bericht."))
+                        Text(L("Vermissingen, opsporing en getuigenoproepen: bron politie.nl, met de foto van de bron en een link naar het oorspronkelijke bericht."))
                             .font(AppFont.body(11)).foregroundStyle(.secondary).frame(maxWidth: .infinity).multilineTextAlignment(.center)
                     }
                 }
@@ -163,7 +163,7 @@ struct NieuwsView: View {
                 // Only the categories that have something now (2.1.1); "Alles" always.
                 if heeft(.liveblog) { chip(L("Liveblogs"), .liveblog) }
                 if heeft(.politie) || berichten.contains(where: { BerichtGroep.van($0) == .politie }) { chip(L("Politie"), .politie) }
-                ForEach([BerichtGroep.vermissing, .opsporing, .getuigen, .regio], id: \.self) { g in
+                ForEach([BerichtGroep.vermissing, .opsporing, .getuigen], id: \.self) { g in
                     if berichten.contains(where: { BerichtGroep.van($0) == g }) { groepChip(g) }
                 }
                 if heeft(.regionaal) { chip(L("Regio"), .regionaal) }

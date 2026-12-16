@@ -124,9 +124,10 @@ enum StatKleur: String, Sendable {
     }
 }
 
-/// The categories of the tab Statistieken, in the order of the contract.
+/// The categories of the tab Statistieken (build 140: Alle hulpdiensten, P2000 and Politie Open Data; the other
+/// sources are hidden on the server and no longer part of the app).
 enum StatCategorie: String, CaseIterable, Identifiable, Hashable, Sendable {
-    case alle, p2000, politie, brandweer, ambulance, helikopters, locaties
+    case alle, p2000, politie
     var id: String { rawValue }
 
     /// Names the server may use for this category (field `categorie` or the start of a source id).
@@ -135,21 +136,14 @@ enum StatCategorie: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .alle: return ["alle", "overview", "overzicht"]
         case .p2000: return ["p2000"]
         case .politie: return ["politie", "police"]
-        case .brandweer: return ["brandweer", "fire", "nipv"]
-        case .ambulance: return ["ambulance", "ambulancezorg"]
-        case .helikopters: return ["helikopters", "helicopters", "heli"]
-        case .locaties: return ["locaties", "hulpdienstlocaties", "emergency-services", "emergency_services", "locations"]
         }
     }
 
     var kleur: StatKleur {
         switch self {
-        case .alle, .locaties: return .overig
+        case .alle: return .overig
         case .p2000: return .p2000
         case .politie: return .politie
-        case .brandweer: return .brandweer
-        case .ambulance: return .ambulance
-        case .helikopters: return .heli
         }
     }
 
@@ -159,10 +153,6 @@ enum StatCategorie: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .alle: return "v1/statistics/overview"
         case .p2000: return "v1/statistics/p2000"
         case .politie: return "v1/police/statistics"
-        case .brandweer: return "v1/fire/statistics"
-        case .ambulance: return "v1/ambulance/statistics"
-        case .helikopters: return "v1/helicopters/statistics"
-        case .locaties: return "v1/emergency-services/locations"
         }
     }
 
@@ -172,10 +162,6 @@ enum StatCategorie: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .alle: return ["overzicht"]
         case .p2000: return ["overzicht", "politie", "brandweer", "ambulance", "overige", "prioriteiten", "locaties", "trends"]
         case .politie: return ["overzicht", "criminaliteit", "diefstal", "inbraken", "geweld", "overlast", "reactietijden", "wijken", "trends", "kaart"]
-        case .brandweer: return ["overzicht", "incidenten", "branden", "hulpverlening", "opkomsttijden", "kazernes", "materieel", "personeel", "bijzonder", "trends", "kaart"]
-        case .ambulance: return ["overzicht", "inzetten", "urgenties", "responstijden", "mmt", "rapid_responders", "first_responders", "standplaatsen", "materieel", "personeel", "trends", "kaart"]
-        case .helikopters: return ["overzicht", "lifeliner", "politie", "defensie", "kustwacht", "overige", "vluchten", "trends"]
-        case .locaties: return ["overzicht", "politie", "brandweer", "ambulance", "mmt", "kaart"]
         }
     }
 
@@ -183,12 +169,15 @@ enum StatCategorie: String, CaseIterable, Identifiable, Hashable, Sendable {
     var aard: String {
         switch self {
         case .p2000: return L("P2000: berichten, unieke incidenten en inzetten worden apart geteld. Meerdere alarmeringen voor één incident tellen als één incident.")
-        case .helikopters: return L("Waargenomen vluchten via ADS-B. Een waargenomen vlucht is niet automatisch een inzet of incident.")
         case .politie: return L("Officieel geregistreerde politiestatistieken, periodiek gepubliceerd. Dit zijn geen realtime meldingen.")
-        case .brandweer, .ambulance: return L("Officiële periodieke statistieken. Dit zijn geen realtime meldingen.")
         case .alle: return L("Cijfers uit verschillende bronnen worden niet opgeteld: een incident kan in meer bronnen staan en de bronnen meten over andere perioden.")
-        case .locaties: return L("Alleen openbare locatiegegevens.")
         }
+    }
+
+    /// The category of an overview figure or a push (`doel`, `statistiek`); nil for a source that is not in the app.
+    static func van(_ naam: String?) -> StatCategorie? {
+        guard let n = naam?.lowercased(), !n.isEmpty else { return nil }
+        return [StatCategorie.p2000, .politie].first { $0.aliassen.contains(n) }
     }
 }
 
@@ -898,6 +887,8 @@ struct OfficieelBericht: Decodable, Identifiable, Hashable, Sendable {
     var isZichtbaar: Bool { status != "ingetrokken" && status != "verwijderd" }
     var isOpgelost: Bool { status == "opgelost" }
     var laatste: Date { max(bijgewerkt ?? gepubliceerd, gepubliceerd) }
+    /// A message of the police (API or RSS), not of a safety region.
+    var isPolitie: Bool { bron.hasPrefix("politie") && !isVeiligheidsregio }
     var isVeiligheidsregio: Bool { bron == "vnog" || bron.hasPrefix("vr") || soort == "incident" || soort == "update" }
 
     var bronNaam: String {
@@ -1144,7 +1135,8 @@ extension P2000API {
         let pad = "v1/incidents/\(id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? id)/timeline"
         let lijst = (try? await getJSON(pad, as: Omhulsel.self).lijst) ?? []
         // P2000 alerts in the timeline are shown by the existing Verloop; here only the official messages.
-        return lijst.filter { $0.isZichtbaar && $0.bron != "p2000" }
+        // Build 140: only police messages, no safety region.
+        return lijst.filter { $0.isZichtbaar && $0.isPolitie }
     }
 }
 
@@ -1189,7 +1181,7 @@ final class StatBronnenStore {
         let serverTabs = bruikbaar(cat).flatMap(\.tabs).filter(\.beschikbaar)
         let beschikbaar = Dictionary(serverTabs.map { (StatTabLabel.normaal($0.id), $0) }, uniquingKeysWith: { a, _ in a })
         // P2000 and helicopters always have their overview (the figures the app had before).
-        let altijd: Set<String> = (cat == .p2000 || cat == .helikopters) ? ["overzicht"] : []
+        let altijd: Set<String> = cat == .p2000 ? ["overzicht"] : []
         for id in cat.standaardTabs where beschikbaar[id] != nil || altijd.contains(id) {
             lijst.append((id, StatTabLabel.label(id, server: beschikbaar[id]?.label)))
             gezien.insert(id)
@@ -1231,13 +1223,9 @@ final class StatBronnenStore {
     func zichtbaar(_ cat: StatCategorie, overzicht: StatBlock?) -> Bool {
         switch cat {
         case .p2000: return true
-        case .helikopters:
-            if !bruikbaar(.helikopters).isEmpty { return true }
-            guard let h = legacy?.helikopters else { return false }
-            return (h.inzetten ?? 0) > 0 || !h.perToestel.isEmpty
         case .alle:
-            return geladen && (overzicht.map { $0.beschikbaar && !$0.kerncijfers.isEmpty } ?? false)
-        default:
+            return geladen && (overzicht.map { $0.beschikbaar && $0.kerncijfers.contains { StatCategorie.van($0.doel) != nil } } ?? false)
+        case .politie:
             return !bruikbaar(cat).isEmpty
         }
     }
@@ -1347,9 +1335,9 @@ final class OfficieleBerichtenStore {
         async let nieuws = haal("v1/police/news", regio)
         async let vermist = haal("v1/police/missing-persons", regio)
         async let gezocht = haal("v1/police/wanted", regio)
-        async let incidenten = haal("v1/safety-regions/incidents", regio)
-        let lijsten = await [nieuws, vermist, gezocht, incidenten]
-        let alles = lijsten.flatMap { $0 }.filter(Self.inWerkgebied)
+        let lijsten = await [nieuws, vermist, gezocht]
+        // Build 140: only police messages (Léon has his own VNOG articles in Actueel).
+        let alles = lijsten.flatMap { $0 }.filter { $0.isPolitie && Self.inWerkgebied($0) }
         // Police API and RSS can bring the same message: keep the newest version once.
         // Like the rest of Actueel: the last 30 days (the safety region also lists closed incidents of long ago).
         let grens = Date.now.addingTimeInterval(-30 * 86_400)

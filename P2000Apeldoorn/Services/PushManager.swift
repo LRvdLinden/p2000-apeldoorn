@@ -246,15 +246,16 @@ enum PushManager {
         // Official sources (2.1.1, build 138): separate switches, off by default (older servers ignore these).
         // Politienieuws and VNOG are the existing switches, under the names of the contract as well.
         settings["push_stat_politie"] = s.pushStatPolitie
-        settings["push_stat_brandweer"] = s.pushStatBrandweer
-        settings["push_stat_ambulance"] = s.pushStatAmbulance
+        // Build 140: fire brigade and ambulance statistics and safety-region incidents are no longer in the app: always off.
+        settings["push_stat_brandweer"] = false
+        settings["push_stat_ambulance"] = false
         settings["push_politienieuws"] = s.pushNieuwsPolitie
         settings["push_opsporing"] = s.pushOpsporing
         settings["push_vermissing"] = s.pushVermissing
         settings["push_getuigen"] = s.pushGetuigen
         settings["push_persalarm"] = s.pushPersalarm
         settings["push_vnog"] = s.pushVnog
-        settings["push_vr_incidenten"] = s.pushVrIncidenten
+        settings["push_vr_incidenten"] = false
         settings["push_incident_updates"] = s.pushIncidentUpdates
         let gebied = Landelijk.shared.pushVelden
         if gebied.isEmpty || gebied["gebied"] as? String == Gebied.regio.rawValue {
@@ -402,8 +403,8 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
                         UIApplication.shared.open(link)
                         #endif
                     } else if let statistiek {
-                        let cat = StatCategorie.allCases.first { $0.aliassen.contains(statistiek.lowercased()) } ?? .alle
-                        Router.shared.openStatistiek(cat)
+                        // Only categories that are in the app (P2000, Politie); other statistics pushes are ignored.
+                        if let cat = StatCategorie.van(statistiek) { Router.shared.openStatistiek(cat) }
                     } else if let bericht { Router.shared.openBericht(id: bericht) }
                     else if let nieuws { PushManager.route(nieuws: nieuws) }
                     else if let waarschuwing { PushManager.route(waarschuwing: waarschuwing) }

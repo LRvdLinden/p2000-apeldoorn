@@ -9,10 +9,6 @@ extension StatCategorie {
         case .alle: return L("Alle hulpdiensten")
         case .p2000: return "P2000"
         case .politie: return L("Politie Open Data")
-        case .brandweer: return L("Brandweer Open Data")
-        case .ambulance: return L("Ambulancezorg Open Data")
-        case .helikopters: return L("Helikopters")
-        case .locaties: return L("Hulpdienstlocaties")
         }
     }
 
@@ -21,10 +17,6 @@ extension StatCategorie {
         case .alle: return L("Gecombineerde kerncijfers en trends")
         case .p2000: return L("Meldingen, prioriteiten en incidenten")
         case .politie: return L("Criminaliteit, overlast en reactietijden")
-        case .brandweer: return L("Incidenten, kazernes en opkomsttijden")
-        case .ambulance: return L("Inzetten, urgenties en responstijden")
-        case .helikopters: return L("Vluchten, registraties en trends")
-        case .locaties: return L("Kazernes, bureaus en standplaatsen")
         }
     }
 }
@@ -40,19 +32,10 @@ struct StatCategorieIcoon: View {
             switch categorie {
             case .p2000:
                 TegelAfbeelding(naam: "tegel_p2000", size: size)
-            case .locaties:
-                // Same tile as Posten in Kaartlagen.
-                LaagTegel(kleur: kleur, symbool: "house.fill", size: size)
             case .alle:
                 tegel(Image("tab_statistieken").renderingMode(.template).resizable().scaledToFit().foregroundStyle(kleur), kleur: kleur)
-            case .helikopters:
-                tegel(Image("heli_lifeliner_ec135").resizable().scaledToFit(), kleur: kleur)
             case .politie:
                 tegel(Image("icon_politie").resizable().scaledToFit(), kleur: kleur)
-            case .brandweer:
-                tegel(Image("icon_brandweer").resizable().scaledToFit(), kleur: kleur)
-            case .ambulance:
-                tegel(Image("icon_ambulance").resizable().scaledToFit(), kleur: kleur)
             }
         }
         .frame(width: size, height: size)
@@ -264,7 +247,6 @@ struct StatCategorieView: View {
     private var ondersteuning: StatOndersteuning {
         var t = bronnen.filters(categorie)
         t.formUnion((block?.filters ?? []).filter { !$0.hasPrefix("categorie:") })
-        if categorie == .locaties { t = t.filter { $0.hasPrefix("geo:") } }
         return StatOndersteuning(t)
     }
 
@@ -308,7 +290,7 @@ struct StatCategorieView: View {
         .onAppear(perform: kiesGeldigeTab)
         .onChange(of: tabs.map(\.id)) { _, _ in kiesGeldigeTab() }
         .refreshable {
-            if categorie == .p2000 || categorie == .helikopters {
+            if categorie == .p2000 {
                 await legacy.laad(force: true)
                 await store.refresh()
                 await WaarschuwingStore.shared.refresh()
@@ -346,7 +328,7 @@ struct StatCategorieView: View {
     private var filterRegel: some View {
         let f = filterStore.filters
         var delen = [f.geo.naam]
-        if categorie != .locaties {
+        do {
             switch f.periode {
             case "maand": delen.append("\(Calendar.current.monthSymbols[max(0, min(11, f.maand - 1))]) \(f.jaar)")
             case "week", "dag", "aangepast":
@@ -381,12 +363,8 @@ struct StatCategorieView: View {
             // The P2000 figures of before 2.1.1: today vs. yesterday, the warnings and the last 28 days.
             if apiTab { Text(L("Vandaag en gisteren")).font(AppFont.heading(24)).padding(.top, 8) }
             P2000VandaagSectie()
-            Laatste28DagenSectie(metHelis: false)
-        }
-        if isOverzicht && categorie == .helikopters, let h = legacy.stat?.helikopters, (h.inzetten ?? 0) > 0 || !h.perToestel.isEmpty {
-            Text(Lf("Traumahelikopters, laatste %lld dagen", legacy.stat?.dagen ?? 28)).font(AppFont.heading(22)).padding(.top, 8)
-            TraumaheliStatKaart(helis: h)
-            Text(L("Inzetten van traumahelikopters volgens P2000 in het werkgebied.")).font(.caption).foregroundStyle(.secondary)
+            // Build 140: the trauma helicopter card is back here, in the last 28 days (as before 2.1.1).
+            Laatste28DagenSectie(metHelis: true)
         }
     }
 
@@ -427,11 +405,6 @@ struct StatCategorieView: View {
         let pad = categorie.pad
         var query: [String: String]
         switch categorie {
-        case .locaties:
-            query = [:]
-            if let code = filterStore.filters.geo.code { query["geo"] = code }
-            let t = StatTabLabel.normaal(tab)
-            if t != "overzicht" && t != "kaart" { query["type"] = t }
         case .alle:
             query = filterStore.filters.query(tab: nil)
         default:

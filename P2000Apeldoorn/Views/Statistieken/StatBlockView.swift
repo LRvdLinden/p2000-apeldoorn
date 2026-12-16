@@ -33,9 +33,9 @@ struct StatBlockView: View {
             } else if block.isLeeg {
                 NietBeschikbaar(reden: block.reden ?? L("Voor deze keuze zijn (nog) geen gegevens gepubliceerd."), symbool: "tray")
             } else {
-                if !block.kerncijfers.isEmpty {
+                if !zichtbareKerncijfers.isEmpty {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 12)], alignment: .leading, spacing: 12) {
-                        ForEach(block.kerncijfers) { k in
+                        ForEach(zichtbareKerncijfers) { k in
                             if let doel = k.doel.flatMap(categorieVan), let openCategorie {
                                 Button { openCategorie(doel) } label: { KerncijferTegel(cijfer: k, metBron: categorie == .alle) }
                                     .buttonStyle(.plain)
@@ -68,6 +68,12 @@ struct StatBlockView: View {
             }
             BronVoet(block: block, categorie: categorie)
         }
+    }
+
+    /// Overview: only figures of the categories in the app (P2000, Politie); elsewhere all of them.
+    private var zichtbareKerncijfers: [StatBlock.Kerncijfer] {
+        guard categorie == .alle else { return block.kerncijfers }
+        return block.kerncijfers.filter { StatCategorie.van($0.doel) != nil }
     }
 
     /// The items are places with a spot on the map (not flights or other rows).
