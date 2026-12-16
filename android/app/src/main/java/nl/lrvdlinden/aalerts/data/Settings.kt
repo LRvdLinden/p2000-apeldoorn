@@ -228,6 +228,17 @@ object Settings {
     var pushNieuwsPolitie by bool("pushNieuwsPolitie", false, push = true)
     var pushNieuwsRegio by bool("pushNieuwsRegio", false, push = true)
     var pushKnmiOpgeheven by bool("pushKnmiOpgeheven", true, push = true)
+    // 2.1.1 Databronnen (contract §6): separate switches, all off by default. Police news and VNOG incidents keep their
+    // existing switches (pushNieuwsPolitie, pushVnog); those are also sent under the new keys.
+    var pushStatPolitie by bool("pushStatPolitie", false, push = true)
+    var pushStatBrandweer by bool("pushStatBrandweer", false, push = true)
+    var pushStatAmbulance by bool("pushStatAmbulance", false, push = true)
+    var pushOpsporing by bool("pushOpsporing", false, push = true)
+    var pushVermissing by bool("pushVermissing", false, push = true)
+    var pushGetuigen by bool("pushGetuigen", false, push = true)
+    var pushPersalarm by bool("pushPersalarm", false, push = true)
+    var pushVrIncidenten by bool("pushVrIncidenten", false, push = true)
+    var pushIncidentUpdates by bool("pushIncidentUpdates", false, push = true)
     var quietFrom by int("quietFrom", 23 * 60, push = true)
     var quietTo by int("quietTo", 7 * 60, push = true)
     var criticalAlerts by bool("criticalAlerts", true, push = true)
@@ -404,7 +415,8 @@ object Settings {
         if (volgtCapcode(m)) return true
         // All of the Netherlands or a radius (access per device): the server picked the area, the place filter is skipped.
         val landelijk = Landelijk.actief
-        if (diensten.isNotEmpty() && m.soort.key !in diensten && (m.subdienst ?: "") !in diensten) return false
+        // 2.1.1: "persalarm" in Disciplines shows the press alarms of the police (alongside the other choices).
+        if (diensten.isNotEmpty() && m.soort.key !in diensten && (m.subdienst ?: "") !in diensten && !(m.persalarm == true && "persalarm" in diensten)) return false
         if (!landelijk && !Werkgebied.matches(m, plaatsen)) return false
         if (landelijk && !Landelijk.inRegios(m.lat, m.lon)) return false
         if (prioriteiten.isNotEmpty() && (m.prioriteit ?: "").uppercase() !in prioriteiten) return false
@@ -472,6 +484,18 @@ object Settings {
                     "altijd" to it.altijd, "van" to it.van, "tot" to it.tot, "dagen" to it.dagen.sorted())
             },
         )
+        // 2.1.1 Databronnen: the new switches, additive next to the existing settings (same keys as iOS).
+        out["push_stat_politie"] = pushStatPolitie
+        out["push_stat_brandweer"] = pushStatBrandweer
+        out["push_stat_ambulance"] = pushStatAmbulance
+        out["push_politienieuws"] = pushNieuwsPolitie
+        out["push_opsporing"] = pushOpsporing
+        out["push_vermissing"] = pushVermissing
+        out["push_getuigen"] = pushGetuigen
+        out["push_persalarm"] = pushPersalarm
+        out["push_vnog"] = pushVnog
+        out["push_vr_incidenten"] = pushVrIncidenten
+        out["push_incident_updates"] = pushIncidentUpdates
         // 2.1.1 Stookwijzer: area (pc4, else place, else spot), the name in the notification, from which code, also when yellow again.
         out["stookwijzer"] = if (!stookAan || !stookHeeftPlek) mapOf("aan" to false) else mutableMapOf<String, Any?>("aan" to true, "vanaf" to stookVanaf, "opgeheven" to stookOpgeheven,
             "naam" to stookPlaats.ifBlank { stookPc4 }).apply {

@@ -81,6 +81,8 @@ data class Melding(
     val incident: String? = null,
     /** The hectometre post the server found and placed on the map ("A50 Re hm 123,4"), also from the full text. */
     val hm: HmInfo? = null,
+    /** 2.1.1: a press alarm of the police, recognised by the server in the P2000 stream; null on older servers. */
+    val persalarm: Boolean? = null,
 ) {
     val datum: Instant get() = parseInstant(datumTijd) ?: Instant.EPOCH
     val millis: Long get() = datum.toEpochMilli()

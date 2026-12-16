@@ -123,6 +123,8 @@ fun MeldingRow(m: Melding, rond: Boolean = false, onClick: () -> Unit) {
                 PrioBadge(m)
                 if (m.isRecent) LiveBadge()
                 if (!m.grip.isNullOrBlank()) Tag("GRIP ${m.grip}", Color(0xFF7C3AED))
+                // 2.1.1: a press alarm of the police.
+                if (m.persalarm == true) Tag(tr("PERSALARM", "PRESS ALARM"), Color(0xFF15428B))
                 Spacer(Modifier.weight(1f))
                 if (m.guid in Settings.bewaard) Icon(Icons.Filled.Bookmark, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
                 Settings.afstandKm(m)?.let { Text(if (it < 1) "${(it * 1000).roundToInt() / 10 * 10} m" else "%.1f km".format(it).replace('.', ','), color = Muted, fontSize = 12.sp) }

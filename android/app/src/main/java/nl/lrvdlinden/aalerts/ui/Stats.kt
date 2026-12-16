@@ -29,20 +29,17 @@ import nl.lrvdlinden.aalerts.data.*
 import nl.lrvdlinden.aalerts.tr
 import java.time.LocalDate
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The existing P2000 figures of today and yesterday (from the alerts on this device), unchanged; since 2.1.1 in the
+ * category P2000 under Statistieken (tab Overzicht), above the 28 days and the new P2000 statistics.
+ */
 @Composable
-fun StatsScreen(nav: Nav) {
-    val scope = rememberCoroutineScope()
+fun P2000Vandaag() {
     val today = LocalDate.now(ZONE)
     val t = remember(Store.meldingen) { Store.stats(today) }
     val y = remember(Store.meldingen) { Store.stats(today.minusDays(1)) }
     val gray = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-    LaunchedEffect(Unit) { Store.refreshAlleWaarschuwingen() }
-
-    Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets.statusBars,
-        topBar = { TopAppBar(title = { Text(tr("Statistieken", "Statistics"), fontWeight = FontWeight.Bold) }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)) }) { pad ->
-        PullToRefreshBox(isRefreshing = false, onRefresh = { scope.launch { StatistiekStore.laad(force = true); Store.refresh(); Store.refreshAlleWaarschuwingen() } }, modifier = Modifier.padding(pad)) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SectionCard(tr("Vandaag vs. gisteren", "Today vs. yesterday"), Icons.Outlined.CalendarToday) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         TotalTile(tr("Vandaag", "Today"), t.totaal, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
@@ -92,16 +89,12 @@ fun StatsScreen(nav: Nav) {
                 if (t.perCategorie.isNotEmpty()) SectionCard(tr("Meest voorkomend vandaag", "Most common today"), Icons.AutoMirrored.Outlined.List) {
                     t.perCategorie.entries.sortedByDescending { it.value }.take(8).forEach { InfoRow(it.key, "${it.value}") }
                 }
-                WaarschuwingStats(nav)
-                Laatste28Dagen(nav)
                 Text(tr("Statistieken worden berekend uit de meldingen van vandaag en gisteren.", "Statistics are calculated from today's and yesterday's alerts."), color = Muted, fontSize = 11.sp)
-            }
-        }
     }
 }
 
 @Composable
-private fun WaarschuwingStats(nav: Nav) {
+fun WaarschuwingStats(nav: Nav) {
     val list = Store.alleWaarschuwingen.ifEmpty { Store.waarschuwingen }
     SectionCard(tr("Waarschuwingen (30 dagen)", "Warnings (30 days)"), Icons.Outlined.WarningAmber) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -33,6 +33,7 @@ import nl.lrvdlinden.aalerts.R
 import nl.lrvdlinden.aalerts.data.Settings
 import nl.lrvdlinden.aalerts.data.Store
 import nl.lrvdlinden.aalerts.data.MeldingFilter
+import nl.lrvdlinden.aalerts.data.StatCategorie
 import nl.lrvdlinden.aalerts.tr
 import java.net.URLDecoder
 import java.net.URLEncoder
@@ -139,6 +140,8 @@ fun AAlertsRoot(activity: MainActivity) {
                 is Bestemming.Melding -> if (dest.kaart) nav.toonOpKaart(dest.guid) else nav.melding(dest.guid)
                 is Bestemming.Waarschuwing -> nav.waarschuwing(dest.id)
                 is Bestemming.Nieuws -> nav.nieuws(dest.id)
+                is Bestemming.Bericht -> { nav.tab = Tab.ACTUEEL; nav.open("bericht/${enc(dest.id)}") }
+                is Bestemming.Statistiek -> { nav.tab = Tab.STATISTIEKEN; StatCategorie.van(dest.categorie)?.let { nav.open("statistiek/${it.key}/-") } }
             }
             activity.bestemming = null
         }
@@ -179,6 +182,9 @@ fun AAlertsRoot(activity: MainActivity) {
                     composable("knmi-drempel") { KnmiDrempelScreen(nav) }
                     composable("stookwijzer-instellingen") { StookwijzerInstellingenScreen(nav) }
                     composable("stookwijzer-detail") { StookwijzerDetailScreen(nav) }
+                    // 2.1.1 Statistieken: a category with its tabs ("-" = the first tab); official messages in Actueel.
+                    composable("statistiek/{cat}/{tab}") { StatCategorieScreen(it.arguments?.getString("cat") ?: "", it.arguments?.getString("tab"), nav) }
+                    composable("bericht/{id}") { BerichtDetailScreen(dec(it.arguments?.getString("id") ?: ""), nav) }
                 }
                 ReviewPrompt()
             }

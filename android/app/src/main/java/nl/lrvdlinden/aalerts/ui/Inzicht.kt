@@ -115,12 +115,12 @@ fun AfkortingenScreen(nav: Nav) {
 
 /** "Laatste 28 dagen" in Statistieken: figures from the server (all alerts, not only what this device loaded). */
 @Composable
-fun Laatste28Dagen(nav: Nav) {
+fun Laatste28Dagen(nav: Nav, metHelis: Boolean = true) {
     LaunchedEffect(Unit) { StatistiekStore.laad() }
     Text(tr("Laatste 28 dagen", "Last 28 days"), fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
     val s = StatistiekStore.stat
     when {
-        s != null -> StatistiekKaarten(s, nav)
+        s != null -> StatistiekKaarten(s, nav, metHelis = metHelis)
         StatistiekStore.fout != null -> SectionCard(tr("Laatste 28 dagen", "Last 28 days"), Icons.Outlined.WarningAmber) {
             Text(tr("Cijfers konden niet worden geladen (${StatistiekStore.fout}).", "Figures could not be loaded (${StatistiekStore.fout})."), color = Muted, fontSize = 13.sp)
         }
@@ -129,7 +129,7 @@ fun Laatste28Dagen(nav: Nav) {
 }
 
 @Composable
-fun StatistiekKaarten(s: Statistiek, nav: Nav, metPlaatsen: Boolean = true, metEenheden: Boolean = true) {
+fun StatistiekKaarten(s: Statistiek, nav: Nav, metPlaatsen: Boolean = true, metEenheden: Boolean = true, metHelis: Boolean = true) {
     val rood = Color(0xFFDC2626)
     SectionCard(tr("${s.dagen} dagen", "${s.dagen} days"), Icons.Outlined.CalendarMonth) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -194,12 +194,17 @@ fun StatistiekKaarten(s: Statistiek, nav: Nav, metPlaatsen: Boolean = true, metE
             RijMetBalk(e.titel, e.aantal, max, Dienst.of(e.dienst).color, e.code?.takeIf { it.isNotBlank() }?.let { c -> { nav.open(MeldingFilter.Eenheid(c, e.naam).route) } })
         }
     }
-    s.helikopters?.takeIf { (it.inzetten ?: 0) > 0 || it.perToestel.isNotEmpty() }?.let { h ->
-        SectionCard(tr("Traumahelikopters", "Air ambulances"), Icons.Outlined.FlightTakeoff) {
-            h.inzetten?.let { Text(tr("$it inzetten", "$it missions"), fontSize = 20.sp, fontWeight = FontWeight.Bold) }
-            val max = (h.perToestel.maxOfOrNull { it.aantal } ?: 1).coerceAtLeast(1)
-            h.perToestel.forEach { t -> RijMetBalk(t.naam, t.aantal, max, Dienst.TRAUMAHELI.color, null) }
-        }
+    if (metHelis) s.helikopters?.let { HeliInzetten(it, s.dagen) }
+}
+
+/** The existing air ambulance figures of the last days (since 2.1.1 also in the category Helikopters). */
+@Composable
+fun HeliInzetten(h: StatHelis, dagen: Int? = null) {
+    if ((h.inzetten ?: 0) <= 0 && h.perToestel.isEmpty()) return
+    SectionCard(tr("Traumahelikopters", "Air ambulances") + (dagen?.let { tr(" ($it dagen)", " ($it days)") } ?: ""), Icons.Outlined.FlightTakeoff) {
+        h.inzetten?.let { Text(tr("$it inzetten", "$it missions"), fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+        val max = (h.perToestel.maxOfOrNull { it.aantal } ?: 1).coerceAtLeast(1)
+        h.perToestel.forEach { t -> RijMetBalk(t.naam, t.aantal, max, Dienst.TRAUMAHELI.color, null) }
     }
 }
 

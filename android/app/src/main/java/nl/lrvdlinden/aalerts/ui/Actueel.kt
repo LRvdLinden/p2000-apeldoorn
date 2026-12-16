@@ -129,7 +129,13 @@ private sealed class ActueelRij {
     abstract val datum: Instant
     data class N(val x: NieuwsItem) : ActueelRij() { override val key get() = x.id; override val datum: Instant get() = x.laatste }
     data class V(val v: VerkeerItem) : ActueelRij() { override val key get() = "v:${v.id}"; override val datum: Instant get() = v.startAt ?: Instant.EPOCH }
+    /** 2.1.1: an official message (police news, missing person, wanted, witness appeal, safety region incident). */
+    data class B(val b: Bericht) : ActueelRij() { override val key get() = "b:${b.id}"; override val datum: Instant get() = b.laatste }
 }
+
+/** Filter keys of the official messages (Bericht.filterKey) and whether a key belongs to them. */
+private val BERICHT_FILTERS = setOf("vermissing", "opsporing", "getuigen", "veiligheidsregio")
+private fun berichtPast(b: Bericht, filter: String?): Boolean = filter == null || b.filterKey == filter
 
 /** Tab Actueel (2.1.1): the Nieuws tab as it was (all kinds, same cards and details), with traffic near you added. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -140,26 +146,32 @@ fun ActueelScreen(nav: Nav) {
     var refreshing by remember { mutableStateOf(false) }
     LaunchedEffect(Settings.stookAan, Settings.stookPc4, Settings.stookLat) { if (Settings.stookAan && Settings.stookHeeftPlek) StookData.laadHier() }
     LaunchedEffect(Unit) {
-        NieuwsStore.load(); Store.refreshVerkeerBuurt()
-        while (true) { delay(120_000); NieuwsStore.load(force = true); Store.refreshVerkeerBuurt(true) }
+        NieuwsStore.load(); Store.refreshVerkeerBuurt(); BerichtenStore.load()
+        while (true) { delay(120_000); NieuwsStore.load(force = true); Store.refreshVerkeerBuurt(true); BerichtenStore.load(force = true) }
     }
     val verkeer = Actueel.verkeer(Store.verkeerBuurt?.items.orEmpty())
+    // 2.1.1: official messages, never twice (not when the same message is already a news item).
+    val berichten = remember(BerichtenStore.items, NieuwsStore.items) { BerichtenStore.items.filter { !BerichtenStore.alInNieuws(it, NieuwsStore.items) } }
     val lijst: List<ActueelRij> = (
-        (if (filter == "verkeer") emptyList() else NieuwsStore.items.filter { it.hoortBij(filter) }.map { ActueelRij.N(it) }) +
+        (if (filter == "verkeer" || filter in BERICHT_FILTERS) emptyList() else NieuwsStore.items.filter { it.hoortBij(filter) }.map { ActueelRij.N(it) }) +
+            (if (filter == "verkeer" || filter == "liveblog" || filter == "regionaal" || filter == "weer") emptyList() else berichten.filter { berichtPast(it, filter) }.map { ActueelRij.B(it) }) +
             // Traffic only under the button Verkeer, not under Alles.
             (if (filter == "verkeer") verkeer.map { ActueelRij.V(it) } else emptyList())
         ).sortedByDescending { it.datum }
     // A chosen category that became empty after a refresh: back to Alles.
-    val leeg = filter != null && (if (filter == "verkeer") verkeer.isEmpty() else NieuwsStore.items.isNotEmpty() && NieuwsStore.items.none { it.hoortBij(filter) })
+    val leeg = filter != null && (if (filter == "verkeer") verkeer.isEmpty() else if (filter in BERICHT_FILTERS) berichten.none { berichtPast(it, filter) }
+        else NieuwsStore.items.isNotEmpty() && NieuwsStore.items.none { it.hoortBij(filter) } && berichten.none { berichtPast(it, filter) })
     LaunchedEffect(leeg) { if (leeg) filter = null }
-    PullToRefreshBox(isRefreshing = refreshing, onRefresh = { scope.launch { refreshing = true; NieuwsStore.load(force = true); Store.refreshVerkeerBuurt(true); refreshing = false } }) {
+    PullToRefreshBox(isRefreshing = refreshing, onRefresh = { scope.launch { refreshing = true; NieuwsStore.load(force = true); Store.refreshVerkeerBuurt(true); BerichtenStore.load(force = true); refreshing = false } }) {
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
             item { Text(tr("Actueel", "Latest"), fontSize = 30.sp, fontWeight = FontWeight.Bold) }
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Only the categories that have something now ("Alles" always).
-                    val knoppen = listOf(null to tr("Alles", "All"), "liveblog" to tr("Liveblogs", "Live blogs"), "politie" to tr("Politie", "Police"), "regionaal" to tr("Regio", "Region"), "weer" to tr("Weer", "Weather"), "verkeer" to tr("Verkeer", "Traffic"))
-                        .filter { (k, _) -> k == null || k == filter || (if (k == "verkeer") verkeer.isNotEmpty() else NieuwsStore.items.any { it.hoortBij(k) }) }
+                    val knoppen = listOf(null to tr("Alles", "All"), "liveblog" to tr("Liveblogs", "Live blogs"), "politie" to tr("Politie", "Police"),
+                        "vermissing" to tr("Vermissingen", "Missing persons"), "opsporing" to tr("Opsporing", "Wanted"), "getuigen" to tr("Getuigenoproepen", "Witness appeals"),
+                        "veiligheidsregio" to tr("Veiligheidsregio", "Safety region"), "regionaal" to tr("Regio", "Region"), "weer" to tr("Weer", "Weather"), "verkeer" to tr("Verkeer", "Traffic"))
+                        .filter { (k, _) -> k == null || k == filter || (if (k == "verkeer") verkeer.isNotEmpty() else NieuwsStore.items.any { it.hoortBij(k) } || berichten.any { it.filterKey == k }) }
                     items(knoppen) { (k, t) ->
                         FilterChip(selected = filter == k, onClick = { filter = k }, label = { Text(t) },
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = RED, selectedLabelColor = Color.White))
@@ -167,7 +179,7 @@ fun ActueelScreen(nav: Nav) {
                 }
             }
             // Stookwijzer on for a place: a compact card above the news (under Alles and Weer, not under Verkeer).
-            val stook = StookData.hier?.takeIf { Settings.stookAan && Settings.stookHeeftPlek }
+            val stook = StookData.hier?.takeIf { Settings.stookAan && Settings.stookHeeftPlek && (it.advies?.code == "oranje" || it.advies?.code == "rood") }
             if (stook != null && (filter == null || filter == "weer")) item(key = "stookwijzer") { StookwijzerKaartje(stook) { nav.open("stookwijzer-instellingen") } }
             when {
                 NieuwsStore.loading && NieuwsStore.items.isEmpty() && verkeer.isEmpty() -> item { Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
@@ -177,11 +189,13 @@ fun ActueelScreen(nav: Nav) {
                     when (r) {
                         is ActueelRij.N -> { val open = { nav.openNieuws(r.x) }; if (i == 0) NieuwsHero(r.x, open) else NieuwsRij(r.x, open) }
                         is ActueelRij.V -> { val open = { nav.toonVerkeer(r.v) }; if (i == 0) VerkeerHero(r.v, open) else VerkeerRij(r.v, open) }
+                        is ActueelRij.B -> { val open = { nav.open("bericht/${enc(r.b.id)}") }; if (i == 0) BerichtHero(r.b, open) else BerichtRij(r.b, open) }
                     }
                 }
             }
             item {
-                Text(tr("Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws, met hun eigen foto's. Verkeer: NDW.", "Police news: source politie.nl, images are stock photos. Regional news: 112 Nieuws, with their own photos. Traffic: NDW."),
+                Text(tr("Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws, met hun eigen foto's. Verkeer: NDW.", "Police news: source politie.nl, images are stock photos. Regional news: 112 Nieuws, with their own photos. Traffic: NDW.") +
+                    (if (berichten.isNotEmpty()) tr(" Vermissingen, opsporing, getuigenoproepen en veiligheidsregio-berichten: de officiële bron staat bij elk bericht, met de foto's van die bron.", " Missing persons, wanted, witness appeals and safety region messages: the official source is named with every message, with the photos of that source.") else ""),
                     color = Muted, fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
             }
         }
