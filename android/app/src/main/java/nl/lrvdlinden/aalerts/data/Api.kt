@@ -118,11 +118,7 @@ object Api {
     // 2.1.1 Databronnen (contract deel 5): statistics in one format, regions and official messages.
 
     /** GET /v1/statistics/sources: a list, or {"bronnen": […]}; throws when the server does not know it. */
-    suspend fun statBronnen(): List<StatSource> {
-        val el = AppJson.parseToJsonElement(getText("${base}v1/statistics/sources"))
-        val lijst = (el as? JsonArray) ?: (el as? JsonObject)?.let { o -> (o["bronnen"] ?: o["sources"] ?: o["items"]) as? JsonArray } ?: JsonArray(emptyList())
-        return lijst.mapNotNull { runCatching { AppJson.decodeFromJsonElement<StatSource>(it) }.getOrNull() }
-    }
+    suspend fun statBronnen(): List<StatSource> = parseBronnen(getText("${base}v1/statistics/sources"))
     /** One StatBlock; a plain list (locations) becomes a block with only items. */
     suspend fun statBlok(pad: String, query: String): StatBlock {
         // A refused area (police: HTTP 403) still answers with a StatBlock that says why.
@@ -133,28 +129,18 @@ object Api {
                 body
             }
         }
-        val el = AppJson.parseToJsonElement(tekst)
-        return if (el is JsonArray) StatBlock(items = el) else AppJson.decodeFromJsonElement(el)
+        return parseStatBlok(tekst)
     }
     /** GET /v1/regions?niveau=&q=&parent= */
     suspend fun regios(niveau: String, q: String?, parent: String?): List<StatRegio> {
         val url = "${base}v1/regions?niveau=${enc(niveau)}" + (q?.takeIf { it.isNotBlank() }?.let { "&q=" + enc(it) } ?: "") + (parent?.let { "&parent=" + enc(it) } ?: "")
-        val el = AppJson.parseToJsonElement(getText(url))
-        // {"niveau", "parent", "bron", "regios": […]}; only the areas this device may choose.
-        val lijst = (el as? JsonArray) ?: (el as? JsonObject)?.let { o -> (o["regios"] ?: o["items"]) as? JsonArray } ?: JsonArray(emptyList())
-        return lijst.mapNotNull { runCatching { AppJson.decodeFromJsonElement<StatRegio>(it) }.getOrNull() }
+        return parseRegios(getText(url))
     }
     /**
-     * The area of the official messages: the server gives a device without nationwide access its own area (VR06 and
-     * national messages). A device with access: all of the Netherlands, one chosen safety region, or (Heel Nederland
-     * off) the own region.
+     * The area of the official messages: always the own safety region (also for a device with nationwide access);
+     * Actueel keeps only the working area (Apeldoorn and Teuge), see [inWerkgebied].
      */
-    private fun berichtGebied(): String = when {
-        !Landelijk.toegang -> ""
-        !Landelijk.actief -> "&regio=VR06"
-        Landelijk.regios.size == 1 -> "&regio=VR%02d".format(Landelijk.regios.first())
-        else -> ""
-    }
+    private fun berichtGebied(): String = "&regio=VR06"
     /** Official messages (police news, missing persons, wanted) of the area of this device. */
     suspend fun berichten(pad: String): List<Bericht> = berichtLijst(getText("$base$pad?per_pagina=100" + berichtGebied()))
     /** Incidents and messages of the safety regions (the same area rules). */
@@ -167,11 +153,7 @@ object Api {
     suspend fun incidentBerichten(id: String): List<Bericht> = runCatching { timelineBerichten(getText("${base}v1/incidents/${padId(id)}/timeline")) }.getOrDefault(emptyList())
     /** Ids as the routes expect them ("politie:ab12", "vnog:123"): unchanged when they are safe, else encoded. */
     private fun padId(id: String): String = if (Regex("^[\\w:.-]{6,90}$").matches(id)) id else enc(id)
-    private fun berichtLijst(json: String): List<Bericht> {
-        val el = AppJson.parseToJsonElement(json)
-        val lijst = (el as? JsonArray) ?: (el as? JsonObject)?.let { o -> (o["items"] ?: o["berichten"]) as? JsonArray } ?: JsonArray(emptyList())
-        return lijst.mapNotNull { runCatching { AppJson.decodeFromJsonElement<Bericht>(it) }.getOrNull() }
-    }
+    private fun berichtLijst(json: String): List<Bericht> = parseBerichten(json)
 
     /** The share image of an alert as PNG bytes (og 1200×630, vierkant 1080×1350, staand 1080×1920). */
     suspend fun afbeelding(guid: String, formaat: String): ByteArray = withContext(Dispatchers.IO) {

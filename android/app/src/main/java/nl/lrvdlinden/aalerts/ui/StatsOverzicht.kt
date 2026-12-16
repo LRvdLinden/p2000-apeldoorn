@@ -374,8 +374,9 @@ fun StatCategorieScreen(key: String, startTab: String?, nav: Nav) {
     }
     LaunchedEffect(Unit) { StatStore.laadBronnen(); StatStore.controleerRechten() }
     val tabs = StatStore.tabs(cat)
-    var tab by rememberSaveable(cat) { mutableStateOf(startTab?.takeIf { s -> s != "-" } ?: "overzicht") }
-    LaunchedEffect(tabs) { if (tabs.isNotEmpty() && tabs.none { it.first == tab }) tab = tabs.first().first }
+    // The chosen tab, else the tab of a link, else the server's first tab with data; never a tab that is not there.
+    var gekozenTab by rememberSaveable(cat) { mutableStateOf(startTab?.takeIf { s -> s != "-" }) }
+    val tab = gekozenTab?.takeIf { t -> tabs.any { it.first == t } } ?: StatStore.standaardTab(cat) ?: "overzicht"
     var filterOpen by remember { mutableStateOf(false) }
     var blok by remember(cat, tab) { mutableStateOf<StatBlock?>(null) }
     var fout by remember(cat, tab) { mutableStateOf<String?>(null) }
@@ -403,13 +404,22 @@ fun StatCategorieScreen(key: String, startTab: String?, nav: Nav) {
             Box(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) { LocatieJaarBalk(geoNiveaus(cat, blok?.filters?.toSet() ?: StatStore.filters(cat))) }
             if (tabs.size > 1) ScrollableTabRow(selectedTabIndex = tabs.indexOfFirst { it.first == tab }.coerceAtLeast(0), edgePadding = 14.dp,
                 containerColor = MaterialTheme.colorScheme.background, contentColor = statTekstKleur(cat.kleur), divider = {}) {
-                tabs.forEach { (id, label) -> Tab(selected = id == tab, onClick = { tab = id }, text = { Text(label, fontWeight = if (id == tab) FontWeight.SemiBold else FontWeight.Normal) }) }
+                tabs.forEach { (id, label) -> Tab(selected = id == tab, onClick = { gekozenTab = id }, text = { Text(label, fontWeight = if (id == tab) FontWeight.SemiBold else FontWeight.Normal) }) }
             }
             PullToRefreshBox(isRefreshing = laden && blok != null, onRefresh = { scope.launch { poging++; if (cat == StatCategorie.P2000 || cat == StatCategorie.HELIKOPTERS || cat == StatCategorie.ALLE) { StatistiekStore.laad(force = true); Store.refresh() } } },
                 modifier = Modifier.fillMaxSize()) {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val breed = maxWidth >= 700.dp
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        // Partial data (e.g. stations but no imported figures yet): the remark of the source.
+                        StatStore.opmerkingen(cat).forEach { o ->
+                            Surface(shape = RoundedCornerShape(14.dp), color = statKleur(cat.kleur).copy(alpha = 0.08f), modifier = Modifier.fillMaxWidth()) {
+                                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
+                                    Icon(Icons.Outlined.Info, null, tint = Muted, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                                    Text(o, color = Muted, fontSize = 12.sp)
+                                }
+                            }
+                        }
                         CategorieInhoud(cat, tab, blok, laden, fout, serverTab, breed, nav) { poging++ }
                         Spacer(Modifier.height(24.dp))
                     }

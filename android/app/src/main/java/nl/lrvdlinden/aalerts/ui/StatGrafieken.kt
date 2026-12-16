@@ -348,7 +348,8 @@ fun StatTabelView(t: JsonElement) {
     val (kop, rijen) = when (t) {
         is JsonObject -> {
             val k = (t["kolommen"] as? JsonArray)?.map { (it as? JsonPrimitive)?.contentOrNull ?: (it as? JsonObject)?.get("label")?.jsonPrimitive?.contentOrNull ?: "" } ?: emptyList()
-            k to ((t["rijen"] as? JsonArray)?.map { r -> (r as? JsonArray)?.map { celTekst(it) } ?: emptyList() } ?: emptyList())
+            // Rows as lists, or as objects with the columns as keys (police: districts).
+            k to ((t["rijen"] as? JsonArray)?.map { r -> when (r) { is JsonArray -> r.map { celTekst(it) }; is JsonObject -> k.map { celTekst(r[it]) }; else -> emptyList() } } ?: emptyList())
         }
         is JsonArray -> {
             val objs = t.mapNotNull { it as? JsonObject }
@@ -391,6 +392,7 @@ fun BronVoet(b: StatBlock) {
             (b.kerncijfers.map { it.eenheid } + b.reeksen.map { it.eenheid }).mapNotNull { eenheidLabel(it) }.distinct().takeIf { it.isNotEmpty() }?.let { tr("Eenheid: ", "Unit: ") + it.joinToString(", ") },
         )
         regels.forEach { Text(it, color = Muted, fontSize = 11.sp) }
+        b.meta?.opmerking?.takeIf { it.isNotBlank() }?.let { Text(it, color = Muted, fontSize = 11.sp) }
         if (b.voorlopig) Text(tr("Deze cijfers zijn (deels) voorlopig en kunnen nog wijzigen.", "These figures are (partly) provisional and may still change."), color = Color(0xFFB45309), fontSize = 11.sp)
     }
 }
@@ -467,21 +469,6 @@ fun VluchtenLijst(items: List<JsonObject>) {
 
 // MARK: Locations (Hulpdienstlocaties) and map items
 
-fun JsonObject.tekst(vararg keys: String): String? = keys.firstNotNullOfOrNull { k -> (this[k] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } }
-fun JsonObject.getal(vararg keys: String): Double? = keys.firstNotNullOfOrNull { k -> (this[k] as? JsonPrimitive)?.doubleOrNull }
-
-/** Service of a location or map point ("politie", "brandweer", "ambulance", "mmt", "overig"). */
-fun locatieType(o: JsonObject): String {
-    val t = (o.tekst("type", "dienst", "soort", "categorie") ?: "").lowercase()
-    return when {
-        t.contains("mmt") || t.contains("trauma") || t.contains("heli") -> "mmt"
-        t.contains("politie") || t.contains("police") -> "politie"
-        t.contains("brand") || t.contains("fire") || t.contains("kazerne") -> "brandweer"
-        t.contains("ambu") || t.contains("standplaats") -> "ambulance"
-        else -> "overig"
-    }
-}
-
 fun locatieIcoon(type: String): Int? = when (type) {
     "politie" -> Dienst.POLITIE.icon
     "brandweer" -> Dienst.BRANDWEER.icon
@@ -556,45 +543,21 @@ fun LocatieDialoog(o: JsonObject, onDismiss: () -> Unit) {
 
 // MARK: Map with clustering (MapLibre, the map library of the app)
 
-private data class KaartPunt(val id: String, val lat: Double, val lon: Double, val type: String, val props: JsonObject)
-
 /** GeoJSON → points and areas. Points of the same spot cluster on the screen; areas get their colour from the value. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StatKaart(geo: JsonElement?, standaardKleur: String?, extraPunten: List<JsonObject>, typeFilter: Boolean = false, filterTypes: Set<String> = emptySet(), onTypes: ((Set<String>) -> Unit)? = null) {
-    val features = remember(geo) { ((geo as? JsonObject)?.get("features") as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList() }
-    val punten = remember(features, extraPunten) {
-        features.mapIndexedNotNull { i, f ->
-            val g = f["geometry"] as? JsonObject ?: return@mapIndexedNotNull null
-            if ((g["type"] as? JsonPrimitive)?.contentOrNull != "Point") return@mapIndexedNotNull null
-            val c = (g["coordinates"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.doubleOrNull } ?: return@mapIndexedNotNull null
-            if (c.size < 2) return@mapIndexedNotNull null
-            val p = f["properties"] as? JsonObject ?: JsonObject(emptyMap())
-            KaartPunt(p.tekst("id") ?: "f$i", c[1], c[0], locatieType(p).let { t -> if (t == "overig") standaardKleur ?: "overig" else t }, p)
-        } + extraPunten.mapIndexedNotNull { i, o ->
-            val la = o.getal("lat") ?: return@mapIndexedNotNull null; val lo = o.getal("lon", "lng") ?: return@mapIndexedNotNull null
-            KaartPunt(o.tekst("id") ?: "l$i", la, lo, locatieType(o), o)
-        }
+    // Points from the map; the list items only when the map has no points (they are the same locations).
+    val punten = remember(geo, extraPunten) {
+        val k = kaartPunten(geo, standaardKleur)
+        if (k.isNotEmpty()) k else itemPunten(extraPunten)
     }
     val zichtbaar = punten.filter { filterTypes.isEmpty() || it.type in filterTypes }
-    val vlakken = remember(features) {
-        features.mapIndexedNotNull { i, f ->
-            val g = f["geometry"] as? JsonObject ?: return@mapIndexedNotNull null
-            val t = (g["type"] as? JsonPrimitive)?.contentOrNull
-            val coords = g["coordinates"] as? JsonArray ?: return@mapIndexedNotNull null
-            fun ring(a: JsonArray) = a.mapNotNull { p -> (p as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.doubleOrNull }?.takeIf { it.size >= 2 } }
-            val ringen: List<List<List<Double>>> = when (t) {
-                "Polygon" -> coords.mapNotNull { (it as? JsonArray)?.let(::ring) }
-                "MultiPolygon" -> coords.flatMap { poly -> (poly as? JsonArray)?.mapNotNull { (it as? JsonArray)?.let(::ring) } ?: emptyList() }
-                else -> return@mapIndexedNotNull null
-            }
-            val p = f["properties"] as? JsonObject ?: JsonObject(emptyMap())
-            Triple(p.tekst("id", "code") ?: "v$i", ringen, p)
-        }
-    }
-    val maxWaarde = vlakken.mapNotNull { it.third.getal("waarde") }.maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
+    val vlakken = remember(geo) { kaartVlakken(geo) }
+    val maxWaarde = vlakken.mapNotNull { it.props.getal("waarde") }.maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
     var zoom by remember { mutableStateOf(9.0) }
     var gekozen by remember { mutableStateOf<JsonObject?>(null) }
+    var gekozenVlak by remember { mutableStateOf<JsonObject?>(null) }
     val besturing = remember { KaartBesturing() }
     val kleurBasis = statKleur(standaardKleur)
     // Grid clustering on the screen: one cell ≈ 48 dp at the current zoom.
@@ -613,11 +576,11 @@ fun StatKaart(geo: JsonElement?, standaardKleur: String?, extraPunten: List<Json
         }
     }.associateBy { it.first.id }
     val mapPoints = markers.values.map { it.first }
-    val areas = vlakken.map { (id, ringen, p) ->
-        val w = p.getal("waarde")
+    val areas = vlakken.map { v ->
+        val id = v.id; val ringen = v.ringen; val w = v.props.getal("waarde")
         MapArea("vlak:$id", ringen, argb(kleurBasis), fill = if (w == null) 0.05 else 0.12 + 0.5 * (w / maxWaarde), width = 1.0)
     }
-    val alle = punten.map { it.lat to it.lon } + vlakken.flatMap { v -> v.second.flatten().map { it[1] to it[0] } }
+    val alle = punten.map { it.lat to it.lon } + vlakken.flatMap { v -> v.ringen.flatten().map { it[1] to it[0] } }
     val camera = remember(geo, extraPunten.size) {
         if (alle.size >= 2) MapCamera(alle.first().first, alle.first().second, fit = alle.take(2000), key = geo.hashCode() + extraPunten.size)
         else alle.firstOrNull()?.let { MapCamera(it.first, it.second, 12.0, key = it) } ?: APELDOORN
@@ -640,13 +603,32 @@ fun StatKaart(geo: JsonElement?, standaardKleur: String?, extraPunten: List<Json
                     val (mp, g) = markers[id] ?: return@AMap
                     if (g.size > 1) besturing.naar(mp.lat, mp.lon, (zoom + 2).coerceAtMost(17.0)) else gekozen = g[0].props
                 },
-                onAreaClick = { id -> vlakken.firstOrNull { "vlak:" + it.first == id }?.let { gekozen = it.third; true } ?: false },
+                onAreaClick = { id -> vlakken.firstOrNull { "vlak:" + it.id == id }?.let { gekozenVlak = it.props; true } ?: false },
                 onViewport = { z, _, _, _, _ -> zoom = z })
         }
         Text(tr("Tik op een groep om in te zoomen, of op een punt of vlak voor de gegevens. Locaties kunnen om privacyredenen afgerond zijn.",
             "Tap a group to zoom in, or a point or area for its data. Locations may be rounded for privacy reasons."), color = Muted, fontSize = 11.sp)
     }
     gekozen?.let { LocatieDialoog(it) { gekozen = null } }
+    gekozenVlak?.let { VlakDialoog(it) { gekozenVlak = null } }
+}
+
+/** A district or neighbourhood on the map: its name and every figure the server gives for it. */
+@Composable
+private fun VlakDialoog(p: JsonObject, onDismiss: () -> Unit) {
+    val labels = mapOf("waarde" to tr("Geregistreerde misdrijven", "Registered crimes"), "woninginbraak" to tr("Woninginbraken", "Residential burglaries"),
+        "per_1000" to tr("Per 1.000 inwoners", "Per 1,000 inhabitants"), "inwoners" to tr("Inwoners", "Inhabitants"), "overlast" to tr("Overlast", "Nuisance"))
+    AlertDialog(onDismissRequest = onDismiss,
+        title = { Text(p.tekst("naam", "label") ?: p.tekst("code") ?: tr("Gebied", "Area")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                p.entries.filter { (k, v) -> k !in setOf("id", "code", "naam", "label", "kleur", "midden") && v is JsonPrimitive && !v.isString }.forEach { (k, v) ->
+                    InfoRow(labels[k] ?: k.replace('_', ' ').replaceFirstChar { it.uppercase() }, (v as JsonPrimitive).doubleOrNull?.let { statGetal(it) } ?: tr("Onbekend", "Unknown"))
+                }
+                p.tekst("code")?.let { Text(it, color = Muted, fontSize = 11.sp) }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Sluit", "Close")) } })
 }
 
 private fun argb(c: Color): Long = c.toArgb().toLong() and 0xFFFFFFFFL

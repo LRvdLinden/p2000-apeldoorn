@@ -93,7 +93,13 @@ data class StatVerdeling(val id: String = "", val label: String = "", val type: 
 data class StatHeatmap(val x: List<String> = emptyList(), val y: List<String> = emptyList(), val waarden: List<List<Double?>> = emptyList(), val label: String? = null, val kleur: String? = null)
 
 @Serializable
-data class StatMeta(@SerialName("cache_tot") val cacheTot: String? = null, @SerialName("volgende_sync") val volgendeSync: String? = null)
+data class StatMeta(
+    @SerialName("cache_tot") val cacheTot: String? = null,
+    @SerialName("volgende_sync") val volgendeSync: String? = null,
+    /** A remark of the server ("MMT-standplaatsen zijn landelijk", "opgebouwd sinds de eerste vlucht"). */
+    val opmerking: String? = null,
+    val totaal: Int? = null,
+)
 
 @Serializable
 data class StatBlock(
@@ -150,6 +156,11 @@ data class StatSource(
     /** Hidden in the beheer (the whole source or some tabs). */
     val verborgen: Boolean = false,
     @SerialName("verborgen_tabs") val verborgenTabs: List<String> = emptyList(),
+    /** The first tab with data (the category opens on it). */
+    @SerialName("standaard_tab") val standaardTab: String? = null,
+    /** Only part of the data (e.g. stations, but no imported figures yet): [opmerking] says why. */
+    val gedeeltelijk: Boolean = false,
+    val opmerking: String? = null,
 ) {
     val bruikbaar: Boolean get() = actief && beschikbaar && !verborgen
     /** A source with statistics tabs; an import source may not be available itself while tabs from other data are (stations). */
@@ -355,6 +366,8 @@ data class StatFilter(
         vergelijk?.takeIf { "vergelijk:$it" in ondersteund }?.let { p += "vergelijk=$it" }
         if (vergelijkGeo.isNotEmpty() && "vergelijk:geo" in ondersteund) p += "vergelijk_geo=" + Api.enc(vergelijkGeo.joinToString(",") { it.code })
         if (cat == StatCategorie.LOCATIES && tab in setOf("politie", "brandweer", "ambulance", "mmt")) p += "type=$tab"
+        // Lists of locations: the most the server gives in one page (the map has all of them).
+        if (cat == StatCategorie.LOCATIES || tab in setOf("kazernes", "standplaatsen", "mmt", "kaart", "vluchten")) p += "per_pagina=100"
         return p.joinToString("&")
     }
     /** "Apeldoorn · 2026", "Apeldoorn · mrt 2026". */
@@ -412,7 +425,7 @@ object StatStore {
     private lateinit var prefs: SharedPreferences
     var filter by mutableStateOf(StatFilter()); private set
     /** null: not loaded yet or the server does not know the sources (then only the existing statistics). */
-    var bronnen by mutableStateOf<List<StatSource>?>(null); private set
+    var bronnen by mutableStateOf<List<StatSource>?>(null); internal set // internal: the unit test sets real answers
     var bronnenGeladen by mutableStateOf(false); private set
     var overzicht by mutableStateOf<StatBlock?>(null); private set
     private var bronnenTijd = 0L
@@ -475,6 +488,16 @@ object StatStore {
         return uit
     }
 
+    /** The tab a category opens on: the server's first tab with data, else the first available one. */
+    fun standaardTab(cat: StatCategorie): String? {
+        val t = tabs(cat).map { it.first }
+        if (cat.heeftBestaand && "overzicht" in t) return "overzicht"
+        return bronnenVan(cat).mapNotNull { it.standaardTab }.firstOrNull { it in t } ?: t.firstOrNull()
+    }
+
+    /** Remarks of sources with partial data ("Nog geen geïmporteerde cijfers; kazernes en kaart wel"). */
+    fun opmerkingen(cat: StatCategorie): List<String> = bronnenVan(cat).filter { it.metTabs && it.gedeeltelijk }.mapNotNull { it.opmerking?.takeIf { o -> o.isNotBlank() } }.distinct()
+
     /** Filters the sources of a category support. */
     fun filters(cat: StatCategorie): Set<String> = bronnenVan(cat).filter { it.metTabs }.flatMap { it.filters }.toSet()
 
@@ -530,8 +553,8 @@ object BerichtenStore {
         if (gebied != laatsteGebied) { perLijst.clear(); laatsteGebied = gebied }
         antwoorden.forEach { (k, l) -> if (l != null) perLijst[k] = l }
         geladen = System.currentTimeMillis()
-        // A withdrawn or removed message disappears (also from a list that answered before).
-        items = ontdubbel(perLijst.values.flatten()).filter { it.tonen }.sortedByDescending { it.laatste }
+        // A withdrawn or removed message disappears (also from a list that answered before). Only the working area.
+        items = ontdubbel(perLijst.values.flatten()).filter { it.tonen && inWerkgebied(it) }.sortedByDescending { it.laatste }
     }
     private var laatsteGebied: String? = null
 
@@ -571,4 +594,96 @@ internal fun timelineBerichten(json: String): List<Bericht> {
         if (o["guid"] != null && o["titel"] == null) return@mapNotNull null
         runCatching { AppJson.decodeFromJsonElement<Bericht>(o) }.getOrNull()?.takeIf { it.tonen && it.bron != "p2000" }
     }.distinctBy { it.id.ifBlank { it.titel } }.sortedBy { it.gepubliceerdAt }
+}
+
+// MARK: Parsers (pure, also used by the unit test with real API answers)
+
+fun JsonObject.tekst(vararg keys: String): String? = keys.firstNotNullOfOrNull { k -> (this[k] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } }
+fun JsonObject.getal(vararg keys: String): Double? = keys.firstNotNullOfOrNull { k -> (this[k] as? JsonPrimitive)?.doubleOrNull }
+
+/** Service of a location or map point ("politie", "brandweer", "ambulance", "mmt", "overig"). */
+fun locatieType(o: JsonObject): String {
+    val t = (o.tekst("type", "dienst", "soort", "categorie", "kleur") ?: "").lowercase()
+    return when {
+        t.contains("mmt") || t.contains("trauma") || t.contains("heli") -> "mmt"
+        t.contains("politie") || t.contains("police") -> "politie"
+        t.contains("brand") || t.contains("fire") || t.contains("kazerne") -> "brandweer"
+        t.contains("ambu") || t.contains("standplaats") -> "ambulance"
+        else -> "overig"
+    }
+}
+
+data class KaartPunt(val id: String, val lat: Double, val lon: Double, val type: String, val props: JsonObject)
+data class KaartVlak(val id: String, val ringen: List<List<List<Double>>>, val props: JsonObject)
+
+private fun features(geo: JsonElement?): List<JsonObject> = ((geo as? JsonObject)?.get("features") as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList()
+
+/** Point features of a GeoJSON map ([lon, lat]); a point without a service gets [standaard]. */
+fun kaartPunten(geo: JsonElement?, standaard: String? = null): List<KaartPunt> = features(geo).mapIndexedNotNull { i, f ->
+    val g = f["geometry"] as? JsonObject ?: return@mapIndexedNotNull null
+    if ((g["type"] as? JsonPrimitive)?.contentOrNull != "Point") return@mapIndexedNotNull null
+    val c = (g["coordinates"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.doubleOrNull } ?: return@mapIndexedNotNull null
+    if (c.size < 2) return@mapIndexedNotNull null
+    val p = f["properties"] as? JsonObject ?: JsonObject(emptyMap())
+    KaartPunt(p.tekst("id", "code") ?: "f$i", c[1], c[0], locatieType(p).let { t -> if (t == "overig") standaard ?: "overig" else t }, p)
+}
+
+/** List items with lat/lon (locations) as map points. */
+fun itemPunten(items: List<JsonObject>): List<KaartPunt> = items.mapIndexedNotNull { i, o ->
+    val la = o.getal("lat") ?: return@mapIndexedNotNull null; val lo = o.getal("lon", "lng") ?: return@mapIndexedNotNull null
+    KaartPunt(o.tekst("id") ?: "l$i", la, lo, locatieType(o), o)
+}
+
+/** Polygon and MultiPolygon features (districts with properties.waarde). */
+fun kaartVlakken(geo: JsonElement?): List<KaartVlak> = features(geo).mapIndexedNotNull { i, f ->
+    val g = f["geometry"] as? JsonObject ?: return@mapIndexedNotNull null
+    val t = (g["type"] as? JsonPrimitive)?.contentOrNull
+    val coords = g["coordinates"] as? JsonArray ?: return@mapIndexedNotNull null
+    fun ring(a: JsonArray) = a.mapNotNull { p -> (p as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.doubleOrNull }?.takeIf { it.size >= 2 } }
+    val ringen: List<List<List<Double>>> = when (t) {
+        "Polygon" -> coords.mapNotNull { (it as? JsonArray)?.let(::ring) }
+        "MultiPolygon" -> coords.flatMap { poly -> (poly as? JsonArray)?.mapNotNull { (it as? JsonArray)?.let(::ring) } ?: emptyList() }
+        else -> return@mapIndexedNotNull null
+    }
+    val p = f["properties"] as? JsonObject ?: JsonObject(emptyMap())
+    KaartVlak(p.tekst("id", "code") ?: "v$i", ringen, p)
+}
+
+/** A StatBlock answer; a plain list (locations) becomes a block with only items. */
+fun parseStatBlok(json: String): StatBlock {
+    val el = AppJson.parseToJsonElement(json)
+    return if (el is JsonArray) StatBlock(items = el) else AppJson.decodeFromJsonElement(el)
+}
+
+/** GET /v1/statistics/sources: a list, or {"bronnen": […]}. One source that does not decode is skipped. */
+fun parseBronnen(json: String): List<StatSource> {
+    val el = AppJson.parseToJsonElement(json)
+    val lijst = (el as? JsonArray) ?: (el as? JsonObject)?.let { o -> (o["bronnen"] ?: o["sources"] ?: o["items"]) as? JsonArray } ?: JsonArray(emptyList())
+    return lijst.mapNotNull { runCatching { AppJson.decodeFromJsonElement<StatSource>(it) }.getOrNull() }
+}
+
+/** GET /v1/regions: {"niveau", "parent", "bron", "regios": […]}. */
+fun parseRegios(json: String): List<StatRegio> {
+    val el = AppJson.parseToJsonElement(json)
+    val lijst = (el as? JsonArray) ?: (el as? JsonObject)?.let { o -> (o["regios"] ?: o["items"]) as? JsonArray } ?: JsonArray(emptyList())
+    return lijst.mapNotNull { runCatching { AppJson.decodeFromJsonElement<StatRegio>(it) }.getOrNull() }
+}
+
+/** Message lists: {"items": […], "pagina", …} (or a plain list). One message that does not decode is skipped. */
+fun parseBerichten(json: String): List<Bericht> {
+    val el = AppJson.parseToJsonElement(json)
+    val lijst = (el as? JsonArray) ?: (el as? JsonObject)?.let { o -> (o["items"] ?: o["berichten"]) as? JsonArray } ?: JsonArray(emptyList())
+    return lijst.mapNotNull { runCatching { AppJson.decodeFromJsonElement<Bericht>(it) }.getOrNull() }
+}
+
+/**
+ * Actueel shows only messages of the working area (the municipality of Apeldoorn and Teuge), also for a device with
+ * nationwide access: municipality code GM0200, a place of the working area, or a spot inside the municipality.
+ */
+fun inWerkgebied(b: Bericht): Boolean {
+    if (b.gemeenteCode?.uppercase() == "GM0200") return true
+    if (b.plaats?.let { Werkgebied.plaats(it) } != null) return true
+    val la = b.lat; val lo = b.lon
+    if (la != null && lo != null) return Werkgebied.contains(la, lo, 0.0)
+    return false
 }
