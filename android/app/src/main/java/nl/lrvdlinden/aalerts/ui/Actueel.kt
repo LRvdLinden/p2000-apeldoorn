@@ -167,7 +167,7 @@ fun ActueelScreen(nav: Nav) {
                 }
             }
             // Stookwijzer on for a place: a compact card above the news (under Alles and Weer, not under Verkeer).
-            val stook = StookData.hier?.takeIf { Settings.stookAan && Settings.stookHeeftPlek }
+            val stook = StookData.hier?.takeIf { Settings.stookAan && Settings.stookHeeftPlek && (it.advies?.code == "oranje" || it.advies?.code == "rood") }
             if (stook != null && (filter == null || filter == "weer")) item(key = "stookwijzer") { StookwijzerKaartje(stook) { nav.open("stookwijzer-instellingen") } }
             when {
                 NieuwsStore.loading && NieuwsStore.items.isEmpty() && verkeer.isEmpty() -> item { Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
