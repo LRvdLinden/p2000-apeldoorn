@@ -246,32 +246,24 @@ data class BerichtUpdate(val tijd: String? = null, val tekst: String = "", val t
 }
 
 /** The categories under the Statistieken tab, in the fixed order. */
+/**
+ * The categories under the Statistieken tab, in the fixed order. Fire brigade, ambulance, helicopters and emergency
+ * service locations are not part of the app (removed in 2.1.1 on request): their sources, links and pushes are ignored.
+ */
 enum class StatCategorie(val key: String, val kleur: String) {
     ALLE("alle", "overig"),
     P2000("p2000", "p2000"),
-    POLITIE("politie", "politie"),
-    BRANDWEER("brandweer", "brandweer"),
-    AMBULANCE("ambulance", "ambulance"),
-    HELIKOPTERS("helikopters", "heli"),
-    LOCATIES("locaties", "overig");
+    POLITIE("politie", "politie");
 
     val titel: String get() = when (this) {
         ALLE -> tr("Alle hulpdiensten", "All emergency services")
         P2000 -> "P2000"
         POLITIE -> tr("Politie Open Data", "Police Open Data")
-        BRANDWEER -> tr("Brandweer Open Data", "Fire Brigade Open Data")
-        AMBULANCE -> tr("Ambulancezorg Open Data", "Ambulance Care Open Data")
-        HELIKOPTERS -> tr("Helikopters", "Helicopters")
-        LOCATIES -> tr("Hulpdienstlocaties", "Emergency service locations")
     }
     val omschrijving: String get() = when (this) {
         ALLE -> tr("Gecombineerde kerncijfers en trends", "Combined key figures and trends")
         P2000 -> tr("Meldingen, prioriteiten en incidenten", "Alerts, priorities and incidents")
         POLITIE -> tr("Criminaliteit, overlast en reactietijden", "Crime, nuisance and response times")
-        BRANDWEER -> tr("Incidenten, kazernes en opkomsttijden", "Incidents, stations and turnout times")
-        AMBULANCE -> tr("Inzetten, urgenties en responstijden", "Deployments, urgencies and response times")
-        HELIKOPTERS -> tr("Vluchten, registraties en trends", "Flights, registrations and trends")
-        LOCATIES -> tr("Kazernes, bureaus en standplaatsen", "Stations, police offices and posts")
     }
     /** The endpoint of the StatBlock (bestaande API, contract §3). */
     fun pad(tab: String): String = when (this) {
@@ -279,10 +271,6 @@ enum class StatCategorie(val key: String, val kleur: String) {
         P2000 -> "v1/statistics/p2000"
         // Every police tab (also Kaart: district and neighbourhood figures) is the same StatBlock endpoint.
         POLITIE -> "v1/police/statistics"
-        BRANDWEER -> "v1/fire/statistics"
-        AMBULANCE -> "v1/ambulance/statistics"
-        HELIKOPTERS -> "v1/helicopters/statistics"
-        LOCATIES -> "v1/emergency-services/locations"
     }
     /** The tabs of the contract (id, label); the server decides which ones are available. */
     val standaardTabs: List<Pair<String, String>> get() = when (this) {
@@ -294,22 +282,9 @@ enum class StatCategorie(val key: String, val kleur: String) {
             "inbraken" to tr("Inbraken", "Burglaries"), "geweld" to tr("Geweld", "Violence"), "overlast" to tr("Overlast", "Nuisance"),
             "reactietijden" to tr("Reactietijden", "Response times"), "wijken" to tr("Wijken en buurten", "Districts and neighbourhoods"),
             "trends" to tr("Trends", "Trends"), "kaart" to tr("Kaart", "Map"))
-        BRANDWEER -> listOf("overzicht" to tr("Overzicht", "Overview"), "incidenten" to tr("Incidenten", "Incidents"), "branden" to tr("Branden", "Fires"),
-            "hulpverlening" to tr("Hulpverlening", "Assistance"), "opkomsttijden" to tr("Opkomsttijden", "Turnout times"), "kazernes" to tr("Kazernes", "Stations"),
-            "materieel" to tr("Materieel", "Equipment"), "personeel" to tr("Personeel", "Personnel"), "bijzonder" to tr("Bijzondere incidenten", "Special incidents"),
-            "trends" to tr("Trends", "Trends"), "kaart" to tr("Kaart", "Map"))
-        AMBULANCE -> listOf("overzicht" to tr("Overzicht", "Overview"), "inzetten" to tr("Inzetten", "Deployments"), "urgenties" to tr("Urgenties", "Urgencies"),
-            "responstijden" to tr("Responstijden", "Response times"), "mmt" to "MMT", "rapid" to "Rapid responders", "first" to "First responders",
-            "standplaatsen" to tr("Standplaatsen", "Posts"), "materieel" to tr("Materieel", "Equipment"), "personeel" to tr("Personeel", "Personnel"),
-            "trends" to tr("Trends", "Trends"), "kaart" to tr("Kaart", "Map"))
-        HELIKOPTERS -> listOf("overzicht" to tr("Overzicht", "Overview"), "lifeliner" to "Lifeliner", "politie" to tr("Politie", "Police"),
-            "defensie" to tr("Defensie", "Defence"), "kustwacht" to tr("Kustwacht", "Coastguard"), "overige" to tr("Overige", "Other"),
-            "vluchten" to tr("Vluchten", "Flights"), "trends" to tr("Trends", "Trends"))
-        LOCATIES -> listOf("overzicht" to tr("Overzicht", "Overview"), "politie" to tr("Politie", "Police"), "brandweer" to tr("Brandweer", "Fire brigade"),
-            "ambulance" to tr("Ambulance", "Ambulance"), "mmt" to "MMT", "kaart" to tr("Kaart", "Map"))
     }
-    /** P2000 and helicopters always have their existing statistics (from the alerts), also without the new sources. */
-    val heeftBestaand: Boolean get() = this == P2000 || this == HELIKOPTERS || this == ALLE
+    /** P2000 (with the air ambulance missions) and the overview always have their existing statistics, also without the new sources. */
+    val heeftBestaand: Boolean get() = this == P2000 || this == ALLE
 
     companion object {
         fun van(key: String?): StatCategorie? = entries.firstOrNull { it.key == key } ?: key?.let { k -> vanBron(k) }
@@ -318,10 +293,8 @@ enum class StatCategorie(val key: String, val kleur: String) {
             val v = raw.lowercase()
             return when {
                 v.contains("p2000") || v.contains("persalarm") -> P2000
-                v.contains("heli") -> HELIKOPTERS
-                v.contains("locatie") || v.contains("location") || v.contains("emergency") || v.contains("hulpdienst") -> LOCATIES
-                v.contains("brand") || v.contains("fire") || v.contains("nipv") -> BRANDWEER
-                v.contains("ambu") || v.contains("rav") -> AMBULANCE
+                // Not in the app: helicopters, locations, fire brigade, ambulance (also police offices as locations).
+                listOf("heli", "locatie", "location", "emergency", "hulpdienst", "bureau", "brand", "fire", "nipv", "ambu", "rav").any { v.contains(it) } -> null
                 v.contains("politie") || v.contains("police") || v.contains("misdaad") || v.contains("crime") -> POLITIE
                 v.contains("overzicht") || v.contains("overview") || v.contains("alle") -> ALLE
                 else -> null
@@ -365,9 +338,8 @@ data class StatFilter(
         categorie[cat.key]?.takeIf { ondersteund.isEmpty() || ondersteund.any { it.startsWith("categorie:") } }?.let { p += "categorie=" + Api.enc(it) }
         vergelijk?.takeIf { "vergelijk:$it" in ondersteund }?.let { p += "vergelijk=$it" }
         if (vergelijkGeo.isNotEmpty() && "vergelijk:geo" in ondersteund) p += "vergelijk_geo=" + Api.enc(vergelijkGeo.joinToString(",") { it.code })
-        if (cat == StatCategorie.LOCATIES && tab in setOf("politie", "brandweer", "ambulance", "mmt")) p += "type=$tab"
         // Lists of locations: the most the server gives in one page (the map has all of them).
-        if (cat == StatCategorie.LOCATIES || tab in setOf("kazernes", "standplaatsen", "mmt", "kaart", "vluchten")) p += "per_pagina=100"
+        if (tab == "kaart") p += "per_pagina=100"
         return p.joinToString("&")
     }
     /** "Apeldoorn · 2026", "Apeldoorn · mrt 2026". */
@@ -545,7 +517,6 @@ object BerichtenStore {
             "nieuws" to { Api.berichten("v1/police/news") },
             "vermist" to { Api.berichten("v1/police/missing-persons") },
             "gezocht" to { Api.berichten("v1/police/wanted") },
-            "regio" to { Api.veiligheidsregioBerichten() },
         )
         val antwoorden = coroutineScope { bronnen.map { (k, f) -> k to async { runCatching { f() }.getOrNull() } }.map { (k, d) -> k to d.await() } }
         // Another area (access per device) gives other lists: the old ones do not stay.
@@ -554,7 +525,8 @@ object BerichtenStore {
         antwoorden.forEach { (k, l) -> if (l != null) perLijst[k] = l }
         geladen = System.currentTimeMillis()
         // A withdrawn or removed message disappears (also from a list that answered before). Only the working area.
-        items = ontdubbel(perLijst.values.flatten()).filter { it.tonen && inWerkgebied(it) }.sortedByDescending { it.laatste }
+        // Only police messages (safety region messages are not in the app; the own VNOG articles stay in Nieuws).
+        items = ontdubbel(perLijst.values.flatten()).filter { it.tonen && it.isPolitie && inWerkgebied(it) }.sortedByDescending { it.laatste }
     }
     private var laatsteGebied: String? = null
 

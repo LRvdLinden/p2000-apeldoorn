@@ -100,7 +100,9 @@ class DatabronnenParserTest {
             }
             pad.startsWith("v1/statistics/overview") -> {
                 assertTrue("${d.naam}: geen kerncijfers", b.kerncijfers.isNotEmpty())
-                assertTrue("${d.naam}: kerncijfer zonder doel", b.kerncijfers.all { StatCategorie.van(it.doel) != null })
+                assertTrue("${d.naam}: kerncijfer zonder doel", b.kerncijfers.all { !it.doel.isNullOrBlank() })
+                // Tiles of the categories in the app (P2000, police) are there; the others are left out by the app.
+                assertTrue("${d.naam}: geen P2000/politie-tegels", b.kerncijfers.any { StatCategorie.van(it.doel) == StatCategorie.P2000 } && b.kerncijfers.any { StatCategorie.van(it.doel) == StatCategorie.POLITIE })
                 // The source of a figure is a name (text).
                 assertTrue("${d.naam}: kerncijfer zonder bron", b.kerncijfers.any { it.bronNaam != null })
                 assertTrue("${d.naam}: kerncijfer zonder periode", b.kerncijfers.all { it.periode != null })
@@ -134,34 +136,32 @@ class DatabronnenParserTest {
     }
 
     /**
-     * The sources as the probe summary lists them for the fire brigade and ambulance (import sources without figures yet,
-     * the station tabs from the locations available) and the locations: the categories must show those tabs and open
-     * on the first one with data.
+     * Only Alle hulpdiensten, P2000 and Politie Open Data are in the app: the sources of fire brigade, ambulance,
+     * helicopters and locations (as the probe lists them) never make a category, also not through a link or push.
      */
     @Test
-    fun brandweerEnAmbulanceMetLocatietabs() {
-        fun tabs(cat: String, aan: Set<String>) = """[""" + when (cat) {
-            "brandweer" -> listOf("overzicht", "incidenten", "branden", "hulpverlening", "opkomsttijden", "kazernes", "materieel", "personeel", "bijzonder", "trends", "kaart")
-            "ambulance" -> listOf("overzicht", "inzetten", "urgenties", "responstijden", "mmt", "rapid", "first", "standplaatsen", "materieel", "personeel", "trends", "kaart")
-            else -> listOf("overzicht", "politie", "brandweer", "ambulance", "mmt", "kaart")
-        }.joinToString(",") { """{"id":"$it","label":"$it","beschikbaar":${it in aan}}""" } + "]"
+    fun alleenOverzichtP2000EnPolitie() {
+        fun tabs(ids: List<String>, aan: Set<String>) = "[" + ids.joinToString(",") { """{"id":"$it","label":"$it","beschikbaar":${it in aan}}""" } + "]"
+        val politieTabs = listOf("overzicht", "criminaliteit", "diefstal", "inbraken", "geweld", "overlast", "reactietijden", "wijken", "trends", "kaart")
         val json = """{"bronnen":[
-            {"id":"nipv_brandweer","categorie":"brandweer","actief":true,"beschikbaar":false,"reden":"Wacht op import","verborgen":false,"verborgen_tabs":[],"tabs":${tabs("brandweer", setOf("kazernes", "kaart"))}},
-            {"id":"ambulancezorg","categorie":"ambulance","actief":true,"beschikbaar":true,"gedeeltelijk":true,"opmerking":"Nog geen geïmporteerde cijfers","standaard_tab":"mmt","verborgen":false,"verborgen_tabs":[],"tabs":${tabs("ambulance", setOf("mmt", "standplaatsen", "kaart"))}},
-            {"id":"osm_posten","categorie":"locaties","actief":true,"beschikbaar":true,"verborgen":false,"verborgen_tabs":["mmt"],"tabs":${tabs("locaties", setOf("overzicht", "politie", "brandweer", "ambulance", "mmt", "kaart"))}},
+            {"id":"p2000","categorie":"p2000","actief":true,"beschikbaar":true,"tabs":${tabs(listOf("overzicht", "politie", "trends"), setOf("overzicht", "politie", "trends"))}},
+            {"id":"politie_open_data","categorie":"politie","actief":true,"beschikbaar":true,"verborgen_tabs":["wijken"],"tabs":${tabs(politieTabs, politieTabs.toSet())}},
+            {"id":"politie_bureaus","categorie":"locaties","actief":true,"beschikbaar":true,"tabs":${tabs(listOf("overzicht", "politie", "kaart"), setOf("overzicht", "politie", "kaart"))}},
+            {"id":"nipv_brandweer","categorie":"brandweer","actief":true,"beschikbaar":true,"tabs":${tabs(listOf("kazernes", "kaart"), setOf("kazernes", "kaart"))}},
+            {"id":"ambulancezorg","categorie":"ambulance","actief":true,"beschikbaar":true,"tabs":${tabs(listOf("mmt", "kaart"), setOf("mmt", "kaart"))}},
+            {"id":"helikopters","categorie":"helikopters","actief":true,"beschikbaar":true,"tabs":${tabs(listOf("overzicht"), setOf("overzicht"))}},
             {"id":"vr06","categorie":"veiligheidsregio","actief":true,"beschikbaar":true,"tabs":[]}
         ]}"""
         StatStore.bronnen = parseBronnen(json)
-        assertTrue(StatStore.zichtbaar(StatCategorie.BRANDWEER))
-        assertEquals(listOf("kazernes", "kaart"), StatStore.tabs(StatCategorie.BRANDWEER).map { it.first })
-        assertEquals("kazernes", StatStore.standaardTab(StatCategorie.BRANDWEER))
-        assertEquals(listOf("mmt", "standplaatsen", "kaart"), StatStore.tabs(StatCategorie.AMBULANCE).map { it.first })
-        assertEquals("mmt", StatStore.standaardTab(StatCategorie.AMBULANCE))
-        assertEquals(listOf("Nog geen geïmporteerde cijfers"), StatStore.opmerkingen(StatCategorie.AMBULANCE))
-        // A tab hidden in the beheer is not shown.
-        assertEquals(listOf("overzicht", "politie", "brandweer", "ambulance", "kaart"), StatStore.tabs(StatCategorie.LOCATIES).map { it.first })
-        assertTrue(StatStore.tabAan(StatCategorie.BRANDWEER, "kaart"))
-        assertFalse(StatStore.tabAan(StatCategorie.BRANDWEER, "overzicht"))
+        assertEquals(listOf(StatCategorie.ALLE, StatCategorie.P2000, StatCategorie.POLITIE), StatCategorie.entries.filter { StatStore.zichtbaar(it) })
+        listOf("brandweer", "ambulance", "helikopters", "locaties", "nipv_brandweer", "osm_posten", "politie_bureaus", "veiligheidsregio").forEach {
+            assertEquals("$it hoort niet bij een categorie", null, StatCategorie.van(it))
+        }
+        // A tab hidden in the beheer is not shown; the police only from its own statistics source.
+        assertEquals(politieTabs - "wijken", StatStore.tabs(StatCategorie.POLITIE).map { it.first })
+        assertEquals("overzicht", StatStore.standaardTab(StatCategorie.P2000))
+        assertTrue(StatStore.tabAan(StatCategorie.POLITIE, "kaart"))
+        assertFalse(StatStore.tabAan(StatCategorie.POLITIE, "wijken"))
         StatStore.bronnen = null
     }
 }

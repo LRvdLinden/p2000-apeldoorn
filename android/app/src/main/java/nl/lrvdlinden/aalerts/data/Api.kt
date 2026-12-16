@@ -143,8 +143,6 @@ object Api {
     private fun berichtGebied(): String = "&regio=VR06"
     /** Official messages (police news, missing persons, wanted) of the area of this device. */
     suspend fun berichten(pad: String): List<Bericht> = berichtLijst(getText("$base$pad?per_pagina=100" + berichtGebied()))
-    /** Incidents and messages of the safety regions (the same area rules). */
-    suspend fun veiligheidsregioBerichten(): List<Bericht> = berichtLijst(getText("${base}v1/safety-regions/incidents?per_pagina=100" + berichtGebied()))
     /** One message (also from a push); null when it is gone (withdrawn: 404). */
     suspend fun bericht(id: String): Bericht? = runCatching {
         AppJson.decodeFromString<Bericht>(getText("${base}v1/police/news/${padId(id)}"))

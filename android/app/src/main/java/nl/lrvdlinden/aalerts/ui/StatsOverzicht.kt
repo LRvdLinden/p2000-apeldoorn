@@ -98,10 +98,6 @@ fun CategorieIcoon(c: StatCategorie, size: Dp = 52.dp) {
             StatCategorie.ALLE -> Icon(painterResource(R.drawable.tab_statistieken), null, tint = kleur, modifier = Modifier.size(size * 0.55f))
             StatCategorie.P2000 -> Icon(painterResource(R.drawable.stat_p2000), null, tint = kleur, modifier = Modifier.size(size * 0.62f))
             StatCategorie.POLITIE -> Image(painterResource(R.drawable.icon_politie), null, Modifier.size(size * 0.62f))
-            StatCategorie.BRANDWEER -> Image(painterResource(R.drawable.icon_brandweer), null, Modifier.size(size * 0.62f))
-            StatCategorie.AMBULANCE -> Image(painterResource(R.drawable.icon_ambulance), null, Modifier.size(size * 0.62f))
-            StatCategorie.HELIKOPTERS -> Image(painterResource(R.drawable.heli_lifeliner), null, Modifier.size(size * 0.8f), contentScale = ContentScale.Fit)
-            StatCategorie.LOCATIES -> KazerneIcon(Dienst.BRANDWEER, size * 0.58f)
         }
     }
 }
@@ -406,7 +402,7 @@ fun StatCategorieScreen(key: String, startTab: String?, nav: Nav) {
                 containerColor = MaterialTheme.colorScheme.background, contentColor = statTekstKleur(cat.kleur), divider = {}) {
                 tabs.forEach { (id, label) -> Tab(selected = id == tab, onClick = { gekozenTab = id }, text = { Text(label, fontWeight = if (id == tab) FontWeight.SemiBold else FontWeight.Normal) }) }
             }
-            PullToRefreshBox(isRefreshing = laden && blok != null, onRefresh = { scope.launch { poging++; if (cat == StatCategorie.P2000 || cat == StatCategorie.HELIKOPTERS || cat == StatCategorie.ALLE) { StatistiekStore.laad(force = true); Store.refresh() } } },
+            PullToRefreshBox(isRefreshing = laden && blok != null, onRefresh = { scope.launch { poging++; if (cat == StatCategorie.P2000 || cat == StatCategorie.ALLE) { StatistiekStore.laad(force = true); Store.refresh() } } },
                 modifier = Modifier.fillMaxSize()) {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val breed = maxWidth >= 700.dp
@@ -432,19 +428,13 @@ fun StatCategorieScreen(key: String, startTab: String?, nav: Nav) {
 
 @Composable
 private fun CategorieInhoud(cat: StatCategorie, tab: String, blok: StatBlock?, laden: Boolean, fout: String?, serverTab: Boolean, breed: Boolean, nav: Nav, opnieuw: () -> Unit) {
-    // The existing statistics first (P2000 and helicopters, from the alerts and the 28 days of the server).
+    // The existing statistics first (P2000 with the air ambulance missions, from the alerts and the 28 days of the server).
     if (tab == "overzicht") when (cat) {
         StatCategorie.P2000 -> {
             P2000Vandaag()
-            Laatste28Dagen(nav, metHelis = false)
+            // The air ambulance missions are part of the 28 days again (no Helikopters category any more).
+            Laatste28Dagen(nav)
             if (serverTab) Text(tr("P2000-statistieken", "P2000 statistics") + " · " + StatStore.filter.samenvatting(), fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-        }
-        StatCategorie.HELIKOPTERS -> {
-            LaunchedEffect(Unit) { StatistiekStore.laad() }
-            StatistiekStore.stat?.helikopters?.let { HeliInzetten(it, StatistiekStore.stat?.dagen) }
-            if (!serverTab && StatistiekStore.stat?.helikopters.let { it == null || (it.inzetten ?: 0) <= 0 && it.perToestel.isEmpty() })
-                EmptyState(tr("Nog geen cijfers", "No figures yet"), tr("Er zijn in deze periode geen helikopterinzetten geteld.", "No helicopter missions were counted in this period."))
-            if (serverTab) Text(tr("Waargenomen vluchten", "Observed flights") + " · " + StatStore.filter.samenvatting(), fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
         }
         StatCategorie.ALLE -> {
             // Today's P2000 alerts on this device, tappable, and the warnings: the overview of the old Statistieken tab.
@@ -469,18 +459,13 @@ private fun CategorieInhoud(cat: StatCategorie, tab: String, blok: StatBlock?, l
             when {
                 cat == StatCategorie.ALLE -> {
                     // Every figure with its own period and source; tap → its category. Never added up.
-                    StatBlockView(blok, cat.kleur, breed, onKerncijfer = { k ->
+                    // Figures of sources that are not in the app (fire brigade, ambulance, helicopters, locations) are left out.
+                    val eigen = blok.copy(kerncijfers = blok.kerncijfers.filter { k -> k.doel == null || StatCategorie.van(k.doel) != null })
+                    StatBlockView(eigen, cat.kleur, breed, onKerncijfer = { k ->
                         StatCategorie.van(k.doel)?.takeIf { it != StatCategorie.ALLE && StatStore.zichtbaar(it) }?.let { c -> { nav.open("statistiek/${c.key}/${k.tab ?: "-"}") } }
                     })
                     WaarschuwingStats(nav)
                 }
-                cat == StatCategorie.LOCATIES && tab == "kaart" -> {
-                    StatKaart(blok.kaart, "overig", blok.itemLijst, typeFilter = true, filterTypes = f.locatieTypes, onTypes = { StatStore.zet(StatStore.filter.copy(locatieTypes = it)) })
-                    if (blok.kerncijfers.isNotEmpty()) KerncijfersRaster(blok.kerncijfers, if (breed) 4 else 2, cat.kleur)
-                    BronVoet(blok)
-                }
-                cat == StatCategorie.LOCATIES -> StatBlockView(blok, if (tab in setOf("politie", "brandweer", "ambulance")) tab else cat.kleur, breed,
-                    kaart = { b -> StatKaart(b.kaart, tab, b.itemLijst) })
                 else -> StatBlockView(blok, cat.kleur, breed, kaart = { b -> StatKaart(b.kaart, cat.kleur, emptyList()) })
             }
         }
@@ -488,8 +473,4 @@ private fun CategorieInhoud(cat: StatCategorie, tab: String, blok: StatBlock?, l
     // The figures of the police are registered crime and nuisance, not live alerts.
     if (cat == StatCategorie.POLITIE && blok != null) Text(tr("Officiële geregistreerde politiestatistieken; dit zijn geen realtime meldingen van de meldkamer.",
         "Official registered police statistics; these are not real-time control room alerts."), color = Muted, fontSize = 11.sp)
-    if (cat == StatCategorie.HELIKOPTERS && blok != null) Text(tr("Een waargenomen vlucht is niet automatisch een inzet of incident.",
-        "An observed flight is not necessarily a mission or incident."), color = Muted, fontSize = 11.sp)
-    if (cat == StatCategorie.AMBULANCE && blok != null && blok.periode?.type == "jaar") Text(tr("Ambulancecijfers worden meestal per jaar gepubliceerd.",
-        "Ambulance figures are usually published per year."), color = Muted, fontSize = 11.sp)
 }

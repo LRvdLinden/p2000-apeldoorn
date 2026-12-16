@@ -134,7 +134,7 @@ private sealed class ActueelRij {
 }
 
 /** Filter keys of the official messages (Bericht.filterKey) and whether a key belongs to them. */
-private val BERICHT_FILTERS = setOf("vermissing", "opsporing", "getuigen", "veiligheidsregio")
+private val BERICHT_FILTERS = setOf("vermissing", "opsporing", "getuigen")
 private fun berichtPast(b: Bericht, filter: String?): Boolean = filter == null || b.filterKey == filter
 
 /** Tab Actueel (2.1.1): the Nieuws tab as it was (all kinds, same cards and details), with traffic near you added. */
@@ -170,7 +170,7 @@ fun ActueelScreen(nav: Nav) {
                     // Only the categories that have something now ("Alles" always).
                     val knoppen = listOf(null to tr("Alles", "All"), "liveblog" to tr("Liveblogs", "Live blogs"), "politie" to tr("Politie", "Police"),
                         "vermissing" to tr("Vermissingen", "Missing persons"), "opsporing" to tr("Opsporing", "Wanted"), "getuigen" to tr("Getuigenoproepen", "Witness appeals"),
-                        "veiligheidsregio" to tr("Veiligheidsregio", "Safety region"), "regionaal" to tr("Regio", "Region"), "weer" to tr("Weer", "Weather"), "verkeer" to tr("Verkeer", "Traffic"))
+                        "regionaal" to tr("Regio", "Region"), "weer" to tr("Weer", "Weather"), "verkeer" to tr("Verkeer", "Traffic"))
                         .filter { (k, _) -> k == null || k == filter || (if (k == "verkeer") verkeer.isNotEmpty() else NieuwsStore.items.any { it.hoortBij(k) } || berichten.any { it.filterKey == k }) }
                     items(knoppen) { (k, t) ->
                         FilterChip(selected = filter == k, onClick = { filter = k }, label = { Text(t) },
@@ -195,7 +195,7 @@ fun ActueelScreen(nav: Nav) {
             }
             item {
                 Text(tr("Politieberichten: bron politie.nl, afbeeldingen zijn stockfoto's. Regionaal nieuws: 112 Nieuws, met hun eigen foto's. Verkeer: NDW.", "Police news: source politie.nl, images are stock photos. Regional news: 112 Nieuws, with their own photos. Traffic: NDW.") +
-                    (if (berichten.isNotEmpty()) tr(" Vermissingen, opsporing, getuigenoproepen en veiligheidsregio-berichten: de officiële bron staat bij elk bericht, met de foto's van die bron.", " Missing persons, wanted, witness appeals and safety region messages: the official source is named with every message, with the photos of that source.") else ""),
+                    (if (berichten.isNotEmpty()) tr(" Vermissingen, opsporing en getuigenoproepen: politie.nl, met de foto's van de politie; alleen voor het werkgebied.", " Missing persons, wanted and witness appeals: politie.nl, with the photos of the police; only for the working area.") else ""),
                     color = Muted, fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
             }
         }

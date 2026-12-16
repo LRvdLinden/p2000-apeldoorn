@@ -258,8 +258,7 @@ fun NotificatiesScreen(nav: Nav) {
                 SwitchRow(tr("Vermissingen", "Missing persons"), tr("Nieuwe vermissingen die de politie in je gebied meldt", "New missing persons the police report in your area"), Settings.pushVermissing) { Settings.pushVermissing = it }
                 SwitchRow(tr("Getuigenoproepen", "Witness appeals"), tr("Oproepen van de politie aan getuigen in je gebied", "Police appeals for witnesses in your area"), Settings.pushGetuigen) { Settings.pushGetuigen = it }
                 SwitchRow(tr("Persalarm politie", "Police press alarm"), tr("Incidenten die de politie via persalarm meldt", "Incidents the police report through a press alarm"), Settings.pushPersalarm) { Settings.pushPersalarm = it }
-                SwitchRow(tr("Veiligheidsregio-incidenten", "Safety region incidents"), tr("Grotere incidenten en crisiscommunicatie van de veiligheidsregio", "Major incidents and crisis communication of the safety region"), Settings.pushVrIncidenten) { Settings.pushVrIncidenten = it }
-                SwitchRow(tr("Officiële incidentupdates", "Official incident updates"), tr("Een nieuw officieel bericht bij een incident dat je volgt", "A new official message about an incident you follow"), Settings.pushIncidentUpdates) { Settings.pushIncidentUpdates = it }
+                SwitchRow(tr("Officiële incidentupdates", "Official incident updates"), tr("Een nieuw bericht van de politie bij een incident dat je volgt", "A new police message about an incident you follow"), Settings.pushIncidentUpdates) { Settings.pushIncidentUpdates = it }
             }
             Voet(tr("Politienieuws en VNOG-incidenten stel je in bij Nieuws en bij Waarschuwingen. Over hetzelfde incident krijg je één melding, ook als meerdere bronnen erover berichten.",
                 "Police news and VNOG incidents are set under News and Warnings. You get one notification per incident, also when several sources report on it."))
@@ -267,8 +266,6 @@ fun NotificatiesScreen(nav: Nav) {
             Kop(tr("Nieuwe statistieken", "New statistics"))
             SectionCard {
                 SwitchRow(tr("Politiestatistieken", "Police statistics"), tr("Als de politie cijfers over een nieuwe periode publiceert", "When the police publish figures for a new period"), Settings.pushStatPolitie) { Settings.pushStatPolitie = it }
-                SwitchRow(tr("Brandweerstatistieken", "Fire brigade statistics"), tr("Als er brandweercijfers over een nieuwe periode zijn", "When fire brigade figures for a new period are published"), Settings.pushStatBrandweer) { Settings.pushStatBrandweer = it }
-                SwitchRow(tr("Ambulancestatistieken", "Ambulance statistics"), tr("Als er ambulancecijfers over een nieuwe periode zijn", "When ambulance figures for a new period are published"), Settings.pushStatAmbulance) { Settings.pushStatAmbulance = it }
             }
             Voet(tr("Alleen bij een nieuwe gegevensperiode voor je gebied, niet bij correcties van oudere cijfers.", "Only for a new data period for your area, not for corrections of older figures."))
 

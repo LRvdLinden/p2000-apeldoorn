@@ -231,13 +231,10 @@ object Settings {
     // 2.1.1 Databronnen (contract §6): separate switches, all off by default. Police news and VNOG incidents keep their
     // existing switches (pushNieuwsPolitie, pushVnog); those are also sent under the new keys.
     var pushStatPolitie by bool("pushStatPolitie", false, push = true)
-    var pushStatBrandweer by bool("pushStatBrandweer", false, push = true)
-    var pushStatAmbulance by bool("pushStatAmbulance", false, push = true)
     var pushOpsporing by bool("pushOpsporing", false, push = true)
     var pushVermissing by bool("pushVermissing", false, push = true)
     var pushGetuigen by bool("pushGetuigen", false, push = true)
     var pushPersalarm by bool("pushPersalarm", false, push = true)
-    var pushVrIncidenten by bool("pushVrIncidenten", false, push = true)
     var pushIncidentUpdates by bool("pushIncidentUpdates", false, push = true)
     var quietFrom by int("quietFrom", 23 * 60, push = true)
     var quietTo by int("quietTo", 7 * 60, push = true)
@@ -486,15 +483,16 @@ object Settings {
         )
         // 2.1.1 Databronnen: the new switches, additive next to the existing settings (same keys as iOS).
         out["push_stat_politie"] = pushStatPolitie
-        out["push_stat_brandweer"] = pushStatBrandweer
-        out["push_stat_ambulance"] = pushStatAmbulance
+        // Not in the app (fire brigade and ambulance statistics, safety region incidents): always off at the server.
+        out["push_stat_brandweer"] = false
+        out["push_stat_ambulance"] = false
         out["push_politienieuws"] = pushNieuwsPolitie
         out["push_opsporing"] = pushOpsporing
         out["push_vermissing"] = pushVermissing
         out["push_getuigen"] = pushGetuigen
         out["push_persalarm"] = pushPersalarm
         out["push_vnog"] = pushVnog
-        out["push_vr_incidenten"] = pushVrIncidenten
+        out["push_vr_incidenten"] = false
         out["push_incident_updates"] = pushIncidentUpdates
         // 2.1.1 Stookwijzer: area (pc4, else place, else spot), the name in the notification, from which code, also when yellow again.
         out["stookwijzer"] = if (!stookAan || !stookHeeftPlek) mapOf("aan" to false) else mutableMapOf<String, Any?>("aan" to true, "vanaf" to stookVanaf, "opgeheven" to stookOpgeheven,

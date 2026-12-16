@@ -205,10 +205,11 @@ fun BerichtDetailScreen(id: String, nav: Nav) {
 @Composable
 fun OfficieleBerichten(m: Melding, nav: Nav) {
     var lijst by remember(m.guid) { mutableStateOf<List<Bericht>>(emptyList()) }
-    LaunchedEffect(m.guid) { lijst = Api.incidentBerichten(m.incident ?: m.guid) }
+    // Only messages of the police (no safety region messages).
+    LaunchedEffect(m.guid) { lijst = Api.incidentBerichten(m.incident ?: m.guid).filter { it.isPolitie } }
     if (lijst.isEmpty()) return
     SectionCard(tr("Officiële berichten", "Official messages"), Icons.Outlined.Campaign) {
-        Text(tr("Berichten van de politie en de veiligheidsregio over dit incident.", "Messages from the police and the safety region about this incident."), color = Muted, fontSize = 12.sp)
+        Text(tr("Berichten van de politie over dit incident.", "Messages from the police about this incident."), color = Muted, fontSize = 12.sp)
         lijst.forEachIndexed { i, b ->
             if (i > 0) HorizontalDivider()
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { BerichtenStore.onthoud(b); nav.open("bericht/${enc(b.id)}") }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
