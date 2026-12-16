@@ -134,7 +134,8 @@ fun KerncijferTegel(k: Kerncijfer, modifier: Modifier = Modifier, standaardKleur
         }
         k.per1000?.takeIf { getal }?.let { Text(statGetal(it) + tr(" per 1.000 inwoners", " per 1,000 inhabitants"), fontSize = 11.sp, color = Muted, maxLines = 1) }
         k.periode?.label?.let { Text(it, fontSize = 11.sp, color = Muted, maxLines = 1) }
-        k.bron?.naam?.takeIf { it.isNotBlank() }?.let { Text(tr("Bron: ", "Source: ") + it, fontSize = 10.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        k.uitleg?.takeIf { it.isNotBlank() }?.let { Text(it, fontSize = 11.sp, color = Muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        k.bronNaam?.let { Text(tr("Bron: ", "Source: ") + it, fontSize = 10.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         if (k.voorlopig == true) Text(tr("Voorlopig", "Provisional"), fontSize = 10.sp, color = Color(0xFFB45309), fontWeight = FontWeight.SemiBold)
     }
 }
@@ -412,7 +413,7 @@ fun StatBlockView(
     breed: Boolean,
     onKerncijfer: ((Kerncijfer) -> (() -> Unit)?)? = null,
     kaart: @Composable (StatBlock) -> Unit = { StatKaart(it.kaart, standaardKleur, emptyList()) },
-    items: @Composable (List<JsonObject>) -> Unit = { LocatieLijst(it, standaardKleur) },
+    items: @Composable (List<JsonObject>) -> Unit = { l -> if (l.any { it["duur_min"] != null || it["heli"] != null }) VluchtenLijst(l) else LocatieLijst(l, standaardKleur) },
 ) {
     if (!b.beschikbaar) { NietBeschikbaar(b.reden); BronVoet(b); return }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -436,6 +437,31 @@ fun StatBlockView(
         b.tabel?.takeIf { it !is JsonNull }?.let { t -> SectionCard(tr("Tabel", "Table"), Icons.Outlined.TableChart) { StatTabelView(t) } }
         if (b.itemLijst.isNotEmpty()) items(b.itemLijst)
         BronVoet(b)
+    }
+}
+
+/** Helikopters › Vluchten: observed flights (not missions), newest first. */
+@Composable
+fun VluchtenLijst(items: List<JsonObject>) {
+    var open by remember(items) { mutableStateOf(false) }
+    SectionCard(tr("Waargenomen vluchten (${items.size})", "Observed flights (${items.size})"), Icons.Outlined.FlightTakeoff) {
+        (if (open) items else items.take(25)).forEachIndexed { i, o ->
+            if (i > 0) HorizontalDivider()
+            val start = parseInstant(o.tekst("start"))
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(o.tekst("naam", "heli") ?: "–", fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    Text(listOfNotNull(o.tekst("soort")?.replaceFirstChar { it.uppercase() }, o.tekst("gemeente"), o.getal("afstand_km")?.let { statGetal(it) + " km" }).joinToString(" · "),
+                        color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    start?.let { Text(Fmt.dayTime(it), fontSize = 12.sp) }
+                    o.getal("duur_min")?.let { Text(statGetal(it, "min"), color = Muted, fontSize = 12.sp) }
+                }
+            }
+        }
+        if (items.size > 25) TextButton(onClick = { open = !open }) { Text(if (open) tr("Minder tonen", "Show less") else tr("Alle ${items.size} tonen", "Show all ${items.size}")) }
+        Text(tr("Een waargenomen vlucht is niet automatisch een inzet of incident.", "An observed flight is not necessarily a mission or incident."), color = Muted, fontSize = 11.sp)
     }
 }
 

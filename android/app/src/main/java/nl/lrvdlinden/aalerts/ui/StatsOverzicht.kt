@@ -175,26 +175,28 @@ fun LocatieJaarBalk(niveaus: List<String>? = null) {
 @Composable
 fun RegioKiezer(niveaus: List<String>?, onKies: (StatRegio) -> Unit, onDismiss: () -> Unit) {
     val ruim = StatRechten.ruim
-    val alle = if (ruim) listOf("land", "provincie", "veiligheidsregio", "ambulanceregio", "gemeente", "plaats", "wijk", "buurt")
-        else listOf("gemeente", "veiligheidsregio", "ambulanceregio", "plaats", "wijk", "buurt")
+    // The server lists only the areas this device may choose (own area: the Netherlands, Gelderland, VR06/RAV06 and its municipalities).
+    val alle = listOf("land", "provincie", "veiligheidsregio", "ambulanceregio", "gemeente", "plaats", "wijk", "buurt")
     val keuzes = alle.filter { niveaus.isNullOrEmpty() || it in niveaus }.ifEmpty { alle }
     var niveau by remember { mutableStateOf(if ("gemeente" in keuzes) "gemeente" else keuzes.first()) }
     var q by remember { mutableStateOf("") }
     var lijst by remember { mutableStateOf<List<StatRegio>>(emptyList()) }
     var laden by remember { mutableStateOf(false) }
+    // Districts need a municipality, neighbourhoods a municipality or district: the chosen one, else Apeldoorn.
+    val f = StatStore.filter
+    val gemeente = when {
+        f.geoCode.startsWith("GM") -> f.geoCode
+        f.geoCode.startsWith("WK") || f.geoCode.startsWith("BU") -> "GM" + f.geoCode.substring(2, 6)
+        else -> StatRechten.STANDAARD.code
+    }
+    val parent = when (niveau) { "wijk" -> gemeente; "buurt" -> if (f.geoCode.startsWith("WK")) f.geoCode else gemeente; else -> null }
     LaunchedEffect(niveau, q) {
         lijst = emptyList()
-        val vast = when {
-            niveau == "land" -> listOf(StatRegio("NL01", tr("Heel Nederland", "The Netherlands"), "land"))
-            !ruim && niveau in setOf("gemeente", "veiligheidsregio", "ambulanceregio") -> StatRechten.EIGEN.filter { it.niveau == niveau }
-            else -> null
-        }
-        if (vast != null) { lijst = vast.filter { q.isBlank() || it.naam.contains(q, true) }; return@LaunchedEffect }
-        // Places, districts and neighbourhoods of the whole country: only after a search term.
-        if (ruim && niveau in setOf("plaats", "wijk", "buurt") && q.trim().length < 2) return@LaunchedEffect
-        delay(300)
+        // All places of the country: only after a search term.
+        if (ruim && niveau == "plaats" && q.trim().length < 2) return@LaunchedEffect
+        delay(250)
         laden = true
-        lijst = StatStore.regios(niveau, q.trim(), if (!ruim) "GM0200" else null)
+        lijst = StatStore.regios(niveau, q.trim(), parent).filter { StatRechten.toegestaan(it) }
         laden = false
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -205,12 +207,13 @@ fun RegioKiezer(niveaus: List<String>?, onKies: (StatRegio) -> Unit, onDismiss: 
                     IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, tr("Sluit", "Close")) }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { keuzes.forEach { n -> SelectChip(niveauLabel(n) ?: n, n == niveau) { niveau = n } } }
+                if (parent != null) Text(tr("In ", "In ") + (if (parent == f.geoCode) f.geoNaam else if (parent == StatRechten.STANDAARD.code) StatRechten.STANDAARD.naam else parent), color = Muted, fontSize = 12.sp)
                 if (niveau != "land") OutlinedTextField(q, { q = it }, singleLine = true, placeholder = { Text(tr("Zoek op naam", "Search by name")) },
                     leadingIcon = { Icon(Icons.Outlined.Search, null) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
                 Box(Modifier.weight(1f)) {
                     when {
                         laden && lijst.isEmpty() -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                        lijst.isEmpty() && ruim && niveau in setOf("plaats", "wijk", "buurt") && q.trim().length < 2 ->
+                        lijst.isEmpty() && ruim && niveau == "plaats" && q.trim().length < 2 ->
                             Text(tr("Typ minstens twee letters van de naam.", "Type at least two letters of the name."), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(8.dp))
                         lijst.isEmpty() -> Text(tr("Geen gebieden gevonden.", "No areas found."), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(8.dp))
                         else -> LazyColumn {
@@ -381,13 +384,14 @@ fun StatCategorieScreen(key: String, startTab: String?, nav: Nav) {
     val scope = rememberCoroutineScope()
     // Only a tab the sources really deliver is asked from the server.
     // Alle hulpdiensten combines the sources (GET /v1/statistics/overview): there as soon as any source is.
-    val serverTab = if (cat == StatCategorie.ALLE) StatStore.bronnen.orEmpty().any { it.bruikbaar }
-        else StatStore.bronnenVan(cat).any { s -> s.bruikbaar && (s.tabs.isEmpty() && tab == "overzicht" || s.tabs.any { it.id == tab && it.beschikbaar }) }
+    val serverTab = StatStore.tabAan(cat, tab)
     LaunchedEffect(cat, tab, StatStore.filter, serverTab, poging) {
         if (!serverTab) { blok = null; fout = null; return@LaunchedEffect }
         laden = true
         // A failure never leaves the figures of another selection on screen.
         runCatching { StatStore.blok(cat, tab, force = poging > 0) }.onSuccess { blok = it; fout = null }.onFailure { blok = null; fout = it.message }
+        // No access (any more) to the saved area: back to the own area.
+        blok?.takeIf { !it.beschikbaar && !StatRechten.ruim && it.reden?.contains("toegang", true) == true }?.let { StatStore.geenToegang() }
         laden = false
     }
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
@@ -436,7 +440,7 @@ private fun CategorieInhoud(cat: StatCategorie, tab: String, blok: StatBlock?, l
             // Today's P2000 alerts on this device, tappable, and the warnings: the overview of the old Statistieken tab.
             val vandaag = remember(Store.meldingen) { Store.stats(LocalDate.now(ZONE)).totaal }
             KerncijferTegel(Kerncijfer("p2000_vandaag", tr("P2000-meldingen vandaag", "P2000 alerts today"), vandaag.toDouble(), "aantal", if (vandaag == 0) "nul" else "ok", kleur = "p2000",
-                periode = StatPeriode(label = tr("Vandaag", "Today")), bron = StatBron(naam = "P2000")), Modifier.fillMaxWidth(), "p2000") { nav.open("statistiek/p2000/-") }
+                periode = StatPeriode(label = tr("Vandaag", "Today")), bronRaw = kotlinx.serialization.json.JsonPrimitive("P2000")), Modifier.fillMaxWidth(), "p2000") { nav.open("statistiek/p2000/-") }
         }
         else -> {}
     }

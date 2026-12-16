@@ -122,7 +122,11 @@ fun BerichtDetailScreen(id: String, nav: Nav) {
     val ctx = LocalContext.current
     var b by remember(id) { mutableStateOf(BerichtenStore.bericht(id)) }
     var klaar by remember(id) { mutableStateOf(b != null) }
-    LaunchedEffect(id) { if (b == null) { BerichtenStore.load(force = true); b = BerichtenStore.bericht(id) }; klaar = true }
+    // Not in the lists (a push, an older message): asked by its id; a withdrawn message is gone (404).
+    LaunchedEffect(id) {
+        if (b == null) { b = Api.bericht(id)?.also { BerichtenStore.onthoud(it) } ?: run { BerichtenStore.load(force = true); BerichtenStore.bericht(id) } }
+        klaar = true
+    }
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
         BackBar(b?.soortLabel ?: tr("Bericht", "Message"), nav) {
             b?.url?.let { u ->

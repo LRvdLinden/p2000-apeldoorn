@@ -51,11 +51,21 @@ data class Kerncijfer(
     val doel: String? = null,
     /** Overview: the tab of that category, when the server names one. */
     val tab: String? = null,
-    /** Overview: every figure has its own period and source. */
+    /** Overview: every figure has its own period and source (the server sends the source as its name). */
     val periode: StatPeriode? = null,
-    val bron: StatBron? = null,
+    @SerialName("bron") val bronRaw: JsonElement? = null,
+    val bronvermelding: String? = null,
+    val gepubliceerd: String? = null,
     val voorlopig: Boolean? = null,
-)
+    /** Short explanation ("Een waargenomen vlucht is geen hulpdienstinzet"). */
+    val uitleg: String? = null,
+) {
+    val bronNaam: String? get() = when (val b = bronRaw) {
+        is JsonPrimitive -> b.contentOrNull
+        is JsonObject -> (b["naam"] as? JsonPrimitive)?.contentOrNull
+        else -> null
+    }?.takeIf { it.isNotBlank() }
+}
 
 @Serializable
 data class StatPunt(val x: String = "", val label: String? = null, val waarde: Double? = null, val voorlopig: Boolean = false)
@@ -137,8 +147,14 @@ data class StatSource(
     @SerialName("nieuwste_periode") val nieuwstePeriode: String? = null,
     @SerialName("oudste_periode") val oudstePeriode: String? = null,
     val filters: List<String> = emptyList(),
+    /** Hidden in the beheer (the whole source or some tabs). */
+    val verborgen: Boolean = false,
+    @SerialName("verborgen_tabs") val verborgenTabs: List<String> = emptyList(),
 ) {
-    val bruikbaar: Boolean get() = actief && beschikbaar
+    val bruikbaar: Boolean get() = actief && beschikbaar && !verborgen
+    /** A source with statistics tabs; an import source may not be available itself while tabs from other data are (stations). */
+    val metTabs: Boolean get() = actief && !verborgen && tabs.isNotEmpty()
+    fun tabAan(id: String): Boolean = metTabs && id !in verborgenTabs && tabs.any { it.id == id && it.beschikbaar }
 }
 
 /** GET /v1/regions: one area. */
@@ -168,6 +184,11 @@ data class Bericht(
     @SerialName("afbeelding_credit") val afbeeldingCredit: String? = null,
     @SerialName("incident_id") val incidentId: String? = null,
     val updates: List<BerichtUpdate> = emptyList(),
+    /** Name of the source as the server registers it ("Veiligheidsregio Gooi en Vechtstreek"). */
+    @SerialName("bron_naam") val bronNaamServer: String? = null,
+    val bronvermelding: String? = null,
+    /** VNOG: the GRIP level, when VNOG gives it. */
+    val grip: JsonElement? = null,
 ) {
     val gepubliceerdAt: Instant get() = parseInstant(gepubliceerd) ?: parseInstant(bijgewerkt) ?: Instant.EPOCH
     val laatste: Instant get() = maxOf(parseInstant(bijgewerkt) ?: gepubliceerdAt, gepubliceerdAt)
@@ -197,7 +218,7 @@ data class Bericht(
     val bronNaam: String get() = when {
         isPolitie -> tr("Politie", "Police")
         bron == "vnog" -> "VNOG"
-        bron.startsWith("vr") -> tr("Veiligheidsregio", "Safety region") + (regioNaam?.let { " $it" } ?: "")
+        bron.startsWith("vr") -> bronNaamServer?.takeIf { it.isNotBlank() } ?: (tr("Veiligheidsregio", "Safety region") + (regioNaam?.let { " $it" } ?: ""))
         else -> bron.replaceFirstChar { it.uppercase() }
     }
     private val regioNaam: String? get() {
@@ -264,10 +285,10 @@ enum class StatCategorie(val key: String, val kleur: String) {
             "trends" to tr("Trends", "Trends"), "kaart" to tr("Kaart", "Map"))
         BRANDWEER -> listOf("overzicht" to tr("Overzicht", "Overview"), "incidenten" to tr("Incidenten", "Incidents"), "branden" to tr("Branden", "Fires"),
             "hulpverlening" to tr("Hulpverlening", "Assistance"), "opkomsttijden" to tr("Opkomsttijden", "Turnout times"), "kazernes" to tr("Kazernes", "Stations"),
-            "materieel" to tr("Materieel", "Equipment"), "personeel" to tr("Personeel", "Personnel"), "bijzondere_incidenten" to tr("Bijzondere incidenten", "Special incidents"),
+            "materieel" to tr("Materieel", "Equipment"), "personeel" to tr("Personeel", "Personnel"), "bijzonder" to tr("Bijzondere incidenten", "Special incidents"),
             "trends" to tr("Trends", "Trends"), "kaart" to tr("Kaart", "Map"))
         AMBULANCE -> listOf("overzicht" to tr("Overzicht", "Overview"), "inzetten" to tr("Inzetten", "Deployments"), "urgenties" to tr("Urgenties", "Urgencies"),
-            "responstijden" to tr("Responstijden", "Response times"), "mmt" to "MMT", "rapid_responders" to "Rapid responders", "first_responders" to "First responders",
+            "responstijden" to tr("Responstijden", "Response times"), "mmt" to "MMT", "rapid" to "Rapid responders", "first" to "First responders",
             "standplaatsen" to tr("Standplaatsen", "Posts"), "materieel" to tr("Materieel", "Equipment"), "personeel" to tr("Personeel", "Personnel"),
             "trends" to tr("Trends", "Trends"), "kaart" to tr("Kaart", "Map"))
         HELIKOPTERS -> listOf("overzicht" to tr("Overzicht", "Overview"), "lifeliner" to "Lifeliner", "politie" to tr("Politie", "Police"),
@@ -360,18 +381,20 @@ data class StatFilter(
  */
 object StatRechten {
     val STANDAARD = StatRegio("GM0200", "Apeldoorn", "gemeente", "VR06", 52.2112, 5.9699)
-    val EIGEN: List<StatRegio> get() = listOf(
-        STANDAARD,
-        StatRegio("VR06", tr("Noord- en Oost-Gelderland", "Noord- en Oost-Gelderland"), "veiligheidsregio"),
-        StatRegio("RAV06", tr("Ambulanceregio Noord- en Oost-Gelderland", "Ambulance region Noord- en Oost-Gelderland"), "ambulanceregio"),
-    )
     val ruim: Boolean get() = Landelijk.toegang
 
+    /**
+     * A saved choice that clearly lies outside the own area (the server decides the rest: GET /v1/regions only lists
+     * the allowed areas, and a statistic outside them says "Geen toegang tot dit gebied").
+     */
     fun toegestaan(r: StatRegio): Boolean {
         if (ruim) return true
         val c = r.code.uppercase()
-        return c == "GM0200" || c == "VR06" || c == "RAV06" || c.startsWith("WK0200") || c.startsWith("BU0200") ||
-            (r.niveau == "plaats" && (r.parent?.uppercase() == "GM0200" || Werkgebied.plaats(r.naam) != null))
+        return when {
+            c in setOf("NL01", "PV25", "VR06", "RAV06") -> true
+            c.startsWith("VR") || c.startsWith("RAV") || c.startsWith("PV") || c.startsWith("RE") -> false
+            else -> true
+        }
     }
 
     /** The first time: the user's own area (a single chosen safety region when the device works more widely). */
@@ -404,6 +427,12 @@ object StatStore {
         filter = f ?: StatRechten.standaard().let { StatFilter(it.code, it.naam, it.niveau) }
     }
 
+    /** The server refused the area (no access any more): back to the own area. */
+    fun geenToegang() {
+        val st = StatRechten.STANDAARD
+        if (filter.geoCode != st.code) zet(filter.copy(geoCode = st.code, geoNaam = st.naam, geoNiveau = st.niveau, vergelijkGeo = emptyList()))
+    }
+
     /** A saved area this device may (no longer) choose: back to its own area. */
     fun controleerRechten() {
         if (!StatRechten.toegestaan(filter.geo)) zet(filter.copy(geoCode = StatRechten.STANDAARD.code, geoNaam = StatRechten.STANDAARD.naam, geoNiveau = StatRechten.STANDAARD.niveau,
@@ -427,25 +456,27 @@ object StatStore {
     fun bronnenVan(cat: StatCategorie): List<StatSource> = bronnen.orEmpty().filter { s -> StatCategorie.vanBron(s.categorie ?: s.id) == cat || (s.categorie == null && StatCategorie.vanBron(s.id) == cat) }
 
     /** Shown in the list: a category with an available source, or with its existing statistics. */
-    fun zichtbaar(cat: StatCategorie): Boolean = cat.heeftBestaand || bronnenVan(cat).any { it.bruikbaar && it.tabs.any { t -> t.beschikbaar } || it.bruikbaar && it.tabs.isEmpty() }
+    fun zichtbaar(cat: StatCategorie): Boolean = cat.heeftBestaand || bronnenVan(cat).any { s -> s.tabs.any { s.tabAan(it.id) } }
+
+    /** This tab is delivered by a source of the category (GET /v1/statistics/sources, tabs[].beschikbaar). */
+    fun tabAan(cat: StatCategorie, tab: String): Boolean =
+        if (cat == StatCategorie.ALLE) bronnen.orEmpty().any { it.bruikbaar } else bronnenVan(cat).any { it.tabAan(tab) }
 
     /** The tabs to show: only the available ones, in the order of the contract (then any extra the server has). */
     fun tabs(cat: StatCategorie): List<Pair<String, String>> {
-        val bron = bronnenVan(cat).filter { it.bruikbaar }
-        val serverTabs = bron.flatMap { it.tabs }.filter { it.beschikbaar && it.id.isNotBlank() }
+        val bron = bronnenVan(cat).filter { it.metTabs }
+        val serverTabs = bron.flatMap { s -> s.tabs.filter { s.tabAan(it.id) && it.id.isNotBlank() } }
         val standaard = cat.standaardTabs
         val labels = standaard.toMap()
         val ids = (standaard.map { it.first }.filter { id -> serverTabs.any { it.id == id } } + serverTabs.map { it.id }).distinct()
         val uit = ids.map { id -> id to (labels[id] ?: serverTabs.first { it.id == id }.label.ifBlank { id }) }.toMutableList()
         // The existing statistics always live in Overzicht.
         if (cat.heeftBestaand && uit.none { it.first == "overzicht" }) uit.add(0, "overzicht" to tr("Overzicht", "Overview"))
-        // A source without a tab list: at least its overview.
-        if (uit.isEmpty() && bron.isNotEmpty()) uit += "overzicht" to tr("Overzicht", "Overview")
         return uit
     }
 
     /** Filters the sources of a category support. */
-    fun filters(cat: StatCategorie): Set<String> = bronnenVan(cat).filter { it.bruikbaar }.flatMap { it.filters }.toSet()
+    fun filters(cat: StatCategorie): Set<String> = bronnenVan(cat).filter { it.metTabs }.flatMap { it.filters }.toSet()
 
     /** Years to choose: from the oldest period any source has (at most 15 years back) to this year. */
     fun jaren(): List<Int> {
@@ -473,7 +504,6 @@ object StatStore {
     private fun zichtbaarOverzicht() = bronnen != null
 
     suspend fun regios(niveau: String, q: String?, parent: String?): List<StatRegio> = runCatching { Api.regios(niveau, q, parent) }.getOrDefault(emptyList())
-        .filter { StatRechten.toegestaan(it) }
 }
 
 /** Official messages in Actueel: police news, missing persons, wanted and witness calls, safety region incidents. */

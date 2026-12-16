@@ -125,24 +125,48 @@ object Api {
     }
     /** One StatBlock; a plain list (locations) becomes a block with only items. */
     suspend fun statBlok(pad: String, query: String): StatBlock {
-        val el = AppJson.parseToJsonElement(getText("$base$pad?$query"))
+        // A refused area (police: HTTP 403) still answers with a StatBlock that says why.
+        val tekst = withContext(Dispatchers.IO) {
+            client.newCall(Request.Builder().url("$base$pad?$query").build()).execute().use { r ->
+                val body = r.body?.string() ?: ""
+                if (!r.isSuccessful && !(r.code == 403 && body.trimStart().startsWith("{") && "beschikbaar" in body)) throw HttpException(r.code)
+                body
+            }
+        }
+        val el = AppJson.parseToJsonElement(tekst)
         return if (el is JsonArray) StatBlock(items = el) else AppJson.decodeFromJsonElement(el)
     }
     /** GET /v1/regions?niveau=&q=&parent= */
     suspend fun regios(niveau: String, q: String?, parent: String?): List<StatRegio> {
         val url = "${base}v1/regions?niveau=${enc(niveau)}" + (q?.takeIf { it.isNotBlank() }?.let { "&q=" + enc(it) } ?: "") + (parent?.let { "&parent=" + enc(it) } ?: "")
         val el = AppJson.parseToJsonElement(getText(url))
-        val lijst = (el as? JsonArray) ?: ((el as? JsonObject)?.get("items") as? JsonArray) ?: JsonArray(emptyList())
+        // {"niveau", "parent", "bron", "regios": […]}; only the areas this device may choose.
+        val lijst = (el as? JsonArray) ?: (el as? JsonObject)?.let { o -> (o["regios"] ?: o["items"]) as? JsonArray } ?: JsonArray(emptyList())
         return lijst.mapNotNull { runCatching { AppJson.decodeFromJsonElement<StatRegio>(it) }.getOrNull() }
     }
-    /** Official messages (police news, missing persons, wanted), in the area of this device like the news. */
-    suspend fun berichten(pad: String): List<Bericht> = berichtLijst(getGebied("$base$pad?per_pagina=100", "nieuws"))
-    /** Incidents of the safety regions: the own region, or the area of this device when it works more widely. */
-    suspend fun veiligheidsregioBerichten(): List<Bericht> =
-        if (Landelijk.actiefVoor("nieuws")) berichtLijst(getGebied("${base}v1/safety-regions/incidents?per_pagina=100", "nieuws"))
-        else berichtLijst(getText("${base}v1/safety-regions/incidents?regio=VR06&per_pagina=100"))
+    /**
+     * The area of the official messages: the server gives a device without nationwide access its own area (VR06 and
+     * national messages). A device with access: all of the Netherlands, one chosen safety region, or (Heel Nederland
+     * off) the own region.
+     */
+    private fun berichtGebied(): String = when {
+        !Landelijk.toegang -> ""
+        !Landelijk.actief -> "&regio=VR06"
+        Landelijk.regios.size == 1 -> "&regio=VR%02d".format(Landelijk.regios.first())
+        else -> ""
+    }
+    /** Official messages (police news, missing persons, wanted) of the area of this device. */
+    suspend fun berichten(pad: String): List<Bericht> = berichtLijst(getText("$base$pad?per_pagina=100" + berichtGebied()))
+    /** Incidents and messages of the safety regions (the same area rules). */
+    suspend fun veiligheidsregioBerichten(): List<Bericht> = berichtLijst(getText("${base}v1/safety-regions/incidents?per_pagina=100" + berichtGebied()))
+    /** One message (also from a push); null when it is gone (withdrawn: 404). */
+    suspend fun bericht(id: String): Bericht? = runCatching {
+        AppJson.decodeFromString<Bericht>(getText("${base}v1/police/news/${padId(id)}"))
+    }.getOrNull()?.takeIf { it.tonen }
     /** Messages linked to an incident (by the guid of its first alert). */
-    suspend fun incidentBerichten(id: String): List<Bericht> = runCatching { timelineBerichten(getText("${base}v1/incidents/${enc(id)}/timeline")) }.getOrDefault(emptyList())
+    suspend fun incidentBerichten(id: String): List<Bericht> = runCatching { timelineBerichten(getText("${base}v1/incidents/${padId(id)}/timeline")) }.getOrDefault(emptyList())
+    /** Ids as the routes expect them ("politie:ab12", "vnog:123"): unchanged when they are safe, else encoded. */
+    private fun padId(id: String): String = if (Regex("^[\\w:.-]{6,90}$").matches(id)) id else enc(id)
     private fun berichtLijst(json: String): List<Bericht> {
         val el = AppJson.parseToJsonElement(json)
         val lijst = (el as? JsonArray) ?: (el as? JsonObject)?.let { o -> (o["items"] ?: o["berichten"]) as? JsonArray } ?: JsonArray(emptyList())

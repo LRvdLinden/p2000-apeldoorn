@@ -83,7 +83,9 @@ object Notifier {
         val statistiek = data["statistiek"]
         val bron = data["bron"]
         val heli = data["heli"]
-        val soort = if (heli != null) "traumaheli" else data["dienst"] ?: bron ?: data["thread"]?.takeUnless { it.startsWith("nieuws") }
+        val soort = if (heli != null) "traumaheli" else data["dienst"]
+            // 2.1.1: official messages of the police (politie_api, politie_rss) with the police colour and icon.
+            ?: bron?.let { if (bericht != null && it.startsWith("politie")) "politie" else it } ?: data["thread"]?.takeUnless { it.startsWith("nieuws") }
         val urgent = data["urgent"] == "1"
         val channel = when {
             heli != null -> CH_HELI
