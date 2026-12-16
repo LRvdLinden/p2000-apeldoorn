@@ -44,6 +44,8 @@ struct MeldingDetailView: View {
     @State private var nu = Date.now
     /// Motorway view (hectometre signs, matrix signs, text signs, jams) around the alert, every minute.
     @State private var weg = WegBeeldStore()
+    /// Scale of the map for thinning out the motorway signs (build 139).
+    @State private var wegMPP: Double?
     @State private var wegSelectie: WegSelectie?
     /// Heading of the map camera, so the signs stay in line with the road when the map turns.
     @State private var kaartHeading: Double = 0
@@ -253,7 +255,7 @@ struct MeldingDetailView: View {
 
     private var mapHeader: some View {
         Map(position: $position) {
-            SnelwegLaag(beeld: weg.beeld, heading: kaartHeading) { wegSelectie = $0 }
+            SnelwegLaag(beeld: weg.beeld, heading: kaartHeading, meterPerPunt: wegMPP) { wegSelectie = $0 }
             kazerneLaag
             heliLaag
             Annotation(melding.title, coordinate: coordinate, anchor: .center) {
@@ -265,6 +267,7 @@ struct MeldingDetailView: View {
         .mapStyle(MapStyleSetting.style(for: settings, pointsOfInterest: true))
         .kaartThema()
         .mapControls { MapCompass() }
+        .snelwegSchaal($wegMPP)
         .onMapCameraChange(frequency: .continuous) { ctx in
             if !weg.beeld.isLeeg, abs(ctx.camera.heading - kaartHeading) > 0.5 { kaartHeading = ctx.camera.heading }
         }

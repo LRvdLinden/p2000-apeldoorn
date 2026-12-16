@@ -55,6 +55,8 @@ struct MapScreen: View {
     @State private var toonReistijden = false
     /// Motorway view (hectometre signs, matrix signs, text signs, jams) when zoomed in far, with the traffic layer on.
     @State private var wegBeeld = WegBeeldStore()
+    /// Scale of the map for thinning out the motorway signs (build 139).
+    @State private var wegMPP: Double?
     @State private var selectedWeg: WegSelectie?
     /// Heading of the map camera, so the signs stay in line with the road when the map turns.
     @State private var kaartHeading: Double = 0
@@ -194,6 +196,7 @@ struct MapScreen: View {
                 zicht = ctx.region
                 kaartHeading = ctx.camera.heading
             }
+            .snelwegSchaal($wegMPP)
             #if !os(tvOS)
             .simultaneousGesture(
                 LongPressGesture(minimumDuration: 0.6)
@@ -644,7 +647,8 @@ struct MapScreen: View {
     /// Hectometre signs, matrix signs, text signs and jams on the motorway (contract: only when zoomed in far).
     @MapContentBuilder private var snelwegLaag: some MapContent {
         if wegBBox != nil {
-            SnelwegLaag(beeld: wegBeeld.beeld, heading: kaartHeading, toonMatrix: settings.wegBeeldAan(.matrix), toonPalen: settings.wegBeeldAan(.hectometer)) { s in
+            SnelwegLaag(beeld: wegBeeld.beeld, heading: kaartHeading, toonMatrix: settings.wegBeeldAan(.matrix),
+                        toonPalen: settings.wegBeeldAan(.hectometer), meterPerPunt: wegMPP) { s in
                 withAnimation { selected = nil; selectedHeli = nil; selectedKazerne = nil; selectedPost = nil; selectedLocatie = nil }
                 selectedWeg = s
             }

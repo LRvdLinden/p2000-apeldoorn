@@ -264,33 +264,58 @@ struct WegBeeld: Decodable, Equatable {
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         bijgewerkt = ((try? c.decodeIfPresent(String.self, forKey: .bijgewerkt)) ?? nil).flatMap { Fmt.parseISO($0) }
-        palen = c.lossy(WegPaal.self, .palen)
-        matrix = c.lossy(Matrixbord.self, .matrix).filter { b in b.rijstroken.contains { $0.beeld != .leeg && $0.beeld != .onbekend } }
+        var palenGezien = Set<String>()
+        palen = c.lossy(WegPaal.self, .palen).filter { palenGezien.insert($0.id).inserted }
+        // Every portal once (the source can repeat one), only portals that show something now.
+        var gezien = Set<String>()
+        matrix = c.lossy(Matrixbord.self, .matrix)
+            .filter { b in b.rijstroken.contains { $0.beeld != .leeg && $0.beeld != .onbekend } }
+            .filter { gezien.insert($0.id).inserted }
         tekstborden = c.lossy(Tekstbord.self, .tekstborden).filter { !$0.regels.isEmpty || $0.afbeelding != nil }
         file = c.lossy(WegFile.self, .file).filter { $0.coordinates.count >= 2 }
     }
 
-    /// Where a matrix sign is drawn: at the nearest hectometre sign of the same road and side (outside it), or on its
-    /// own position when there is none within 600 m.
-    struct MatrixPlek: Identifiable, Hashable {
-        let bord: Matrixbord
+    /// One spot along the road: a hectometre sign with the matrix sign of the same carriageway under it, or one of the two.
+    struct Portaal: Identifiable, Hashable {
+        let id: String
         let lat: Double
         let lon: Double
         let richting: Double
-        let bijPaal: Bool
-        var id: String { bord.id }
+        let zijde: String
+        let paal: WegPaal?
+        let matrix: Matrixbord?
         var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: lat, longitude: lon) }
+        var volgorde: Double { paal?.km ?? matrix?.km ?? 0 }
     }
 
-    var matrixPlekken: [MatrixPlek] {
-        matrix.map { b in
-            let kandidaten = palen.filter { $0.zijde == b.zijde && (b.weg.isEmpty || $0.weg == b.weg) }
-            let dichtst = kandidaten.min { Self.afstand($0.lat, $0.lon, b.lat, b.lon) < Self.afstand($1.lat, $1.lon, b.lat, b.lon) }
-            if let p = dichtst, Self.afstand(p.lat, p.lon, b.lat, b.lon) < 600 {
-                return MatrixPlek(bord: b, lat: p.lat, lon: p.lon, richting: p.richting, bijPaal: true)
+    /// Every matrix sign belongs to at most one hectometre sign of the same road and carriageway: the one with the same
+    /// kilometre, else the nearest free one within 250 m; otherwise it stands on its own spot. Never two matrix signs at
+    /// one hectometre sign, so nothing is drawn on top of something else.
+    func portalen(toonPalen: Bool, toonMatrix: Bool) -> [Portaal] {
+        var vrij = palen
+        var uit: [Portaal] = []
+        if toonMatrix {
+            for b in matrix.sorted(by: { ($0.km ?? 0, $0.id) < ($1.km ?? 0, $1.id) }) {
+                var gekozen: Int? = nil
+                var besteAfstand = 250.0
+                for (i, p) in vrij.enumerated() where p.zijde == b.zijde && (b.weg.isEmpty || p.weg == b.weg) {
+                    if let km = b.km, abs(p.km - km) < 0.051 { gekozen = i; break }
+                    let a = Self.afstand(p.lat, p.lon, b.lat, b.lon)
+                    if a < besteAfstand { besteAfstand = a; gekozen = i }
+                }
+                if let i = gekozen {
+                    let p = vrij.remove(at: i)
+                    uit.append(Portaal(id: "p-" + b.id, lat: p.lat, lon: p.lon, richting: p.richting, zijde: b.zijde,
+                                       paal: toonPalen ? p : nil, matrix: b))
+                } else {
+                    uit.append(Portaal(id: "m-" + b.id, lat: b.lat, lon: b.lon, richting: b.richting, zijde: b.zijde, paal: nil, matrix: b))
+                }
             }
-            return MatrixPlek(bord: b, lat: b.lat, lon: b.lon, richting: b.richting, bijPaal: false)
         }
+        if toonPalen {
+            for p in vrij { uit.append(Portaal(id: "h-" + p.id, lat: p.lat, lon: p.lon, richting: p.richting, zijde: p.zijde, paal: p, matrix: nil)) }
+        }
+        return uit
     }
 
     /// Distance in metres (flat earth, fine for a few kilometres).
@@ -318,10 +343,17 @@ final class WegBeeldStore {
         await haal(["bbox": bbox])
     }
 
-    func wis() { beeld = .leeg }
+    func wis() { beeld = .leeg; laatsteSucces = nil }
+
+    @ObservationIgnored private var laatsteSucces: Date?
 
     private func haal(_ q: [String: String]) async {
-        guard let b = try? await P2000API.shared.getJSON("/v1/verkeer/weg", query: q, as: WegBeeld.self) else { return }
+        guard let b = try? await P2000API.shared.getJSON("/v1/verkeer/weg", query: q, as: WegBeeld.self) else {
+            // No answer: keep the picture for a short while, but never show an outdated MSI picture (older than 3 minutes).
+            if let t = laatsteSucces, Date.now.timeIntervalSince(t) > 180 { beeld = .leeg }
+            return
+        }
+        laatsteSucces = .now
         if b != beeld { beeld = b }
     }
 
@@ -537,33 +569,6 @@ struct TekstbordView: View {
     }
 }
 
-/// Places a drawing beside the road: turned with the road (and against the turn of the map) and moved sideways,
-/// to the right of the direction of travel for "Re", to the left for "Li". The frame only holds the drawing, so the
-/// map stays usable around it.
-private struct LangsDeWeg<Inhoud: View>: View {
-    let richting: Double
-    let heading: Double
-    let zijde: String
-    /// From the road to the middle of the drawing, in points.
-    let afstand: CGFloat
-    let maat: CGSize
-    @ViewBuilder let inhoud: Inhoud
-
-    private var hoek: Double { (richting - heading) * .pi / 180 }
-    private var kant: Double { zijde == "Li" ? -1 : 1 }
-    private var dx: CGFloat { CGFloat(cos(hoek) * kant) * afstand }
-    private var dy: CGFloat { CGFloat(sin(hoek) * kant) * afstand }
-    private var straal: CGFloat { (maat.width * maat.width + maat.height * maat.height).squareRoot() / 2 }
-
-    var body: some View {
-        inhoud
-            .frame(width: maat.width, height: maat.height)
-            .rotationEffect(.degrees(richting - 90 - heading))
-            .offset(x: dx, y: dy)
-            .frame(width: 2 * (abs(dx) + straal), height: 2 * (abs(dy) + straal))
-    }
-}
-
 /// Small tap target in the middle of a traffic jam.
 private struct FileKnop: View {
     let file: WegFile
@@ -581,8 +586,142 @@ private struct FileKnop: View {
     }
 }
 
-/// The motorway view as map content: jams on the road surface, hectometre signs beside the road, matrix signs outside
-/// them, text signs on their own position. `heading` is the heading of the map camera.
+/// The hectometre sign as a small upright plate (as on the alert card): road number and side on top, the kilometre below.
+struct HectometerSchildje: View {
+    let weg: String
+    let km: String
+    let zijde: String
+    var schaal: CGFloat = 1
+
+    static func maat(schaal: CGFloat) -> CGSize { CGSize(width: 58 * schaal, height: 38 * schaal) }
+
+    var body: some View {
+        let m = Self.maat(schaal: schaal)
+        VStack(spacing: 1 * schaal) {
+            HStack(spacing: 4 * schaal) {
+                Text(verbatim: weg)
+                    .font(.system(size: 9 * schaal, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 3 * schaal)
+                    .background(Color(hex: 0xC8102E), in: RoundedRectangle(cornerRadius: 2 * schaal, style: .continuous))
+                Text(verbatim: zijde).font(.system(size: 9 * schaal, weight: .bold)).foregroundStyle(.white)
+            }
+            Text(verbatim: km)
+                .font(.system(size: 14 * schaal, weight: .bold).monospacedDigit())
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+        .frame(width: m.width, height: m.height)
+        .background(Color(hex: 0x1F6E3B), in: RoundedRectangle(cornerRadius: 5 * schaal, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 5 * schaal, style: .continuous).inset(by: 1.5 * schaal).strokeBorder(.white, lineWidth: 1.2 * schaal))
+        .shadow(color: .black.opacity(0.3), radius: 1.5, y: 1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Lf("Hectometerpaal %@", "\(weg) \(zijde) \(km)"))
+    }
+}
+
+/// Sizes of the drawing of one spot (hectometre sign, matrix sign under it).
+struct PortaalMaat {
+    let schaal: CGFloat
+    var vak: CGFloat { 13 * schaal }
+    var tussen: CGFloat { 3 * schaal }
+    /// Fixed free space between the road and the drawing (the dotted line).
+    var afstand: CGFloat { 16 * schaal }
+
+    func maat(_ p: WegBeeld.Portaal) -> CGSize {
+        let paal: CGSize = p.paal == nil ? .zero : HectometerSchildje.maat(schaal: schaal)
+        let mat: CGSize = p.matrix.map { MatrixbordView.maat($0, vak: vak) } ?? .zero
+        let tussenruimte: CGFloat = (p.paal != nil && p.matrix != nil) ? tussen : 0
+        return CGSize(width: max(paal.width, mat.width), height: paal.height + tussenruimte + mat.height)
+    }
+}
+
+/// One spot drawn beside the road, upright, with a dotted line to the exact spot on the carriageway (the middle of the frame).
+private struct PortaalTekening: View {
+    let portaal: WegBeeld.Portaal
+    let plaatsing: SnelwegIndeling.Plaatsing
+    let maat: CGSize
+    let pm: PortaalMaat
+    let onTik: (WegSelectie) -> Void
+
+    private var dx: CGFloat { CGFloat(plaatsing.dx) }
+    private var dy: CGFloat { CGFloat(plaatsing.dy) }
+    private var kader: CGSize { CGSize(width: 2 * (abs(dx) + maat.width / 2), height: 2 * (abs(dy) + maat.height / 2)) }
+
+    var body: some View {
+        ZStack {
+            stippellijn
+            borden.offset(x: dx, y: dy)
+        }
+        .frame(width: kader.width, height: kader.height)
+    }
+
+    private var stippellijn: some View {
+        let midden = CGPoint(x: kader.width / 2, y: kader.height / 2)
+        let lengte = CGFloat(plaatsing.tussenruimte)
+        let eind = CGPoint(x: midden.x + CGFloat(plaatsing.nx) * lengte, y: midden.y + CGFloat(plaatsing.ny) * lengte)
+        return Path { p in
+            p.move(to: midden)
+            p.addLine(to: eind)
+        }
+        .stroke(Color.black.opacity(0.55), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+        .allowsHitTesting(false)
+    }
+
+    private var borden: some View {
+        VStack(spacing: pm.tussen) {
+            if let p = portaal.paal {
+                HectometerSchildje(weg: p.weg, km: p.kmTekst, zijde: p.zijde, schaal: pm.schaal)
+                    .allowsHitTesting(false)
+            }
+            if let m = portaal.matrix {
+                MatrixbordView(bord: m, vak: pm.vak)
+                    .contentShape(Rectangle())
+                    .onTapGesture { onTik(.matrix(m)) }
+            }
+        }
+        .frame(width: maat.width, height: maat.height)
+    }
+}
+
+/// Keeps the scale of a map (metres per point) up to date for thinning out the motorway signs: from the visible
+/// region when the camera stops, and the height of the map.
+struct SnelwegSchaal: ViewModifier {
+    @Binding var meterPerPunt: Double?
+    @State private var hoogte: CGFloat = 0
+    @State private var spanLat: Double = 0
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
+                hoogte = h
+                bereken()
+            }
+            .onMapCameraChange(frequency: .onEnd) { ctx in
+                spanLat = ctx.region.span.latitudeDelta
+                bereken()
+            }
+    }
+
+    private func bereken() {
+        guard hoogte > 0, spanLat > 0 else { return }
+        let mpp = spanLat * 111_320 / Double(hoogte)
+        // Only a real change (a step of a few percent) redraws the signs.
+        if let oud = meterPerPunt, abs(oud - mpp) / oud < 0.03 { return }
+        meterPerPunt = mpp
+    }
+}
+
+extension View {
+    /// See SnelwegSchaal.
+    func snelwegSchaal(_ meterPerPunt: Binding<Double?>) -> some View { modifier(SnelwegSchaal(meterPerPunt: meterPerPunt)) }
+}
+
+/// The motorway view as map content: jams on the road surface; per spot the hectometre sign with the matrix sign of
+/// the same carriageway directly under it, upright, "Li" left and "Re" right of the road, at a fixed distance with a
+/// dotted line to the spot; text signs on their own position. `heading` is the heading of the map camera,
+/// `meterPerPunt` its scale (thinning out when zoomed out; nil = everything).
 struct SnelwegLaag: MapContent {
     let beeld: WegBeeld
     var heading: Double = 0
@@ -591,58 +730,83 @@ struct SnelwegLaag: MapContent {
     /// Kaartlagen › Wegen › Snelwegbeeld (2.1.1): matrix and text signs, hectometre signs.
     var toonMatrix = true
     var toonPalen = true
+    var meterPerPunt: Double? = nil
     var onTik: (WegSelectie) -> Void = { _ in }
 
-    private var bordBreedte: CGFloat { 34 * schaal }
-    private var bordHoogte: CGFloat { 46 * schaal }
-    private var vak: CGFloat { 15 * schaal }
-    private var tussen: CGFloat { 5 * schaal }
+    private var pm: PortaalMaat { PortaalMaat(schaal: schaal) }
+
+    struct Geplaatst: Identifiable {
+        let portaal: WegBeeld.Portaal
+        let plaatsing: SnelwegIndeling.Plaatsing
+        let maat: CGSize
+        var id: String { portaal.id }
+    }
+
+    /// The spots that fit on the screen, with their place beside the road.
+    private var geplaatst: [Geplaatst] {
+        let maten = PortaalMaat(schaal: schaal)
+        let lijst: [WegBeeld.Portaal] = beeld.portalen(toonPalen: toonPalen, toonMatrix: toonMatrix)
+        let kandidaten: [SnelwegIndeling.Kandidaat] = lijst.map { (p: WegBeeld.Portaal) -> SnelwegIndeling.Kandidaat in
+            let m: CGSize = maten.maat(p)
+            return SnelwegIndeling.Kandidaat(id: p.id, lat: p.lat, lon: p.lon, richting: p.richting, links: p.zijde == "Li",
+                                             breedte: Double(m.width), hoogte: Double(m.height),
+                                             prioriteit: p.matrix == nil ? 1 : 0, volgorde: p.volgorde)
+        }
+        let zichtbaar = SnelwegIndeling.zichtbaar(kandidaten, meterPerPunt: meterPerPunt, heading: heading,
+                                                  tussenruimte: Double(maten.afstand))
+        var uit: [Geplaatst] = []
+        for p in lijst where zichtbaar.contains(p.id) {
+            let m: CGSize = maten.maat(p)
+            let pl = SnelwegIndeling.plaatsing(richting: p.richting, heading: heading, links: p.zijde == "Li",
+                                               breedte: Double(m.width), hoogte: Double(m.height), tussenruimte: Double(maten.afstand))
+            uit.append(Geplaatst(portaal: p, plaatsing: pl, maat: m))
+        }
+        return uit
+    }
 
     var body: some MapContent {
         if !beeld.isLeeg {
-            ForEach(beeld.file) { f in
-                MapPolyline(coordinates: f.coordinates)
-                    .stroke(f.kleur, style: StrokeStyle(lineWidth: 5 * schaal, lineCap: .round, lineJoin: .round))
+            fileLijnen
+            portaalLaag
+            tekstLaag
+            fileKnoppen
+        }
+    }
+
+    @MapContentBuilder private var fileLijnen: some MapContent {
+        ForEach(beeld.file) { (f: WegFile) in
+            MapPolyline(coordinates: f.coordinates)
+                .stroke(f.kleur, style: StrokeStyle(lineWidth: 5 * schaal, lineCap: .round, lineJoin: .round))
+        }
+    }
+
+    @MapContentBuilder private var portaalLaag: some MapContent {
+        ForEach(geplaatst) { (item: Geplaatst) in
+            Annotation(item.portaal.paal?.weg ?? L("Matrixbord"), coordinate: item.portaal.coordinate, anchor: .center) {
+                PortaalTekening(portaal: item.portaal, plaatsing: item.plaatsing, maat: item.maat, pm: pm, onTik: onTik)
             }
-            ForEach(toonPalen ? beeld.palen : []) { p in
-                Annotation(p.weg, coordinate: p.coordinate, anchor: .center) {
-                    LangsDeWeg(richting: p.richting, heading: heading, zijde: p.zijde, afstand: tussen + bordHoogte / 2,
-                               maat: CGSize(width: bordBreedte, height: bordHoogte)) {
-                        HectometerBordje(weg: p.weg, km: p.kmTekst, zijde: p.zijde, breedte: bordBreedte)
-                    }
-                    .allowsHitTesting(false)
-                }
-                .annotationTitles(.hidden)
+            .annotationTitles(.hidden)
+        }
+    }
+
+    @MapContentBuilder private var tekstLaag: some MapContent {
+        ForEach(toonMatrix ? beeld.tekstborden : []) { (t: Tekstbord) in
+            Annotation(L("Tekstbord"), coordinate: t.coordinate, anchor: .bottom) {
+                TekstbordView(bord: t, grootte: 7 * schaal)
+                    .contentShape(Rectangle())
+                    .onTapGesture { onTik(.tekst(t)) }
             }
-            ForEach(toonMatrix ? beeld.matrixPlekken : []) { m in
-                Annotation(L("Matrixbord"), coordinate: m.coordinate, anchor: .center) {
-                    let maat = MatrixbordView.maat(m.bord, vak: vak)
-                    LangsDeWeg(richting: m.richting, heading: heading, zijde: m.bord.zijde,
-                               afstand: (m.bijPaal ? tussen + bordHoogte + tussen : tussen) + maat.height / 2, maat: maat) {
-                        MatrixbordView(bord: m.bord, vak: vak)
-                            .contentShape(Rectangle())
-                            .onTapGesture { onTik(.matrix(m.bord)) }
-                    }
-                }
-                .annotationTitles(.hidden)
+            .annotationTitles(.hidden)
+        }
+    }
+
+    @MapContentBuilder private var fileKnoppen: some MapContent {
+        ForEach(beeld.file.filter { $0.midden != nil }) { (f: WegFile) in
+            Annotation(L("File"), coordinate: f.midden ?? f.coordinates[0], anchor: .center) {
+                FileKnop(file: f, schaal: schaal)
+                    .onTapGesture { onTik(.file(f)) }
             }
-            ForEach(toonMatrix ? beeld.tekstborden : []) { t in
-                Annotation(L("Tekstbord"), coordinate: t.coordinate, anchor: .bottom) {
-                    TekstbordView(bord: t, grootte: 7 * schaal)
-                        .contentShape(Rectangle())
-                        .onTapGesture { onTik(.tekst(t)) }
-                }
-                .annotationTitles(.hidden)
-            }
-            ForEach(beeld.file) { f in
-                if let m = f.midden {
-                    Annotation(L("File"), coordinate: m, anchor: .center) {
-                        FileKnop(file: f, schaal: schaal)
-                            .onTapGesture { onTik(.file(f)) }
-                    }
-                    .annotationTitles(.hidden)
-                }
-            }
+            .annotationTitles(.hidden)
         }
     }
 }

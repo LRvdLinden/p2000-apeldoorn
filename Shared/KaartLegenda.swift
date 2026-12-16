@@ -123,6 +123,8 @@ struct KaartLegenda: View {
     var sub: Set<String> = ["knrm", "brug"]
     var groot = false
     var onClose: (() -> Void)? = nil
+    /// Apple TV Meldkamer (build 139): narrower panel beside the map.
+    var breedte: CGFloat? = nil
     @State private var settings = AppSettings.shared
 
     private var f: Font { AppFont.body(groot ? 20 : 13, relativeTo: .caption) }
@@ -145,7 +147,7 @@ struct KaartLegenda: View {
             Text(L("Alleen wat nu aan staat wordt getoond.")).font(AppFont.body(groot ? 16 : 11, relativeTo: .caption2)).foregroundStyle(.secondary)
         }
         .padding(groot ? 24 : 14)
-        .frame(width: groot ? 520 : 300, alignment: .leading)
+        .frame(width: breedte ?? (groot ? 520 : 300), alignment: .leading)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .shadow(color: .black.opacity(0.15), radius: 10, y: 4)
     }

@@ -12,6 +12,7 @@ struct TVDetailView: View {
     @State private var heliSpoor = HeliSpoorStore()
     /// Motorway view around the alert (hectometre signs, matrix signs, text signs, jams), every minute.
     @State private var weg = WegBeeldStore()
+    @State private var wegMPP: Double?
     /// "Wat betekent deze melding?" from the API (or built from the stored abbreviations when that fails).
     @State private var uitleg: MeldingUitleg?
     /// The Lifeliner/Zulu named in the alert, live.
@@ -45,12 +46,13 @@ struct TVDetailView: View {
                             Annotation(h.naam, coordinate: h.geschat(), anchor: .center) { HeliMarker(heli: h, size: 34) }
                                 .annotationTitles(.hidden)
                         }
-                        SnelwegLaag(beeld: weg.beeld, schaal: 1.5)
+                        SnelwegLaag(beeld: weg.beeld, schaal: 1.5, meterPerPunt: wegMPP)
                         Annotation("", coordinate: coord, anchor: .center) { TVMarker(melding: melding, highlighted: true) }
                     }
                     .id("\(routes.count)-\(liveHeli?.id ?? "")")
                     .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .excludingAll))
                     .kaartThema()
+                    .snelwegSchaal($wegMPP)
                     .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
                 } else {
                     RoundedRectangle(cornerRadius: 34, style: .continuous).fill(.white.opacity(0.06))

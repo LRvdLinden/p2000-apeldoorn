@@ -18,6 +18,7 @@ struct MeldkamerView: View {
     @State private var nu = Date.now
     /// Motorway view around the alert the map flew to (only while zoomed in on it), every minute.
     @State private var weg = WegBeeldStore()
+    @State private var wegMPP: Double?
     @State private var dichtbij = false
     /// Visible part of the map, for the region pill of the layer Veiligheidsregio's.
     @State private var zicht: MKCoordinateRegion?
@@ -110,7 +111,8 @@ struct MeldkamerView: View {
 
     @MapContentBuilder private var snelwegLaag: some MapContent {
         if focusGuid != nil && dichtbij {
-            SnelwegLaag(beeld: weg.beeld, schaal: 1.4, toonMatrix: settings.wegBeeldAan(.matrix), toonPalen: settings.wegBeeldAan(.hectometer))
+            SnelwegLaag(beeld: weg.beeld, schaal: 1.4, toonMatrix: settings.wegBeeldAan(.matrix), toonPalen: settings.wegBeeldAan(.hectometer),
+                        meterPerPunt: wegMPP)
         }
     }
 
@@ -140,7 +142,22 @@ struct MeldkamerView: View {
         }
     }
 
+    /// Meldkamer (build 139): the counters, weather codes and travel times each in one row above the map, the legend
+    /// in its own panel beside the map, the map itself free, the alert card at the bottom of the map only.
     private var mapPanel: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            kaartBalk
+            HStack(alignment: .top, spacing: 16) {
+                if tv.legenda {
+                    KaartLegenda(groot: true, breedte: 380)
+                        .allowsHitTesting(false)
+                }
+                kaart
+            }
+        }
+    }
+
+    private var kaart: some View {
         ZStack(alignment: .bottomLeading) {
             let groups = layout
             Map(position: $position, interactionModes: []) {
@@ -266,6 +283,7 @@ struct MeldkamerView: View {
                 dichtbij = ctx.region.span.latitudeDelta < 0.08
                 zicht = ctx.region
             }
+            .snelwegSchaal($wegMPP)
             .task(id: settings.laag(.regios)) { if settings.laag(.regios) { await VeiligheidsregioStore.shared.laad() } }
             .task(id: settings.laag(.knrm) || settings.laag(.bruggen)) {
                 while settings.laag(.knrm) || settings.laag(.bruggen), !Task.isCancelled {
@@ -300,10 +318,6 @@ struct MeldkamerView: View {
                     await BliksemStore.shared.laad(force: true)
                     try? await Task.sleep(for: .seconds(300))
                 }
-            }
-            .overlay(alignment: .topLeading) {
-                // Dynamic legend: only the layers that are on.
-                if tv.legenda { KaartLegenda(groot: true).padding(24).allowsHitTesting(false) }
             }
             .overlay(alignment: .topTrailing) {
                 // The region in the middle of the map, small in the corner.
@@ -346,64 +360,99 @@ struct MeldkamerView: View {
             }
             .padding(28)
         }
-        .overlay(alignment: .topLeading) {
-          VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 14) {
-                ForEach(Dienst.selectable) { d in
-                    HStack(spacing: 8) {
-                        DienstIcon(dienst: d, size: 28)
-                        Text("\(mapped.filter { $0.dienst == d }.count)").font(AppFont.body(24, .bold).monospacedDigit())
-                    }
-                    .padding(.horizontal, 16).padding(.vertical, 8)
-                    .background(.ultraThinMaterial, in: Capsule())
-                }
-                // Burgernet (always), NL-Alert (when there is one), Lifeliners and Zulu's (when in the list).
-                let dag = Date.now.addingTimeInterval(-86_400)
-                let telling = { (b: Waarschuwing.Bron) in waarschuwingen.items.filter { $0.bron == b && (!$0.isBeeindigd || ($0.einde ?? $0.start) >= dag) }.count }
-                teller(Image("icon_burgernet"), telling(.burgernet), breed: false)
-                teller(Image("icon_nlalert"), telling(.nlalert), breed: false)
-                ForEach(["trauma", "politie", "buitenland"], id: \.self) { soort in
-                    let list = heliTelling(soort)
-                    if let h = list.first { teller(Image(h.afbeelding), list.count, breed: true) }
-                }
-                Text(L("Laatste 24 uur")).font(AppFont.body(20, .semibold))
-                    .padding(.horizontal, 16).padding(.vertical, 10)
-                    .background(.ultraThinMaterial, in: Capsule())
+    }
+
+    // MARK: Rows above the map
+
+    private var kaartBalk: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            // One row of counters; when it does not fit, a more compact row (never two rows over each other).
+            ViewThatFits(in: .horizontal) {
+                tellerRij(compact: false)
+                tellerRij(compact: true)
             }
-            // KNMI weather codes on the map.
-            if settings.laag(.knmi) {
-                HStack(spacing: 12) {
-                    ForEach(knmiActief) { w in
-                        HStack(spacing: 10) {
-                            Image(systemName: w.systemImage).font(.system(size: 22, weight: .semibold))
-                            Text(verbatim: "\(Waarschuwing.codeLabel(w.niveau)) · \(w.titel)").font(AppFont.body(20, .bold))
-                            if let e = w.einde { Text(Lf("tot %@", Fmt.time(e))).font(AppFont.body(18, .regular)).opacity(0.85) }
-                        }
-                        .foregroundStyle(w.onColor)
-                        .padding(.horizontal, 18).padding(.vertical, 10)
-                        .background(w.color, in: Capsule())
-                    }
-                }
-            }
-            // Travel times on the A1 and A50 with the delay (traffic layer).
+            if settings.laag(.knmi), !knmiActief.isEmpty { knmiRij }
             if settings.laag(.verkeer), !VerkeerStore.shared.reistijden.isEmpty {
-                HStack(spacing: 12) {
-                    Image(systemName: "timer").font(.system(size: 22, weight: .semibold))
-                    ForEach(VerkeerStore.shared.reistijden.prefix(4)) { r in
-                        HStack(spacing: 8) {
-                            Circle().fill(r.kleur).frame(width: 12, height: 12)
-                            Text(r.kop).font(AppFont.body(20, .semibold))
-                            Text(r.minutenTekst).font(AppFont.body(20, .bold).monospacedDigit())
-                            if let v = r.vertragingTekst { Text(v).font(AppFont.body(20, .bold).monospacedDigit()).foregroundStyle(r.kleur) }
-                        }
-                        .padding(.horizontal, 16).padding(.vertical, 8)
-                        .background(.ultraThinMaterial, in: Capsule())
-                    }
+                ViewThatFits(in: .horizontal) {
+                    reistijdRij(aantal: 4, compact: false)
+                    reistijdRij(aantal: 4, compact: true)
+                    reistijdRij(aantal: 2, compact: true)
                 }
             }
-          }
-          .padding(24)
         }
+    }
+
+    private func tellerRij(compact: Bool) -> some View {
+        let dag = Date.now.addingTimeInterval(-86_400)
+        let telling = { (b: Waarschuwing.Bron) -> Int in
+            waarschuwingen.items.filter { $0.bron == b && (!$0.isBeeindigd || ($0.einde ?? $0.start) >= dag) }.count
+        }
+        return HStack(spacing: compact ? 8 : 14) {
+            ForEach(Dienst.selectable) { (d: Dienst) in
+                dienstTeller(d, compact: compact)
+            }
+            // Burgernet (always), NL-Alert, Lifeliners and Zulu's (when in the list).
+            teller(Image("icon_burgernet"), telling(.burgernet), breed: false, compact: compact)
+            teller(Image("icon_nlalert"), telling(.nlalert), breed: false, compact: compact)
+            ForEach(["trauma", "politie", "buitenland"], id: \.self) { (soort: String) in
+                heliTeller(soort, compact: compact)
+            }
+            Text(L("Laatste 24 uur")).font(AppFont.body(compact ? 16 : 20, .semibold))
+                .padding(.horizontal, compact ? 10 : 16).padding(.vertical, compact ? 8 : 10)
+                .background(.ultraThinMaterial, in: Capsule())
+        }
+        .fixedSize()
+    }
+
+    private func dienstTeller(_ d: Dienst, compact: Bool) -> some View {
+        HStack(spacing: compact ? 6 : 8) {
+            DienstIcon(dienst: d, size: compact ? 24 : 28)
+            Text("\(mapped.filter { $0.dienst == d }.count)").font(AppFont.body(compact ? 20 : 24, .bold).monospacedDigit())
+        }
+        .padding(.horizontal, compact ? 10 : 16).padding(.vertical, 8)
+        .background(.ultraThinMaterial, in: Capsule())
+    }
+
+    @ViewBuilder private func heliTeller(_ soort: String, compact: Bool) -> some View {
+        let list = heliTelling(soort)
+        if let h = list.first { teller(Image(h.afbeelding), list.count, breed: true, compact: compact) }
+    }
+
+    /// KNMI weather codes on the map.
+    private var knmiRij: some View {
+        HStack(spacing: 12) {
+            ForEach(knmiActief) { w in
+                HStack(spacing: 10) {
+                    Image(systemName: w.systemImage).font(.system(size: 22, weight: .semibold))
+                    Text(verbatim: "\(Waarschuwing.codeLabel(w.niveau)) · \(w.titel)").font(AppFont.body(20, .bold)).lineLimit(1)
+                    if let e = w.einde { Text(Lf("tot %@", Fmt.time(e))).font(AppFont.body(18, .regular)).opacity(0.85) }
+                }
+                .foregroundStyle(w.onColor)
+                .padding(.horizontal, 18).padding(.vertical, 10)
+                .background(w.color, in: Capsule())
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Travel times on the A1 and A50 with the delay (traffic layer), in one row.
+    private func reistijdRij(aantal: Int, compact: Bool) -> some View {
+        HStack(spacing: compact ? 8 : 12) {
+            Image(systemName: "timer").font(.system(size: compact ? 18 : 22, weight: .semibold))
+            ForEach(Array(VerkeerStore.shared.reistijden.prefix(aantal))) { r in
+                HStack(spacing: compact ? 6 : 8) {
+                    Circle().fill(r.kleur).frame(width: 12, height: 12)
+                    Text(r.kop).font(AppFont.body(compact ? 17 : 20, .semibold)).lineLimit(1)
+                    Text(r.minutenTekst).font(AppFont.body(compact ? 17 : 20, .bold).monospacedDigit()).lineLimit(1)
+                    if let v = r.vertragingTekst {
+                        Text(v).font(AppFont.body(compact ? 17 : 20, .bold).monospacedDigit()).foregroundStyle(r.kleur).lineLimit(1)
+                    }
+                }
+                .padding(.horizontal, compact ? 12 : 16).padding(.vertical, 8)
+                .background(.ultraThinMaterial, in: Capsule())
+            }
+        }
+        .fixedSize()
     }
 
     /// Layer Veiligheidsregio's on the TV: all regions (no separate choice here).
@@ -414,12 +463,12 @@ struct MeldkamerView: View {
         }
     }
 
-    private func teller(_ img: Image, _ n: Int, breed: Bool) -> some View {
-        HStack(spacing: 8) {
-            img.resizable().scaledToFit().frame(width: breed ? 52 : 28, height: 28)
-            Text("\(n)").font(AppFont.body(24, .bold).monospacedDigit())
+    private func teller(_ img: Image, _ n: Int, breed: Bool, compact: Bool = false) -> some View {
+        HStack(spacing: compact ? 6 : 8) {
+            img.resizable().scaledToFit().frame(width: breed ? (compact ? 44 : 52) : (compact ? 24 : 28), height: compact ? 24 : 28)
+            Text("\(n)").font(AppFont.body(compact ? 20 : 24, .bold).monospacedDigit())
         }
-        .padding(.horizontal, 16).padding(.vertical, 8)
+        .padding(.horizontal, compact ? 10 : 16).padding(.vertical, 8)
         .background(.ultraThinMaterial, in: Capsule())
     }
 
