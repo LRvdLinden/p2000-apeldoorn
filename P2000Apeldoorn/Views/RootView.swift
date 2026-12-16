@@ -189,10 +189,10 @@ struct MainTabs: View {
             Tab(L("Actueel"), image: "tab_actueel", value: Router.Destination.nieuws) {
                 NieuwsView()
             }
-            Tab(L("Statistieken"), systemImage: "chart.bar.xaxis", value: Router.Destination.statistieken) {
+            Tab(L("Statistieken"), image: "tab_statistieken", value: Router.Destination.statistieken) {
                 StatsView()
             }
-            Tab(L("Instellingen"), systemImage: "gear", value: Router.Destination.instellingen) {
+            Tab(L("Instellingen"), image: "tab_instellingen", value: Router.Destination.instellingen) {
                 NavigationStack { SettingsView() }
             }
         }

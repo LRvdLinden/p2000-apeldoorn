@@ -19,7 +19,8 @@
 - **Mijn buurt op de kaart** alleen als gestippelde cirkel, zonder vulling.
 - **Stookwijzer: advies voor je plaats, als kaartlaag en als melding (iOS, iPad, Mac, Apple TV-kaart):** Instellingen › Waarschuwingen › Stookwijzer (plaats of mijn locatie, melding vanaf oranje of rood, ook bij weer geel; via `settings.stookwijzer` in `POST /v1/devices`), kaartlaag Stookwijzer onder Weer (PC4-vlakken oranje/rood uit `/v1/stookwijzer/kaart`, tik voor advies en verwachting per 6 uur), compacte kaart bovenaan Actueel (Alles en Weer) en een eigen banner voor stookwijzer-nieuws. Bron: RIVM Stookwijzer.
 - Je instellingen blijven bewaard.
-- Versie 2.1.1, build 135, Android 2.1.1.
+- **Menubalk:** nieuwe iconen, allemaal even groot; de tab Kaart heeft de vorm van de gemeente Apeldoorn (iOS, iPad, Mac, Android).
+- Versie 2.1.1, build 136, Android 2.1.1.
 
 ## Snelwegbeeld en buitenlandse traumaheli, 2.1.0 (128) (14-12-2026)
 - **Wat betekent deze melding? (iOS, Mac, Apple TV, build 129):** in het meldingdetail onder de meldingstekst een rode link die een vel opent met de soort melding (dienst, groep, titel, uitleg), de afkortingen in deze melding en de pagertekst zoals hij binnenkwam (afkortingen rood gestippeld; tikken licht ze in lijst en tekst op). Uit `GET /v1/meldingen/{guid}/uitleg` (token); zonder verbinding de afkortingen die de app zelf kent. "Klopt de uitleg niet?" gaat naar het bestaande foutmeldformulier. Het oude blok "Afkortingen in deze melding" in het detail vervalt. Apple TV toont de uitleg als blok naast de melding.
