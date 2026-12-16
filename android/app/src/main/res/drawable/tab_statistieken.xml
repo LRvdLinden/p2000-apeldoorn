@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Menubalk: statistieken, genormaliseerd zodat alle tab-iconen even groot ogen. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="19.086" android:viewportHeight="19.086">
-  <group android:translateX="-2.457" android:translateY="-2.457">
-    <path android:fillColor="#FF000000" android:pathData="M17 20q-.425 0-.712-.288T16 19v-5q0-.425.288-.712T17 13h2q.425 0 .713.288T20 14v5q0 .425-.288.713T19 20zm-6 0q-.425 0-.712-.288T10 19V5q0-.425.288-.712T11 4h2q.425 0 .713.288T14 5v14q0 .425-.288.713T13 20zm-6 0q-.425 0-.712-.288T4 19v-9q0-.425.288-.712T5 9h2q.425 0 .713.288T8 10v9q0 .425-.288.713T7 20z"/>
+<!-- Menubalk: statistieken, eigen tekening in de stijl van iOS, genormaliseerd zodat alle tab-iconen even groot ogen. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="25.714" android:viewportHeight="25.714">
+  <group android:translateX="2.057" android:translateY="3.753">
+    <path android:fillColor="#FF000000" android:pathData="M1.9 9.5h2.9a0.9 0.9 0 0 1 0.9 0.9V14.2a0.9 0.9 0 0 1-0.9 0.9h-2.9a0.9 0.9 0 0 1-0.9-0.9V10.4a0.9 0.9 0 0 1 0.9-0.9zM7.2 4.5h2.9a0.9 0.9 0 0 1 0.9 0.9V14.2a0.9 0.9 0 0 1-0.9 0.9h-2.9a0.9 0.9 0 0 1-0.9-0.9V5.4a0.9 0.9 0 0 1 0.9-0.9zM12.5 0h2.9a0.9 0.9 0 0 1 0.9 0.9V14.2a0.9 0.9 0 0 1-0.9 0.9h-2.9a0.9 0.9 0 0 1-0.9-0.9V0.9a0.9 0.9 0 0 1 0.9-0.9zM17.799999999999997 6.8h2.9a0.9 0.9 0 0 1 0.9 0.9V14.2a0.9 0.9 0 0 1-0.9 0.9h-2.9a0.9 0.9 0 0 1-0.9-0.9V7.7a0.9 0.9 0 0 1 0.9-0.9zM0.8 16.6h20a0.8 0.8 0 0 1 0 1.6h-20a0.8 0.8 0 0 1 0-1.6z"/>
   </group>
 </vector>
