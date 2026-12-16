@@ -79,9 +79,14 @@ struct MeldingDetailView: View {
         )
         .detailRand()
         .background(Color.pageBackground)
-        .navigationTitle(melding.dienst.label)
         #if os(iOS)
+        // The page has its own header (back, title pill, route/save/share). No system bar on top of it, in any way it
+        // is opened: no title, no system back button, the bar hidden (build 142: the bar came back on iPhone, with a
+        // second back button and the title "Brandweer" over the own header, and covered its buttons).
+        .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
+        #else
+        .navigationTitle(melding.dienst.label)
         #endif
         .sheet(isPresented: $toonRoute) {
             RouteSheet(melding: melding)

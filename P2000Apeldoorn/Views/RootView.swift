@@ -28,11 +28,13 @@ struct RootView: View {
                 .sheet(item: $router.presented) { melding in
                     NavigationStack {
                         MeldingDetailView(melding: melding)
+                            #if os(macOS)
                             .toolbar {
                                 ToolbarItem(placement: .cancellationAction) {
                                     Button(L("Sluit")) { router.presented = nil }
                                 }
                             }
+                            #endif
                     }
                     #if os(macOS)
                     .frame(minWidth: 520, minHeight: 640)

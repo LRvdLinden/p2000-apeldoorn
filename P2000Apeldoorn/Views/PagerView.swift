@@ -139,6 +139,11 @@ struct PagerView: View {
                 NavigationStack {
                     MeldingDetailView(melding: melding)
                 }
+                #if os(iOS)
+                // iPhone: the split view folds this stack into its own; hide the bar there too, or it shows over the
+                // own header of the detail page (build 142).
+                .toolbar(.hidden, for: .navigationBar)
+                #endif
                 .id(selection)
             } else {
                 ContentUnavailableView(L("Kies een melding"),
