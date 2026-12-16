@@ -34,8 +34,12 @@ struct Helikopter: Decodable, Identifiable, Hashable, Sendable {
     let samen: HeliSamen?
     /// Medic 01: an ambulance helicopter (same drawing as a Lifeliner, but not a trauma helicopter).
     let medic: Bool
+    /// 2.1.1: the Lifeliner number (1–4), also worked out by the server without a callsign, and whether that is sure.
+    let lifeliner: Int?
+    let zeker: Bool?
 
     enum CodingKeys: String, CodingKey {
+        case lifeliner, zeker
         case id, naam, soort, basis, callsign, registratie, type, lat, lon, koers, gezien, herkenning, voorspelling, icoon, boven, plek, samen, medic
         case plekSoort = "plek_soort"
         case hoogteFt = "hoogte_ft", opGrond = "op_grond", snelheidKt = "snelheid_kt"
@@ -44,8 +48,16 @@ struct Helikopter: Decodable, Identifiable, Hashable, Sendable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
-        naam = try c.decode(String.self, forKey: .naam)
+        let ruweNaam = try c.decode(String.self, forKey: .naam)
         soort = (try? c.decode(String.self, forKey: .soort)) ?? "trauma"
+        lifeliner = (try? c.decodeIfPresent(Int.self, forKey: .lifeliner)) ?? nil
+        zeker = (try? c.decodeIfPresent(Bool.self, forKey: .zeker)) ?? nil
+        // Always "Lifeliner 3" on the map, in the card, the list and the bell when the server knows the number.
+        if let n = lifeliner, (1...9).contains(n), !ruweNaam.localizedCaseInsensitiveContains("Lifeliner \(n)") {
+            naam = "Lifeliner \(n)"
+        } else {
+            naam = ruweNaam
+        }
         basis = try? c.decodeIfPresent(String.self, forKey: .basis)
         callsign = try? c.decodeIfPresent(String.self, forKey: .callsign)
         registratie = try? c.decodeIfPresent(String.self, forKey: .registratie)
@@ -411,7 +423,7 @@ struct HeliInfoKaart: View {
                     .scaleEffect(x: heli.vliegtWest ? -1 : 1, y: 1)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(heli.naam).font(AppFont.heading(22))
-                    Text([heli.soortLabel, heli.registratie, heli.basis.map { Lf("basis %@", $0) }].compactMap { $0 }.joined(separator: " · "))
+                    Text([heli.soortLabel, heli.registratie, heli.basis.map { Lf("basis %@", $0) }, heli.zeker == false ? L("waarschijnlijk") : nil].compactMap { $0 }.joined(separator: " · "))
                         .font(AppFont.body(12, .regular, relativeTo: .caption))
                         .foregroundStyle(.secondary)
                 }

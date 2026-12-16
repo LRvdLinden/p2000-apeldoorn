@@ -20451,6 +20451,23 @@
           }
         }
       }
+    },
+    "waarschijnlijk": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "probably"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "waarschijnlijk"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
