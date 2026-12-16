@@ -78,13 +78,17 @@ object Notifier {
         val guid = data["guid"]
         val waarschuwing = data["waarschuwing"]
         val nieuws = data["nieuws"]
+        // 2.1.1: an official message (police, safety region) or a new statistics period.
+        val bericht = data["bericht"]
+        val statistiek = data["statistiek"]
         val bron = data["bron"]
         val heli = data["heli"]
         val soort = if (heli != null) "traumaheli" else data["dienst"] ?: bron ?: data["thread"]?.takeUnless { it.startsWith("nieuws") }
         val urgent = data["urgent"] == "1"
         val channel = when {
             heli != null -> CH_HELI
-            nieuws != null -> CH_NIEUWS
+            nieuws != null || bericht != null -> CH_NIEUWS
+            statistiek != null -> CH_ALGEMEEN
             bron == "nlalert" -> CH_NLALERT
             bron == "amber" || bron == "vermistkind" -> CH_KIND
             // 2.1.1 Stookwijzer: with the warnings.
@@ -102,9 +106,11 @@ object Notifier {
             guid?.let { putExtra(MainActivity.EXTRA_GUID, it) }
             waarschuwing?.let { putExtra(MainActivity.EXTRA_WAARSCHUWING, it) }
             nieuws?.let { putExtra(MainActivity.EXTRA_NIEUWS, it) }
+            bericht?.let { putExtra(MainActivity.EXTRA_BERICHT, it) }
+            statistiek?.let { putExtra(MainActivity.EXTRA_STATISTIEK, it) }
             if (data["soort"] == "stookwijzer") putExtra("tab", "actueel")
         }
-        val id = ((heli ?: "") + (guid ?: waarschuwing ?: nieuws ?: link ?: title) + (if (nieuws != null) body else "")).hashCode()
+        val id = ((heli ?: "") + (guid ?: waarschuwing ?: nieuws ?: bericht ?: statistiek ?: link ?: title) + (if (nieuws != null || bericht != null) body else "")).hashCode()
         val pi = PendingIntent.getActivity(ctx, id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val b = NotificationCompat.Builder(ctx, channel)
             .setSmallIcon(R.drawable.ic_notification)

@@ -323,6 +323,8 @@ private fun MeldingContent(m: Melding, weer: AlertWeather?, weerKlaar: Boolean, 
                         }
                     }
                 }
+                // 2.1.1 (additive): official messages of police and safety region linked to this incident, with source and link.
+                OfficieleBerichten(m, nav)
                 SectionCard(tr("Gegevens", "Details"), Icons.Outlined.Info) {
                     InfoRow(tr("Discipline", "Service"), m.soort.label)
                     InfoRow(tr("Prioriteit", "Priority"), m.prioriteit)

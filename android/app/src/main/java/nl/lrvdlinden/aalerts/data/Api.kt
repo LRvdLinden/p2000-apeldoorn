@@ -115,6 +115,40 @@ object Api {
     /** Figures of the last [dagen] days, optionally of one place or unit. */
     suspend fun statistiek(dagen: Int = 28, filter: MeldingFilter? = null): Statistiek =
         AppJson.decodeFromString(getText("${base}v1/statistiek?dagen=$dagen" + (filter?.let { "&" + it.query } ?: "")))
+    // 2.1.1 Databronnen (contract deel 5): statistics in one format, regions and official messages.
+
+    /** GET /v1/statistics/sources: a list, or {"bronnen": […]}; throws when the server does not know it. */
+    suspend fun statBronnen(): List<StatSource> {
+        val el = AppJson.parseToJsonElement(getText("${base}v1/statistics/sources"))
+        val lijst = (el as? JsonArray) ?: (el as? JsonObject)?.let { o -> (o["bronnen"] ?: o["sources"] ?: o["items"]) as? JsonArray } ?: JsonArray(emptyList())
+        return lijst.mapNotNull { runCatching { AppJson.decodeFromJsonElement<StatSource>(it) }.getOrNull() }
+    }
+    /** One StatBlock; a plain list (locations) becomes a block with only items. */
+    suspend fun statBlok(pad: String, query: String): StatBlock {
+        val el = AppJson.parseToJsonElement(getText("$base$pad?$query"))
+        return if (el is JsonArray) StatBlock(items = el) else AppJson.decodeFromJsonElement(el)
+    }
+    /** GET /v1/regions?niveau=&q=&parent= */
+    suspend fun regios(niveau: String, q: String?, parent: String?): List<StatRegio> {
+        val url = "${base}v1/regions?niveau=${enc(niveau)}" + (q?.takeIf { it.isNotBlank() }?.let { "&q=" + enc(it) } ?: "") + (parent?.let { "&parent=" + enc(it) } ?: "")
+        val el = AppJson.parseToJsonElement(getText(url))
+        val lijst = (el as? JsonArray) ?: ((el as? JsonObject)?.get("items") as? JsonArray) ?: JsonArray(emptyList())
+        return lijst.mapNotNull { runCatching { AppJson.decodeFromJsonElement<StatRegio>(it) }.getOrNull() }
+    }
+    /** Official messages (police news, missing persons, wanted), in the area of this device like the news. */
+    suspend fun berichten(pad: String): List<Bericht> = berichtLijst(getGebied("$base$pad?per_pagina=100", "nieuws"))
+    /** Incidents of the safety regions: the own region, or the area of this device when it works more widely. */
+    suspend fun veiligheidsregioBerichten(): List<Bericht> =
+        if (Landelijk.actiefVoor("nieuws")) berichtLijst(getGebied("${base}v1/safety-regions/incidents?per_pagina=100", "nieuws"))
+        else berichtLijst(getText("${base}v1/safety-regions/incidents?regio=VR06&per_pagina=100"))
+    /** Messages linked to an incident (by the guid of its first alert). */
+    suspend fun incidentBerichten(id: String): List<Bericht> = runCatching { timelineBerichten(getText("${base}v1/incidents/${enc(id)}/timeline")) }.getOrDefault(emptyList())
+    private fun berichtLijst(json: String): List<Bericht> {
+        val el = AppJson.parseToJsonElement(json)
+        val lijst = (el as? JsonArray) ?: (el as? JsonObject)?.let { o -> (o["items"] ?: o["berichten"]) as? JsonArray } ?: JsonArray(emptyList())
+        return lijst.mapNotNull { runCatching { AppJson.decodeFromJsonElement<Bericht>(it) }.getOrNull() }
+    }
+
     /** The share image of an alert as PNG bytes (og 1200×630, vierkant 1080×1350, staand 1080×1920). */
     suspend fun afbeelding(guid: String, formaat: String): ByteArray = withContext(Dispatchers.IO) {
         client.newCall(Request.Builder().url("${base}v1/meldingen/${enc(guid)}/afbeelding.png?formaat=${enc(formaat)}").header("Accept", "image/png").build()).execute().use { r ->

@@ -12,8 +12,9 @@ plugins {
 val hasFirebase = file("google-services.json").exists()
 if (hasFirebase) apply(plugin = "com.google.gms.google-services")
 
-// Version: 2.0.0 like the Apple apps; the build number comes from CI (ANDROID_BUILD) or is 1 locally.
-val buildNumber = (System.getenv("ANDROID_BUILD") ?: "1").toInt()
+// Version: like the Apple apps; the build number comes from CI (ANDROID_BUILD = run number of the workflow).
+// 2.1.1: never lower than 138 (also locally), so a build always installs over 2.1.1 (137) and earlier.
+val buildNumber = maxOf((System.getenv("ANDROID_BUILD") ?: "138").toIntOrNull() ?: 138, 138)
 
 // Release signing: keystore.properties locally, or the environment in CI (secrets ANDROID_KEYSTORE_*).
 val signing = Properties().apply {

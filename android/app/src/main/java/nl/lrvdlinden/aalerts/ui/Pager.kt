@@ -190,6 +190,8 @@ fun FilterInhoud() {
             Dienst.selectable.forEach { d -> SelectChip(d.label, d.key in Settings.diensten) { Settings.diensten = Settings.diensten.toggle(d.key) } }
             // 2.1.1: KNRM and bridge alerts (field subdienst) have their own choice, as iOS.
             listOf("knrm" to "KNRM", "brug" to tr("Bruggen", "Bridges")).forEach { (k, naam) -> SelectChip(naam, k in Settings.diensten) { Settings.diensten = Settings.diensten.toggle(k) } }
+            // 2.1.1: press alarms of the police (persalarm) as their own choice.
+            SelectChip(tr("Persalarm politie", "Police press alarm"), "persalarm" in Settings.diensten) { Settings.diensten = Settings.diensten.toggle("persalarm") }
         }
         Text(tr("Niets aan = alle disciplines.", "None on = all services."), color = Muted, fontSize = 12.sp)
     }

@@ -27,6 +27,9 @@ sealed interface Bestemming {
     data class Melding(val guid: String, val kaart: Boolean = false) : Bestemming
     data class Waarschuwing(val id: String) : Bestemming
     data class Nieuws(val id: String) : Bestemming
+    /** 2.1.1: an official message (police, safety region) and a new statistics period (push). */
+    data class Bericht(val id: String) : Bestemming
+    data class Statistiek(val categorie: String) : Bestemming
 }
 
 class MainActivity : FragmentActivity() {
@@ -78,6 +81,8 @@ class MainActivity : FragmentActivity() {
         intent.getStringExtra(EXTRA_GUID)?.let { bestemming = Bestemming.Melding(it, intent.getBooleanExtra(EXTRA_KAART, false)) }
         intent.getStringExtra(EXTRA_WAARSCHUWING)?.let { bestemming = Bestemming.Waarschuwing(it) }
         intent.getStringExtra(EXTRA_NIEUWS)?.let { bestemming = Bestemming.Nieuws(it) }
+        intent.getStringExtra(EXTRA_BERICHT)?.let { bestemming = Bestemming.Bericht(it) }
+        intent.getStringExtra(EXTRA_STATISTIEK)?.let { bestemming = Bestemming.Statistiek(it) }
         intent.data?.let { uri ->
             val segs = uri.pathSegments
             when {
@@ -93,7 +98,7 @@ class MainActivity : FragmentActivity() {
                 uri.scheme == "aalerts" && uri.host == "waarschuwing" && segs.isNotEmpty() -> bestemming = Bestemming.Waarschuwing(segs.joinToString("/"))
             }
         }
-        intent.removeExtra(EXTRA_GUID); intent.removeExtra(EXTRA_WAARSCHUWING); intent.removeExtra(EXTRA_NIEUWS)
+        intent.removeExtra(EXTRA_GUID); intent.removeExtra(EXTRA_WAARSCHUWING); intent.removeExtra(EXTRA_NIEUWS); intent.removeExtra(EXTRA_BERICHT); intent.removeExtra(EXTRA_STATISTIEK)
     }
 
     val canLock: Boolean get() = BiometricManager.from(this).canAuthenticate(
@@ -115,5 +120,7 @@ class MainActivity : FragmentActivity() {
         const val EXTRA_WAARSCHUWING = "waarschuwing"
         const val EXTRA_NIEUWS = "nieuws"
         const val EXTRA_KAART = "kaart"
+        const val EXTRA_BERICHT = "bericht"
+        const val EXTRA_STATISTIEK = "statistiek"
     }
 }
