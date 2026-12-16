@@ -272,6 +272,16 @@ object Settings {
     /** 2.1.1 "Filter kaart" (map only): services switched off (brandweer, ambulance, politie, traumaheli, knrm, brug) and priority ("alles", "spoed", "geen"). */
     var kaartDienstenUit by set("kaartDienstenUit", emptySet())
     var kaartPrioriteit by str("kaartPrioriteit", "alles")
+    /** 2.1.1 Stookwijzer: on, the place (postcode, name, spot), a notification from orange or red, and when it is yellow again. */
+    var stookAan by bool("stookAan", false, push = true)
+    var stookPc4 by str("stookPc4", "", push = true)
+    var stookPlaats by str("stookPlaats", "", push = true)
+    var stookLat by dbl("stookLat", 0.0, push = true)
+    var stookLon by dbl("stookLon", 0.0, push = true)
+    var stookVanaf by str("stookVanaf", "oranje", push = true)
+    var stookOpgeheven by bool("stookOpgeheven", false, push = true)
+    /** Whether a place has been chosen for the Stookwijzer. */
+    val stookHeeftPlek: Boolean get() = stookPc4.isNotBlank() || stookLat != 0.0 || stookPlaats.isNotBlank()
     var prestatieModus by bool("prestatieModus", false)
 
     var heliZones: List<HeliZone>
@@ -462,6 +472,13 @@ object Settings {
                     "altijd" to it.altijd, "van" to it.van, "tot" to it.tot, "dagen" to it.dagen.sorted())
             },
         )
+        // 2.1.1 Stookwijzer: area (pc4, else place, else spot), the name in the notification, from which code, also when yellow again.
+        out["stookwijzer"] = if (!stookAan || !stookHeeftPlek) mapOf("aan" to false) else mutableMapOf<String, Any?>("aan" to true, "vanaf" to stookVanaf, "opgeheven" to stookOpgeheven,
+            "naam" to stookPlaats.ifBlank { stookPc4 }).apply {
+            if (stookPc4.isNotBlank()) put("pc4", stookPc4)
+            if (stookPlaats.isNotBlank()) put("plaats", stookPlaats)
+            if (stookLat != 0.0) { put("lat", Math.round(stookLat * 1000) / 1000.0); put("lon", Math.round(stookLon * 1000) / 1000.0) }
+        }
         val c = radiusCenter
         if (radiusEnabled && c != null) {
             out["radius_km"] = radiusKm

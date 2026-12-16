@@ -211,6 +211,10 @@ object Api {
     suspend fun natuurbrand(): Natuurbrand? = runCatching { AppJson.decodeFromString<Natuurbrand>(getText("${base}v1/natuurbrand")) }.getOrNull()
     /** 2.1.1 layer Bliksem: discharges of the last half hour in cells of about 2 km. */
     suspend fun bliksem(): Bliksem? = runCatching { AppJson.decodeFromString<Bliksem>(getText("${base}v1/bliksem")) }.getOrNull()
+    /** 2.1.1 Stookwijzer for a place (query "pc4=…", "plaats=…" or "lat=…&lon=…"); no token needed. */
+    suspend fun stookwijzer(query: String): Stookwijzer? = runCatching { AppJson.decodeFromString<Stookwijzer>(getText("${base}v1/stookwijzer?$query")) }.getOrNull()
+    /** 2.1.1 Stookwijzer map layer: postcode areas in orange and red. */
+    suspend fun stookwijzerKaart(): List<StookVlak>? = runCatching { StookData.parseKaart(getText("${base}v1/stookwijzer/kaart")) }.getOrNull()
     suspend fun radar(): RadarInfo? = runCatching { AppJson.decodeFromString<RadarInfo>(getText("${base}v1/radar")) }.getOrNull()
     /** "Klopt deze melding niet?" – null when sent, otherwise the error text. */
     suspend fun meldingFeedback(guid: String, body: Map<String, Any?>): String? =

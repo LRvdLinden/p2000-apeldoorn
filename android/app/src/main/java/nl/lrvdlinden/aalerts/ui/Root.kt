@@ -172,6 +172,7 @@ fun AAlertsRoot(activity: MainActivity) {
                     composable("notificaties") { NotificatiesScreen(nav) }
                     composable("waarschuwingen-instellingen") { WaarschuwingenInstellingenScreen(nav) }
                     composable("knmi-drempel") { KnmiDrempelScreen(nav) }
+                    composable("stookwijzer-instellingen") { StookwijzerInstellingenScreen(nav) }
                 }
                 ReviewPrompt()
             }

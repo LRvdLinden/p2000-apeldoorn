@@ -100,7 +100,7 @@ private fun PostCijfersBlok(id: String) {
 enum class KaartLaag(val key: String) {
     MELDINGEN("meldingen"), WAARSCHUWINGEN("waarschuwingen"), KNMI("knmi"), HELIKOPTERS("helikopters"), KAZERNES("kazernes"), ZIEKENHUIZEN("ziekenhuizen"), VERKEER("verkeer"), FLITSERS("flitsers"), WERKGEBIED("werkgebied"), BUIENRADAR("buienradar"), REGIO("regio"), KNMI_NL("knmiNL"), VERKEER_NL("verkeerNL"), VEILIGHEIDSREGIOS("veiligheidsregios"),
     /** 2.1.1: new layers (hidden while the server has no data for them). */
-    NATUURBRAND("natuurbrand"), BLIKSEM("bliksem");
+    NATUURBRAND("natuurbrand"), BLIKSEM("bliksem"), STOOKWIJZER("stookwijzer");
     val label get() = when (this) {
         MELDINGEN -> tr("Meldingen", "Alerts"); WAARSCHUWINGEN -> "NL-Alert & Burgernet"; KNMI -> tr("KNMI-weer", "KNMI weather")
         HELIKOPTERS -> tr("Luchtvaart (live)", "Aviation (live)"); KAZERNES -> tr("Kazernes en posten (brandweer, ambulance, politie)", "Stations (fire, ambulance, police)")
@@ -110,7 +110,7 @@ enum class KaartLaag(val key: String) {
         VEILIGHEIDSREGIOS -> tr("Veiligheidsregio's", "Safety regions")
         VERKEER -> tr("Verkeer", "Traffic"); FLITSERS -> tr("Flitsers (vast)", "Speed cameras (fixed)")
         KNMI_NL -> tr("Weercodes in heel Nederland", "Weather codes in all of the Netherlands"); VERKEER_NL -> tr("Verkeer in heel Nederland", "Traffic in all of the Netherlands")
-        NATUURBRAND -> tr("Natuurbrandrisico", "Wildfire risk"); BLIKSEM -> tr("Bliksem", "Lightning")
+        NATUURBRAND -> tr("Natuurbrandrisico", "Wildfire risk"); BLIKSEM -> tr("Bliksem", "Lightning"); STOOKWIJZER -> tr("Stookwijzer", "Wood burning advice")
     }
 }
 
@@ -222,6 +222,9 @@ fun MapScreen(nav: Nav) {
     LaunchedEffect(Unit) { KaartData.laadNatuurbrand(); KaartData.laadBliksem() }
     val natuurbrandAan = KaartLaag.NATUURBRAND.key in lagen && KaartData.natuurbrand != null
     LaunchedEffect(natuurbrandAan) { if (natuurbrandAan) Store.laadVeiligheidsregios(); while (natuurbrandAan) { delay(3_600_000); KaartData.laadNatuurbrand() } }
+    // Stookwijzer: the postcode areas in orange and red, every 30 minutes while the layer is on.
+    val stookAan = KaartLaag.STOOKWIJZER.key in lagen
+    LaunchedEffect(stookAan) { while (stookAan) { StookData.laadVlakken(); StookData.laadHier(); delay(1_800_000) } }
     val bliksemAan = KaartLaag.BLIKSEM.key in lagen && KaartData.bliksem != null
     LaunchedEffect(bliksemAan) { while (bliksemAan) { delay(300_000); KaartData.laadBliksem() } }
     // Long press on the map: make a helicopter zone or plan a route there.
@@ -319,6 +322,8 @@ fun MapScreen(nav: Nav) {
         val la = r?.lat ?: r?.vlakken?.flatten()?.map { it[1] }?.average(); val lo = r?.lon ?: r?.vlakken?.flatten()?.map { it[0] }?.average()
         if (la != null && lo != null && !la.isNaN()) points += MapPoint("nb:${nb.nr}", la, lo, 0, 0, anchorBottom = false, badge = tr("Fase ${nb.fase}", "Phase ${nb.fase}"), badgeKleur = Natuurbrand.kleurArgb(nb.fase))
     }
+    // Stookwijzer: postcode areas light and transparent in the colour of the code (yellow is not drawn).
+    if (stookAan) StookData.vlakken?.filter { it.code != "geel" }?.forEach { v -> areas += MapArea("sw:${v.pc4}", v.rings, Stookwijzer.kleurArgb(v.code), 0.22, width = 0.8) }
     // Bliksem: squares of about 2 by 2 km, red (newest) to yellow (30 minutes earlier).
     if (bliksemAan) KaartData.bliksem?.let { bl ->
         val half = bl.celKm / 2
@@ -420,6 +425,7 @@ fun MapScreen(nav: Nav) {
                 }
             }, onMapClick = { selected = null; wegKeuze = null; heliFit = null; if (nav.kaartFocus?.startsWith("h:") == true || nav.kaartFocus?.startsWith("v:") == true) nav.kaartFocus = null },
             onLongPress = { la, lo -> langGedrukt = la to lo },
+            onAreaClick = { id -> if (id.startsWith("sw:")) { selected = id; wegKeuze = null; true } else false },
             weg = wegBeeld?.let { b -> b.copy(matrix = if ("matrix" in Settings.wegBeeldUit) emptyList() else b.matrix, tekstborden = if ("matrix" in Settings.wegBeeldUit) emptyList() else b.tekstborden,
                 palen = if ("hectometer" in Settings.wegBeeldUit) emptyList() else b.palen) }, onWegClick = { selected = null; wegKeuze = it },
             onViewport = { z, w, so, e, n -> kijkvak = listOf(z, w, so, e, n) },
@@ -659,6 +665,7 @@ fun MapScreen(nav: Nav) {
                 }
                 // Natuurbrandrisico: its own bottom sheet (below).
                 sel.startsWith("nb:") -> {}
+                sel.startsWith("sw:") -> {}
                 sel.startsWith("k:") -> Werkgebied.kazernes.firstOrNull { it.id == sel.removePrefix("k:") }?.let { k ->
                     PreviewCard(onClose = { selected = null }) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -709,6 +716,10 @@ fun MapScreen(nav: Nav) {
     KaartData.natuurbrand?.let { nbData -> nbData.regios.firstOrNull { "nb:${it.nr}" == selected }?.let { nb ->
         ModalBottomSheet(onDismissRequest = { selected = null }, containerColor = MaterialTheme.colorScheme.surface) { NatuurbrandDetail(nb, nbData) }
     } }
+    // Stookwijzer: tap a postcode area → the advice there.
+    selected?.takeIf { it.startsWith("sw:") }?.let { id ->
+        ModalBottomSheet(onDismissRequest = { selected = null }, containerColor = MaterialTheme.colorScheme.surface) { StookwijzerVel(id.removePrefix("sw:")) }
+    }
     if (showLayers) ModalBottomSheet(onDismissRequest = { showLayers = false }, containerColor = MaterialTheme.colorScheme.background) {
         KaartlagenBlad(nav, radar) { showLayers = false }
     }

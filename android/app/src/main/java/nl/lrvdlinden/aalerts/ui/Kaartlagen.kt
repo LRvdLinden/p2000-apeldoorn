@@ -279,6 +279,22 @@ fun KaartlagenBlad(nav: Nav, radar: RadarInfo?, onSluit: () -> Unit) {
                     "Radar picture of the KNMI, updated every 5 minutes. With the time bar below the map you play back the past hour and the forecast for the next hour. Also turn on Lightning to see which showers have thunder."))
                 BronLink(tr("KNMI neerslagradar", "KNMI precipitation radar"), "https://www.knmi.nl/nederland-nu/weer/waarnemingen")
             }
+            "stookwijzer" -> {
+                LaunchedEffect(Unit) { StookData.laadHier() }
+                Kaart { IcoonSchakelaarVector(Color(0xFFF08C00), Icons.Filled.Fireplace, tr("Stookwijzer", "Wood burning advice"), laagAan(KaartLaag.STOOKWIJZER)) { zetLaag(KaartLaag.STOOKWIJZER, it) } }
+                StookData.hier?.let { s -> Voetje(tr("Nu voor ${s.naam}: ", "Now for ${s.naam}: ") + Stookwijzer.codeNaam(s.advies?.code)) }
+                Kopje(tr("De codes", "The codes"))
+                Kaart {
+                    listOf("geel", "oranje", "rood").forEach { c ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.Top) {
+                            StookPil(c); Spacer(Modifier.width(12.dp)); Text(Stookwijzer.uitleg(c), color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+                Voetje(tr("Postcodegebieden met code oranje of rood kleuren op de kaart; geel staat er niet op. Tik op een gebied voor het advies en de verwachting per 6 uur. Elk half uur bijgewerkt. Bron: RIVM.",
+                    "Postcode areas with code orange or red are coloured on the map; yellow is not shown. Tap an area for the advice and the forecast per 6 hours. Updated every half hour. Source: RIVM."))
+                BronLink(tr("RIVM Stookwijzer", "RIVM wood burning advice"), "https://www.atlasleefomgeving.nl/stookwijzer")
+            }
             "bliksem" -> {
                 val bl = KaartData.bliksem
                 Kaart { IcoonSchakelaarVector(Color(0xFFF5C518), Icons.Filled.Bolt, tr("Bliksem", "Lightning"), laagAan(KaartLaag.BLIKSEM)) { zetLaag(KaartLaag.BLIKSEM, it) } }
@@ -304,7 +320,7 @@ private fun schermTitel(s: String?) = when (s) {
     "luchtvaart" -> tr("Luchtvaart", "Aviation"); "wegen" -> tr("Wegen", "Roads"); "flitsers" -> tr("Flitsers", "Speed cameras")
     "regios" -> tr("Veiligheidsregio's", "Safety regions"); "werkgebied" -> tr("Grens werkgebied", "Working area border"); "posten" -> tr("Posten", "Stations")
     "natuurbrand" -> tr("Natuurbrandrisico", "Wildfire risk"); "ziekenhuizen" -> tr("Ziekenhuizen", "Hospitals"); "knmi" -> tr("KNMI-weer", "KNMI weather")
-    "radar" -> tr("Neerslagradar", "Precipitation radar"); else -> tr("Bliksem", "Lightning")
+    "radar" -> tr("Neerslagradar", "Precipitation radar"); "stookwijzer" -> tr("Stookwijzer", "Wood burning advice"); else -> tr("Bliksem", "Lightning")
 }
 private fun schermSub(s: String?) = when (s) {
     null -> tr("Kies wat je op de kaart ziet", "Choose what you see on the map"); "wegen" -> tr("Verkeer op de kaart", "Traffic on the map")
@@ -345,6 +361,7 @@ private fun Hoofdscherm(radar: RadarInfo?, open: (String) -> Unit) {
             aanUit(laagAan(KaartLaag.KNMI)), { Tegel(Color(0xFFF59E0B), Icons.Filled.Cloud) }) { open("knmi") }
         LaagRij(tr("Neerslagradar", "Precipitation radar"), null, aanUit(laagAan(KaartLaag.BUIENRADAR)), { Tegel(Color(0xFF1E88E5), Icons.Filled.Umbrella) }) { open("radar") }
         if (KaartData.bliksem != null) LaagRij(tr("Bliksem", "Lightning"), null, aanUit(laagAan(KaartLaag.BLIKSEM)), { Tegel(Color(0xFFF5C518), Icons.Filled.Bolt) }) { open("bliksem") }
+        LaagRij(tr("Stookwijzer", "Wood burning advice"), null, aanUit(laagAan(KaartLaag.STOOKWIJZER)), { Tegel(Color(0xFFF08C00), Icons.Filled.Fireplace) }) { open("stookwijzer") }
     }
     Text(tr("Kaart: © OpenFreeMap, © OpenMapTiles, © OpenStreetMap. Helikopters: open ADS-B (adsb.lol ODbL, adsb.fi, OpenSky), posities kunnen achterlopen.",
         "Map: © OpenFreeMap, © OpenMapTiles, © OpenStreetMap. Helicopters: open ADS-B (adsb.lol ODbL, adsb.fi, OpenSky), positions may lag."), color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 14.dp))
@@ -576,6 +593,9 @@ fun KaartLegenda(onSluit: () -> Unit) {
             } }
             if (KaartLaag.NATUURBRAND.key in lagen && KaartData.natuurbrand != null) { iets = true; Sectie(tr("Natuurbrandrisico", "Wildfire risk")) {
                 FlowRow { (1..3).forEach { f -> Item(tr("Fase $f", "Phase $f")) { Blok(Natuurbrand.kleurArgb(f)) } } }
+            } }
+            if (KaartLaag.STOOKWIJZER.key in lagen) { iets = true; Sectie(tr("Stookwijzer", "Wood burning advice")) {
+                FlowRow { listOf("oranje" to tr("Oranje", "Orange"), "rood" to tr("Rood", "Red")).forEach { (c, naam) -> Item(naam) { Blok(Stookwijzer.kleurArgb(c)) } } }
             } }
             if (KaartLaag.KNMI.key in lagen) { iets = true; Sectie("KNMI") {
                 FlowRow { listOf("yellow" to tr("Geel", "Yellow"), "orange" to tr("Oranje", "Orange"), "red" to tr("Rood", "Red")).forEach { (c, naam) ->

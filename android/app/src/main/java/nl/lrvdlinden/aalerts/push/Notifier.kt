@@ -87,6 +87,8 @@ object Notifier {
             nieuws != null -> CH_NIEUWS
             bron == "nlalert" -> CH_NLALERT
             bron == "amber" || bron == "vermistkind" -> CH_KIND
+            // 2.1.1 Stookwijzer: with the warnings.
+            data["soort"] == "stookwijzer" -> CH_WAARSCHUWINGEN
             waarschuwing != null -> CH_WAARSCHUWINGEN
             guid != null && urgent -> CH_URGENT
             guid != null -> CH_MELDINGEN
@@ -100,6 +102,7 @@ object Notifier {
             guid?.let { putExtra(MainActivity.EXTRA_GUID, it) }
             waarschuwing?.let { putExtra(MainActivity.EXTRA_WAARSCHUWING, it) }
             nieuws?.let { putExtra(MainActivity.EXTRA_NIEUWS, it) }
+            if (data["soort"] == "stookwijzer") putExtra("tab", "actueel")
         }
         val id = ((heli ?: "") + (guid ?: waarschuwing ?: nieuws ?: link ?: title) + (if (nieuws != null) body else "")).hashCode()
         val pi = PendingIntent.getActivity(ctx, id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)

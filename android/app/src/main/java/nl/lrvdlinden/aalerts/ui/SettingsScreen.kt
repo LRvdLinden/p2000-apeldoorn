@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Fireplace
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.outlined.*
@@ -307,6 +308,19 @@ fun WaarschuwingenInstellingenScreen(nav: Nav) {
                         Text(tr("Code geel, oranje en rood bij gevaarlijk weer.", "Code yellow, orange and red for dangerous weather."), color = Muted, fontSize = 12.sp)
                     }
                     Text(knmiSamenvatting(), color = Muted, fontSize = 14.sp)
+                    Icon(Icons.Filled.ChevronRight, null, tint = Muted)
+                }
+                // 2.1.1 Stookwijzer (RIVM): own screen with place, notification from orange or red, and the advice now.
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { nav.open("stookwijzer-instellingen") }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFFF08C00)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Fireplace, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("Stookwijzer", "Wood burning advice"), fontSize = 15.sp)
+                        Text(tr("Stookadvies van het RIVM voor je plaats.", "Wood burning advice of the RIVM for your place."), color = Muted, fontSize = 12.sp)
+                    }
+                    Text(if (Settings.stookAan && Settings.stookHeeftPlek) (if (Settings.stookVanaf == "rood") tr("Rood", "Red") else tr("Oranje", "Orange")) else tr("Uit", "Off"), color = Muted, fontSize = 14.sp)
                     Icon(Icons.Filled.ChevronRight, null, tint = Muted)
                 }
             }

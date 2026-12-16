@@ -138,6 +138,7 @@ fun ActueelScreen(nav: Nav) {
     val scope = rememberCoroutineScope()
     var filter by remember { mutableStateOf<String?>(null) }
     var refreshing by remember { mutableStateOf(false) }
+    LaunchedEffect(Settings.stookAan, Settings.stookPc4, Settings.stookLat) { if (Settings.stookAan && Settings.stookHeeftPlek) StookData.laadHier() }
     LaunchedEffect(Unit) {
         NieuwsStore.load(); Store.refreshVerkeerBuurt()
         while (true) { delay(120_000); NieuwsStore.load(force = true); Store.refreshVerkeerBuurt(true) }
@@ -165,6 +166,9 @@ fun ActueelScreen(nav: Nav) {
                     }
                 }
             }
+            // Stookwijzer on for a place: a compact card above the news (under Alles and Weer, not under Verkeer).
+            val stook = StookData.hier?.takeIf { Settings.stookAan && Settings.stookHeeftPlek }
+            if (stook != null && (filter == null || filter == "weer")) item(key = "stookwijzer") { StookwijzerKaartje(stook) { nav.open("stookwijzer-instellingen") } }
             when {
                 NieuwsStore.loading && NieuwsStore.items.isEmpty() && verkeer.isEmpty() -> item { Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
                 NieuwsStore.fout != null && NieuwsStore.items.isEmpty() && verkeer.isEmpty() -> item { EmptyState(tr("Nieuws laden mislukt", "Could not load the news"), NieuwsStore.fout ?: "") }
@@ -252,7 +256,8 @@ private fun BoxScope.FotoCredit(x: NieuwsItem) {
 @Composable
 fun NieuwsHero(x: NieuwsItem, onClick: () -> Unit) {
     Box(Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(22.dp)).clickable(onClick = onClick)) {
-        NetImage(x.actueelFoto, x.kleur, Modifier.matchParentSize())
+        if (x.categorie == "stookwijzer") Image(painterResource(nl.lrvdlinden.aalerts.R.drawable.banner_stookwijzer), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        else NetImage(x.actueelFoto, x.kleur, Modifier.matchParentSize())
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
         FotoCredit(x)
         Column(Modifier.align(Alignment.BottomStart).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -268,7 +273,9 @@ fun NieuwsRij(x: NieuwsItem, onClick: () -> Unit) {
     Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(128.dp, 72.dp).clip(RoundedCornerShape(12.dp))) {
-                NetImage(x.actueelFoto, x.kleur, Modifier.matchParentSize())
+                // Stookwijzer news: its own banner (same style as the traffic banners).
+                if (x.categorie == "stookwijzer") Image(painterResource(nl.lrvdlinden.aalerts.R.drawable.banner_stookwijzer), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                else NetImage(x.actueelFoto, x.kleur, Modifier.matchParentSize())
             }
             Spacer(Modifier.width(12.dp))
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {

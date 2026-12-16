@@ -147,6 +147,8 @@ fun AMap(
     gebouwen3D: Boolean = false,
     /** 2.1.1: the floating buttons (my location, 3D/2D, compass, back to my region) move the camera through this. */
     besturing: KaartBesturing? = null,
+    /** 2.1.1: tap on an area (no marker there): its id; return true when handled (e.g. a Stookwijzer postcode area). */
+    onAreaClick: ((String) -> Boolean)? = null,
 ) {
     val ctx = LocalContext.current
     // Map colours (light by default, dark or automatic) and "Rustige kaartkleuren" (Kaart en helikopters).
@@ -167,6 +169,7 @@ fun AMap(
     var zoomStap by remember { mutableStateOf(0) }
     val mapClick = rememberUpdatedState(onMapClick)
     val wegClick = rememberUpdatedState(onWegClick)
+    val areaClick = rememberUpdatedState(onAreaClick)
     val viewport = rememberUpdatedState(onViewport)
     val wegItems = remember(weg) { weg?.let { wegOnderdelen(it) }.orEmpty() }
     val wegKeuzes = rememberUpdatedState(wegItems.associate { it.id to it.keuze })
@@ -210,7 +213,9 @@ fun AMap(
                 val wegId = if (id == null && wegClick.value != null) (m.queryRenderedFeatures(android.graphics.RectF(p.x - 16, p.y - 16, p.x + 16, p.y + 16), "a-weg").firstOrNull()
                     ?: m.queryRenderedFeatures(android.graphics.RectF(p.x - 12, p.y - 12, p.x + 12, p.y + 12), "a-wegfile").firstOrNull())?.getStringProperty("id") else null
                 val keuze = wegId?.let { wegKeuzes.value[it] }
-                if (id != null) click.value(id) else if (keuze != null) wegClick.value?.invoke(keuze) else mapClick.value()
+                val vlak = if (id == null && keuze == null && areaClick.value != null) m.queryRenderedFeatures(p, "a-fill").firstNotNullOfOrNull { it.getStringProperty("id") } else null
+                if (id != null) click.value(id) else if (keuze != null) wegClick.value?.invoke(keuze)
+                else if (vlak == null || areaClick.value?.invoke(vlak) != true) mapClick.value()
                 true
             }
             m.addOnMapLongClickListener { ll -> longPress.value?.let { it(ll.latitude, ll.longitude); true } ?: false }
@@ -322,7 +327,7 @@ fun AMap(
         s.getSourceAs<GeoJsonSource>("a-areas")?.setGeoJson(FeatureCollection.fromFeatures(areas.flatMap { a ->
             a.rings.filter { it.size >= 3 }.map { ring ->
                 Feature.fromGeometry(Polygon.fromLngLats(listOf(ring.map { Point.fromLngLat(it[0], it[1]) }))).apply {
-                    addStringProperty("color", hex(a.color)); addNumberProperty("fill", a.fill); addNumberProperty("width", a.width)
+                    addStringProperty("id", a.id); addStringProperty("color", hex(a.color)); addNumberProperty("fill", a.fill); addNumberProperty("width", a.width)
                 }
             }
         }))
