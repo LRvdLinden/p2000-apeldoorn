@@ -10,7 +10,7 @@
 - **Nieuws:** de pushschakelaar voor regionaal nieuws heet 112 Nieuws.
 - **Android:** nieuw scherm Waarschuwingen, net als op iPhone.
 - **Nieuw tabblad Actueel (iOS, iPad, Mac, Apple TV, Android, build 133):** het tabblad Nieuws heet nu Actueel (Engels Latest). Op één plek, nieuwste eerst: de waarschuwingen die nu gelden bovenaan onder "Nu actief" (zelfde filter als de pager, met Mijn buurt; AMBER Alert altijd), daaronder liveblogs, 112 Nieuws, politienieuws en verkeer in je buurt (ongevallen, afsluitingen, files en pech uit `/v1/verkeer`, zonder geplande werkzaamheden en flitsers; met Mijn buurt alleen binnen de straal). Filterknoppen Alles, Waarschuwingen, Nieuws en Verkeer, alleen als er iets in staat. Lege staat: "Op dit moment speelt er niets in je buurt."
-- **Nieuws 30 dagen:** berichten van 112 Nieuws en de politie blijven 30 dagen staan.
+- **Nieuws 30 dagen:** berichten van 112 Nieuws en de politie, liveblogs en weerberichten blijven 30 dagen staan.
 - **Hulp ook in het Engels:** `worker/content/hulp.json` heeft `title_en` en `content_en`; draait de app in het Engels, dan toont Hulp de Engelse tekst (anders of zonder Engelse tekst het Nederlands). De Nederlandse hulp beschrijft Actueel.
 - Je instellingen blijven bewaard.
 - Versie 2.1.1, build 133, Android 2.1.1.
