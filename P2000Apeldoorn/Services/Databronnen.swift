@@ -241,6 +241,8 @@ enum StatTabLabel {
         if s.hasPrefix("wijken") || s == "buurten" { return "wijken" }
         if s.hasPrefix("bijzonder") { return "bijzonder" }
         if s == "politie_zulu" || s == "zulu" { return "politie" }
+        if s == "rapid" { return "rapid_responders" }
+        if s == "first" { return "first_responders" }
         return s
     }
 }
@@ -277,6 +279,11 @@ struct StatBron: Decodable, Identifiable, Hashable, Sendable {
     let verborgen: Bool
     let reden: String?
     let tabs: [Tab]
+    /// First tab with data (§9.6), the tab to open with.
+    let standaardTab: String?
+    /// Only part of the data is there (e.g. fire stations, but no NIPV figures yet); `opmerking` says what.
+    let gedeeltelijk: Bool
+    let opmerking: String?
     let laatsteSync: Date?
     let laatsteSucces: Date?
     let status: String?
@@ -299,6 +306,9 @@ struct StatBron: Decodable, Identifiable, Hashable, Sendable {
         verborgen = c.bool("verborgen") ?? false
         reden = c.str("reden")
         tabs = c.list(Tab.self, "tabs")
+        standaardTab = c.str("standaard_tab")
+        gedeeltelijk = c.bool("gedeeltelijk") ?? false
+        opmerking = c.str("opmerking")
         laatsteSync = c.datum("laatste_sync")
         laatsteSucces = c.datum("laatste_succes")
         status = c.str("status")
@@ -516,11 +526,33 @@ struct StatBlock: Decodable, Hashable, Sendable {
         let titel: String?
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: AnyKey.self)
-            kolommen = c.strings("kolommen", "koppen", "headers")
             titel = c.str("titel", "label")
-            let r = (try? c.decodeIfPresent([[JSONWaarde]].self, forKey: AnyKey("rijen")))
-                ?? (try? c.decodeIfPresent([[JSONWaarde]].self, forKey: AnyKey("rows"))) ?? []
-            rijen = r.map { $0.map { $0.tekst ?? "–" } }
+            // Columns as names ("naam", "vorig_jaar") or as objects {id, label}.
+            let ruweKolommen = ((try? c.decodeIfPresent([JSONWaarde].self, forKey: AnyKey("kolommen"))) ?? nil)
+                ?? ((try? c.decodeIfPresent([JSONWaarde].self, forKey: AnyKey("koppen"))) ?? nil) ?? []
+            let sleutels: [String] = ruweKolommen.compactMap { k in k.object.flatMap { $0["id"]?.tekst } ?? k.tekst }
+            let labels: [String] = ruweKolommen.compactMap { k in k.object.flatMap { $0["label"]?.tekst ?? $0["id"]?.tekst } ?? k.tekst.map(Tabel.kolomLabel) }
+            let ruweRijen = ((try? c.decodeIfPresent([JSONWaarde].self, forKey: AnyKey("rijen"))) ?? nil)
+                ?? ((try? c.decodeIfPresent([JSONWaarde].self, forKey: AnyKey("rows"))) ?? nil) ?? []
+            var rijen: [[String]] = []
+            var kolomSleutels = sleutels
+            for rij in ruweRijen {
+                if let cellen = rij.lijst {
+                    rijen.append(cellen.map { $0.tekst ?? "–" })
+                } else if let obj = rij.object {
+                    // A row as an object: the cells in the order of the columns (or of its own keys).
+                    if kolomSleutels.isEmpty { kolomSleutels = obj.keys.sorted() }
+                    rijen.append(kolomSleutels.map { obj[$0]?.tekst ?? "–" })
+                }
+            }
+            kolommen = labels.isEmpty ? kolomSleutels.map(Tabel.kolomLabel) : labels
+            self.rijen = rijen
+        }
+
+        /// "vorig_jaar" → "Vorig jaar".
+        static func kolomLabel(_ s: String) -> String {
+            let t = s.replacingOccurrences(of: "_", with: " ")
+            return t.prefix(1).uppercased() + t.dropFirst()
         }
     }
 
@@ -1169,6 +1201,22 @@ final class StatBronnenStore {
         return lijst
     }
 
+    /// The tab to open with: the server's `standaard_tab` when it is offered, else the first tab.
+    func standaardTab(_ cat: StatCategorie) -> String? {
+        let lijst = tabs(cat)
+        for b in bruikbaar(cat) {
+            if let t = b.standaardTab, let tab = lijst.first(where: { StatTabLabel.normaal($0.id) == StatTabLabel.normaal(t) }) { return tab.id }
+        }
+        return lijst.first?.id
+    }
+
+    /// Notes of sources that have only part of their data (shown above the page).
+    func opmerkingen(_ cat: StatCategorie) -> [String] {
+        var gezien = Set<String>()
+        return bronnen(van: cat).filter { $0.heeftTabs && $0.gedeeltelijk }.compactMap { $0.opmerking ?? $0.reden }
+            .filter { !$0.isEmpty && gezien.insert($0).inserted }
+    }
+
     /// The server tab id for a normalised id (so the request uses the server's own spelling).
     func serverTab(_ cat: StatCategorie, _ id: String) -> String {
         bruikbaar(cat).flatMap(\.tabs).first { StatTabLabel.normaal($0.id) == StatTabLabel.normaal(id) }?.id ?? id
@@ -1293,22 +1341,15 @@ final class OfficieleBerichtenStore {
     func laad(force: Bool = false) async {
         if !force, let laatst, Date.now.timeIntervalSince(laatst) < 120 { return }
         laatst = .now
-        let gebied = Landelijk.query(.nieuws)
-        // Safety region: own region (Noord- en Oost-Gelderland), or the chosen regions in the whole country.
-        var vr = gebied
-        let gekozen = Landelijk.gekozenRegios
-        // The server filters on one region (regio=VRnn); several chosen regions: all, filtered here.
-        vr["regio"] = gekozen.count == 1 ? String(format: "VR%02d", gekozen[0]) : (Landelijk.effectiefGebied == .regio ? "VR06" : nil)
-        async let nieuws = haal("v1/police/news", gebied)
-        async let vermist = haal("v1/police/missing-persons", gebied)
-        async let gezocht = haal("v1/police/wanted", gebied)
-        let vrQuery = vr
-        async let regio = haal("v1/safety-regions/incidents", vrQuery)
-        var alles = await nieuws + vermist + gezocht + regio
-        if gekozen.count > 1 {
-            let codes = Set(gekozen.map { String(format: "VR%02d", $0) })
-            alles = alles.filter { b in b.regio.map { codes.contains($0.uppercased()) } ?? true }
-        }
+        // Léon (2.1.1): Actueel shows only messages for the working area (Apeldoorn and Teuge), also on a device that
+        // may see more: the server's own region (VR06) is asked, and the app keeps what belongs to the working area.
+        let regio = ["regio": "VR06"]
+        async let nieuws = haal("v1/police/news", regio)
+        async let vermist = haal("v1/police/missing-persons", regio)
+        async let gezocht = haal("v1/police/wanted", regio)
+        async let incidenten = haal("v1/safety-regions/incidents", regio)
+        let lijsten = await [nieuws, vermist, gezocht, incidenten]
+        let alles = lijsten.flatMap { $0 }.filter(Self.inWerkgebied)
         // Police API and RSS can bring the same message: keep the newest version once.
         // Like the rest of Actueel: the last 30 days (the safety region also lists closed incidents of long ago).
         let grens = Date.now.addingTimeInterval(-30 * 86_400)
@@ -1318,6 +1359,15 @@ final class OfficieleBerichtenStore {
             gezien[b.dedupSleutel] = b
         }
         items = gezien.values.sorted { $0.laatste > $1.laatste }
+    }
+
+    /// Municipality of Apeldoorn, a place of the working area (Teuge), or a spot inside it.
+    nonisolated static func inWerkgebied(_ b: OfficieelBericht) -> Bool {
+        let wg = Werkgebied.shared
+        if let gm = b.gemeenteCode?.uppercased(), gm == wg.gemeente.code.uppercased() { return true }
+        if let p = b.plaats, wg.plaats(p) != nil { return true }
+        if let lat = b.lat, let lon = b.lon, wg.contains(lat: lat, lon: lon) { return true }
+        return false
     }
 
     private func haal(_ pad: String, _ q: [String: String]) async -> [OfficieelBericht] {

@@ -23647,6 +23647,23 @@
           }
         }
       }
+    },
+    "Toon voor %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show for %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon voor %@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

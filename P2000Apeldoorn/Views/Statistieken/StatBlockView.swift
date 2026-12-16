@@ -51,23 +51,28 @@ struct StatBlockView: View {
                     ForEach(block.verdelingen) { v in VerdelingKaart(verdeling: v, kleur: categorie.kleur) }
                     if let h = block.heatmap { HeatmapKaart(heatmap: h, kleur: categorie.kleur) }
                 }
-                if let k = block.kaart, !k.features.isEmpty {
-                    StatGeoKaart(kaart: k, kleur: categorie.kleur)
-                }
-                if let t = block.tabel, !t.rijen.isEmpty { TabelKaart(tabel: t) }
-                if !block.items.isEmpty {
-                    if categorie == .locaties {
-                        // Public emergency-service locations: name, address, opening hours, source.
-                        LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
-                            ForEach(block.items.prefix(300)) { LocatieDetail(item: $0) }
-                        }
-                    } else {
-                        ItemsKaart(items: block.items, kleur: categorie.kleur)
+                if isLocaties {
+                    // Emergency-service locations (Hulpdienstlocaties, fire stations, ambulance posts, MMT): map with a
+                    // filter per service, then the list with address, opening hours and source.
+                    LocatiesKaart(items: block.items)
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
+                        ForEach(Array(block.items.prefix(300))) { LocatieDetail(item: $0) }
                     }
+                } else {
+                    if let k = block.kaart, !k.features.isEmpty {
+                        StatGeoKaart(kaart: k, kleur: categorie.kleur)
+                    }
+                    if let t = block.tabel, !t.rijen.isEmpty { TabelKaart(tabel: t) }
+                    if !block.items.isEmpty { ItemsKaart(items: block.items, kleur: categorie.kleur) }
                 }
             }
             BronVoet(block: block, categorie: categorie)
         }
+    }
+
+    /// The items are places with a spot on the map (not flights or other rows).
+    private var isLocaties: Bool {
+        !block.items.isEmpty && block.items.contains { $0.coordinaat != nil && $0.start == nil }
     }
 
     private func categorieVan(_ doel: String) -> StatCategorie? {
@@ -433,7 +438,7 @@ struct HeatmapKaart: View {
                         Text(y).font(.caption2).foregroundStyle(.secondary).frame(width: 26, alignment: .leading)
                         ForEach(Array(heatmap.x.enumerated()), id: \.offset) { xi, _ in
                             let w = waarde(xi, yi)
-                            Button { gekozen = (gekozen?.x == xi && gekozen?.y == yi) ? nil : (xi, yi) } label: {
+                            Button { if gekozen?.x == xi && gekozen?.y == yi { gekozen = nil } else { gekozen = (x: xi, y: yi) } } label: {
                                 RoundedRectangle(cornerRadius: 2, style: .continuous)
                                     .fill(w == nil ? Color.secondary.opacity(0.08) : kleur.color.opacity(0.1 + 0.9 * (w! / maxV)))
                                     .overlay {

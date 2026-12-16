@@ -247,7 +247,9 @@ struct StatCategorieView: View {
     @State private var bronnen = StatBronnenStore.shared
     @State private var filterStore = StatFilterStore.shared
     @State private var legacy = StatistiekStore.shared
-    @State private var tab = "overzicht"
+    /// nil until the page knows its tabs: then the server's standard tab.
+    @State private var gekozenTab: String?
+    private var tab: String { gekozenTab ?? bronnen.standaardTab(categorie) ?? "overzicht" }
     @State private var block: StatBlock?
     @State private var fout: String?
     @State private var laden = false
@@ -274,6 +276,12 @@ struct StatCategorieView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if tabs.count > 1 { tabBalk }
+                ForEach(bronnen.opmerkingen(categorie), id: \.self) { o in
+                    Label(o, systemImage: "info.circle")
+                        .font(AppFont.body(13)).foregroundStyle(.secondary)
+                        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
                 if apiTab, !ondersteuning.isLeeg { filterRegel }
                 inhoud
             }
@@ -313,7 +321,7 @@ struct StatCategorieView: View {
 
     /// The chosen tab is not (or no longer) offered: the first one that is.
     private func kiesGeldigeTab() {
-        if !tabs.contains(where: { StatTabLabel.normaal($0.id) == StatTabLabel.normaal(tab) }) { tab = tabs.first?.id ?? "overzicht" }
+        if let g = gekozenTab, !tabs.contains(where: { StatTabLabel.normaal($0.id) == StatTabLabel.normaal(g) }) { gekozenTab = nil }
     }
 
     private var tabBalk: some View {
@@ -321,7 +329,7 @@ struct StatCategorieView: View {
             HStack(spacing: 8) {
                 ForEach(tabs, id: \.id) { t in
                     let aan = StatTabLabel.normaal(t.id) == StatTabLabel.normaal(tab)
-                    Button { withAnimation(.snappy) { tab = t.id } } label: {
+                    Button { withAnimation(.snappy) { gekozenTab = t.id } } label: {
                         Text(t.label).font(AppFont.body(14, .semibold))
                             .padding(.horizontal, 14).padding(.vertical, 8)
                             .foregroundStyle(aan ? Color.white : Color.primary)
@@ -384,11 +392,15 @@ struct StatCategorieView: View {
 
     @ViewBuilder private var apiInhoud: some View {
         if let block {
-            if categorie == .locaties && StatTabLabel.normaal(tab) == "kaart" {
-                LocatiesKaart(items: block.items)
-                BronVoet(block: block, categorie: categorie)
-            } else {
-                StatBlockView(block: block, categorie: categorie) { openCategorie($0) }
+            StatBlockView(block: block, categorie: categorie) { openCategorie($0) }
+            if !block.beschikbaar, vraagtGemeente {
+                // Districts and the district map need a municipality (the server says why above).
+                Button { filterStore.filters.geo = .werkgebied } label: {
+                    Label(Lf("Toon voor %@", StatRegio.werkgebied.naam), systemImage: "mappin.and.ellipse")
+                        .font(AppFont.body(15, .semibold)).frame(maxWidth: .infinity).padding(.vertical, 12)
+                }
+                .buttonStyle(.bordered)
+                .tint(categorie.kleur.color)
             }
         } else if let fout {
             VStack(spacing: 10) {
@@ -398,6 +410,13 @@ struct StatCategorieView: View {
         } else if laden {
             ProgressView().frame(maxWidth: .infinity, minHeight: 160)
         }
+    }
+
+    /// Tab Wijken en buurten or Kaart while a region or the country is chosen.
+    private var vraagtGemeente: Bool {
+        let t = StatTabLabel.normaal(tab)
+        let niveau = filterStore.filters.geo.niveau
+        return (t == "wijken" || t == "kaart") && !["gemeente", "wijk", "buurt"].contains(niveau)
     }
 
     private func laad(force: Bool = false) async {
