@@ -237,6 +237,11 @@ struct StatCategorieView: View {
     @State private var fout: String?
     @State private var laden = false
     @State private var toonFilters = false
+    /// Build 143: the loading runs in its own task, not in .task: on iPhone the collapsed split view cancels the page's
+    /// .task right after the push without starting it again, so every tab stayed empty.
+    @State private var laadTaak: Task<Void, Never>?
+    /// The key the shown block belongs to (another tab or filter: the old figures are not shown under it).
+    @State private var blockSleutel: String?
 
     private var tabs: [(id: String, label: String)] {
         categorie == .alle ? [(id: "overzicht", label: L("Overzicht"))] : bronnen.tabs(categorie)
@@ -286,8 +291,11 @@ struct StatCategorieView: View {
         .sheet(isPresented: $toonFilters) {
             StatFilterSheet(ondersteuning: ondersteuning, categorieOpties: block?.verdelingen.first?.items ?? [])
         }
-        .task(id: laadSleutel) { await laad() }
-        .onAppear(perform: kiesGeldigeTab)
+        .onChange(of: laadSleutel, initial: true) { _, _ in startLaden() }
+        .onAppear {
+            kiesGeldigeTab()
+            if block == nil, !laden { startLaden() }
+        }
         .onChange(of: tabs.map(\.id)) { _, _ in kiesGeldigeTab() }
         .refreshable {
             if categorie == .p2000 {
@@ -295,8 +303,15 @@ struct StatCategorieView: View {
                 await store.refresh()
                 await WaarschuwingStore.shared.refresh()
             }
-            await laad(force: true)
+            await laad(force: true, sleutel: laadSleutel)
         }
+    }
+
+    private func startLaden(force: Bool = false) {
+        laadTaak?.cancel()
+        let sleutel = laadSleutel
+        if blockSleutel != sleutel { block = nil; fout = nil }
+        laadTaak = Task { await laad(force: force, sleutel: sleutel) }
     }
 
     // MARK: Tabs and filters
@@ -383,7 +398,7 @@ struct StatCategorieView: View {
         } else if let fout {
             VStack(spacing: 10) {
                 NietBeschikbaar(reden: Lf("De cijfers konden niet worden geladen (%@).", fout), symbool: "wifi.exclamationmark")
-                Button(L("Opnieuw proberen")) { Task { await laad(force: true) } }
+                Button(L("Opnieuw proberen")) { startLaden(force: true) }
             }
         } else if laden {
             ProgressView().frame(maxWidth: .infinity, minHeight: 160)
@@ -397,10 +412,10 @@ struct StatCategorieView: View {
         return (t == "wijken" || t == "kaart") && !["gemeente", "wijk", "buurt"].contains(niveau)
     }
 
-    private func laad(force: Bool = false) async {
-        guard apiTab else { block = nil; return }
+    private func laad(force: Bool = false, sleutel: String) async {
+        guard apiTab else { block = nil; blockSleutel = sleutel; laden = false; return }
         laden = true
-        defer { laden = false }
+        defer { if sleutel == laadSleutel { laden = false } }
         let serverTab = bronnen.serverTab(categorie, tab)
         let pad = categorie.pad
         var query: [String: String]
@@ -418,11 +433,20 @@ struct StatCategorieView: View {
                kaart.beschikbaar, !(kaart.kaart?.features.isEmpty ?? true) {
                 b = kaart
             }
+            // Only the answer for what is chosen now (a newer tab or filter wins).
+            guard sleutel == laadSleutel else { return }
             block = b
+            blockSleutel = sleutel
             fout = nil
-        } catch is CancellationError {
         } catch {
-            if (error as? URLError)?.code == .cancelled { return }
+            guard sleutel == laadSleutel, !Task.isCancelled else { return }
+            if error is CancellationError || (error as? URLError)?.code == .cancelled {
+                // Cancelled by the system while this is still the choice: try once more instead of an empty page.
+                if let b = try? await StatBlockCache.shared.block(pad, query: query, force: force), sleutel == laadSleutel {
+                    block = b; blockSleutel = sleutel; fout = nil
+                }
+                return
+            }
             block = nil
             fout = error.localizedDescription
         }
