@@ -56,10 +56,10 @@ ErrorDocument 404 /404.html
   RewriteRule ^pager/?$ /p/melding.php?d=onbekend&g=%2 [L]
   RewriteRule ^waarschuwing/(burgernet|nlalert|knmi|amber|vermistkind|vnog):.+$ /deel/$1.html [L]
 
-  # Nieuws staat alleen in de apps. /nieuws en gedeelde links /nieuws/<id> gaan naar de homepage (met de app-downloads);
-  # wie de app heeft opent de link in de app (universal link / app link). De oude nieuwssitemap bestaat niet meer.
-  RewriteRule ^sitemap-nieuws\.xml$ - [G,L]
-  RewriteRule ^nieuws(/.*)?$ /?van=nieuws [R=302,L]
+  # Nieuws: /nieuws/<id> is dezelfde pagina; de JavaScript toont het artikel of liveblog.
+  # Bestaat de deelpagina (met de afbeelding van het artikel) al, dan die; anders de gewone pagina.
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^nieuws/[pwlr]-[0-9a-f]{12}/?$ /nieuws/index.html [L]
 
   # Oudere deellinks: /melding/<guid> en /waarschuwing/<id> → live pager
   RewriteRule ^melding/([A-Za-z0-9_-]+)/?$ /pager/?melding=$1 [R=302,L,QSA]

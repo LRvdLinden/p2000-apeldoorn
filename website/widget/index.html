@@ -16,7 +16,7 @@
 // A-Alerts widget for other websites: /widget/?w=kaart,verkeer&thema=auto|licht|donker[&site=<host>]
 // Reports the site it is shown on (domain only); a blocked site gets a link to a-alerts.nl instead.
 import { API } from "/assets/js/core.js?v=68";
-import { maakWidgets } from "/assets/js/widget.js?v=33";
+import { maakWidgets } from "/assets/js/widget.js?v=34";
 const q = new URLSearchParams(location.search);
 const widgets = (q.get("w") || "kaart,verkeer,weer").split(",");
 const thema = ["licht", "donker"].includes(q.get("thema")) ? q.get("thema") : "auto";
@@ -32,7 +32,7 @@ try {
   const r = await fetch(`${API}/v1/widget/ping?site=${encodeURIComponent(site)}&w=${encodeURIComponent(widgets.join(","))}`, { signal: AbortSignal.timeout(6000) });
   blok = (await r.json()).blok === true;
 } catch {}
-if (blok) el.innerHTML = '<div class="aw-blok">Het live verkeer en de kaart van Apeldoorn e.o. vind je op <a href="https://a-alerts.nl/pager/" target="_blank" rel="noopener">a-alerts.nl</a>.</div>';
+if (blok) el.innerHTML = '<div class="aw-blok">Het live verkeer en de kaart van Apeldoorn e.o. vind je op <a href="https://a-alerts.nl/nieuws/" target="_blank" rel="noopener">a-alerts.nl</a>.</div>';
 else maakWidgets(el, { widgets, thema, extern: true, onResize: hoogte });
 </script>
 </body>
