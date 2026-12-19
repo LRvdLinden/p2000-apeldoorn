@@ -180,7 +180,7 @@ export async function kazernes() {
   return kazernesCache;
 }
 const SOORT = { brandweer: "brandweer", ambulance: "ambulance", politie: "politie" };
-const UITRUK = { brandweer: 4, ambulance: 1, politie: 0 };
+const UITRUK = { brandweer: 1, ambulance: 1, politie: 0 };
 
 /**
  * The stations named in the alert (or the nearest one), with an estimate: straight line × 1.3 at 50 km/h,
